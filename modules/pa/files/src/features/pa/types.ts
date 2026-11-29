@@ -56,11 +56,11 @@ export type ReportView = { on: string[]; kind: null } | {
   on: string[]; kind: string; period: string; range: { from: string; to: string }; prev: string; next: string | null
   counts: Record<string, number>; periods: string[]
   report: { path: string; by: string; updated: string; confirm: string; sections: { title: string; text: string }[]; problems: string[]; registered_at: string | null } | null
-  stats: Stats; prev_stats: Stats
+  stats: Stats | null; prev_stats: Stats | null
   /** 报告模板：这种报告有哪几节、每节用哪种块（按它显示，不认死标题） */
   template: { path: string; exists: boolean; sections: TemplateSection[]; problems: string[] }
   /** 这一期、上一期的数（“来源：工作台”的节画图用） */
-  data: PeriodData; prev_data: PeriodData
+  data: PeriodData | null; prev_data: PeriodData | null
 }
 
 export type Block = '一段话' | '要点' | '数字卡' | '柱图' | '线图' | '占比' | '表格' | '待你点头'

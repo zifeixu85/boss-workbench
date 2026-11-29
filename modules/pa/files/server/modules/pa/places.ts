@@ -18,5 +18,5 @@ export function profileFile(): { path: string; text: string } | null {
 
 /** 七个位置：关于我、你是谁这一页、助理、报告、原件、收件箱、往来记录（写不进原文件时放这） */
 export function places(): Record<string, string> {
-  try { return readPositions(profileFile()?.text ?? '') } catch { return readPositions('') }
+  try { return readPositions(profileFile()?.text ?? '', ROOT) } catch { return readPositions('') }
 }

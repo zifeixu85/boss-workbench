@@ -48,6 +48,13 @@ export function weekData(from: string, to: string) {
   return periodData({ sessions, outputs, usage, from, to, today: localDay(now()) })
 }
 
+/** 单独打开本机统计才调用。索引里没有本期记录时，无法判断当期业务量。 */
+function indexedPeriod(from: string, to: string) {
+  const data = weekData(from, to)
+  const observed = (['对话数', '出图', '出文件', 'token'] as const).some((name) => (data.cards[name]?.value ?? 0) > 0)
+  return observed ? { data, stats: periodStats(from, to) } : null
+}
+
 /** 某一种报告有哪些（按期间从新到旧） */
 export function listReports(kind: ReportKind): Report[] {
   const REPORT_DIR = reportDir()
@@ -90,29 +97,32 @@ const shift = (kind: ReportKind, period: string, n: number): string => {
 const currentPeriod = (kind: ReportKind) => { const day = localDay(now()); return kind === '日报' ? day : kind === '周报' ? weekOf(day) : day.slice(0, 7) }
 
 /** 报告页要的全部：这一种报告的清单、选中的这一期（没有这一期的文件也给数）、上一期的数、前后翻页 */
-export function reportView(asked: ReportKind | undefined, period?: string) {
+export function reportView(asked: ReportKind | undefined, period?: string, localStats = false) {
   const sw = reportSwitch()
-  const on = REPORT_KINDS.filter((k) => sw[k])
+  const archives = Object.fromEntries(REPORT_KINDS.map((k) => [k, listReports(k)])) as Record<ReportKind, Report[]>
+  const on = REPORT_KINDS.filter((k) => sw[k] || archives[k].length > 0)
   if (asked && !REPORT_KINDS.includes(asked)) throw new BadRequest(`报告只有：${REPORT_KINDS.join('、')}`)
-  // 只给开着的；全关时给 null，页面说怎么打开
+  // 开关决定以后是否出报告。已有的存档随时可读。
   const kind = asked && on.includes(asked) ? asked : on.includes('周报') ? '周报' : on[0]
   if (!kind) return { on, kind: null }
-  const list = listReports(kind)
+  const list = archives[kind]
   const cur = period && periodOf(kind, period) ? period : list[0]?.period && periodOf(kind, list[0].period) ? list[0].period : currentPeriod(kind)
   const range = periodOf(kind, cur)!
   const report = list.find((r) => r.period === cur) ?? null
   const prevP = shift(kind, cur, -1)
   const prevRange = periodOf(kind, prevP)!
   const registered = report ? get<{ registered_at: string }>('SELECT registered_at FROM pa_reports WHERE path = :p', { p: report.path })?.registered_at ?? null : null
+  const indexed = localStats ? indexedPeriod(range.from, range.to) : null
+  const previous = indexed ? indexedPeriod(prevRange.from, prevRange.to) : null
   return {
     on, kind, period: cur, range, prev: prevP, next: cur >= currentPeriod(kind) ? null : shift(kind, cur, 1),
-    counts: Object.fromEntries(on.map((k) => [k, k === kind ? list.length : listReports(k).length])),
+    counts: Object.fromEntries(on.map((k) => [k, archives[k].length])),
     periods: list.map((r) => r.period),
     report: report ? { ...report, registered_at: registered } : null,
-    stats: periodStats(range.from, range.to), prev_stats: periodStats(prevRange.from, prevRange.to),
+    stats: indexed?.stats ?? null, prev_stats: previous?.stats ?? null,
     // 报告模板：这种报告有哪几节、每节用哪种块（工作台按它显示，不认死标题）；这一期和上一期的数（“来源：工作台”的节画图用）
     template: (() => { const t = reportTemplate(); return { path: t.path, exists: t.exists, sections: t.kinds[kind], problems: t.problems } })(),
-    data: weekData(range.from, range.to), prev_data: weekData(prevRange.from, prevRange.to),
+    data: indexed?.data ?? null, prev_data: previous?.data ?? null,
   }
 }
 

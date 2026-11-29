@@ -17,5 +17,5 @@ export type DerivedClass = { name: string; layer: string; folder: string; patter
 export function deriveClasses(text: string, probe: (folder: string, patterns: string[], type: string) => boolean | 'ok' | 'empty' | 'missing'): DerivedClass[]
 export function objectFiles(root: string, folder: string, patterns: string[] | undefined, type?: string): string[]
 export function splitPatterns(cell: string): string[]
-export function readPositions(text: string): Record<string, string>
+export function readPositions(text: string, root?: string): Record<string, string>
 export function readProfile(root: string): { path: string; kind: string; text: string } | null

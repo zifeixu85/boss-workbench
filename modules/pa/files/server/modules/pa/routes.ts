@@ -77,7 +77,11 @@ paRoutes.get('/usage', async (c) => {
   return c.json(ok(usage((range === 'today' || range === '30d' ? range : '7d') as UsageRange)))
 })
 
-paRoutes.get('/reports', async (c) => { scanSoon(); return c.json(ok(reportView((c.req.query('kind') || undefined) as ReportKind | undefined, c.req.query('period') || undefined))) })
+paRoutes.get('/reports', (c) => {
+  const local = c.req.query('stats') === 'local'
+  if (local) scanSoon()
+  return c.json(ok(reportView((c.req.query('kind') || undefined) as ReportKind | undefined, c.req.query('period') || undefined, local)))
+})
 paRoutes.get('/roles', (c) => c.json(ok(roles())))
 // 助理页（约定 11.11）：一张助理清单；一个助理自己的页
 paRoutes.get('/assistants', (c) => { scanSoon(); return c.json(ok(assistantList())) })

@@ -25,12 +25,12 @@ function compare(name: string, now: number | null, last: number | null, unit: st
   return `比上一期${d > 0 ? '多' : '少'} ${name === 'token' ? tokens(Math.abs(d)) : Math.abs(d)}${unit === '%' ? ' 个百分点' : name === 'token' ? '' : ` ${unit}`}`
 }
 
-function Cards({ names, data, prev }: { names: string[]; data: PeriodData; prev: PeriodData }) {
+function Cards({ names, data, prev }: { names: string[]; data: PeriodData; prev?: PeriodData }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {names.map((n) => {
         const c = data.cards[n]
-        return <Stat key={n} label={n} value={c.value === null ? '—' : n === 'token' ? tokens(c.value) : c.value} unit={c.value === null ? undefined : c.unit} hint={compare(n, c.value, prev.cards[n]?.value ?? null, c.unit)} />
+        return <Stat key={n} label={n} value={c.value === null ? '—' : n === 'token' ? tokens(c.value) : c.value} unit={c.value === null ? undefined : c.unit} hint={compare(n, c.value, prev?.cards[n]?.value ?? null, c.unit)} />
       })}
     </div>
   )
@@ -96,7 +96,6 @@ function firstTable(text: string): Point[] {
   const rows = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('|') && !/^\|[\s:|-]+\|$/.test(l)).map((l) => l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()))
   return rows.slice(1).map((r) => ({ label: r[0] ?? '', value: Number(String(r[1] ?? '').replace(/[^\d.-]/g, '')) })).filter((p) => p.label && Number.isFinite(p.value))
 }
-const withoutTables = (text: string) => text.split(/\r?\n/).filter((l) => !l.trim().startsWith('|')).join('\n').trim()
 
 /** 待你点头：编了号的清单，老板回“写 1、3” */
 function Approvals({ text }: { text: string }) {
@@ -118,21 +117,21 @@ function Approvals({ text }: { text: string }) {
 }
 
 /** 一节：按模板的块和来源拼出来；模板里没有这一节（报告里多写的）就当普通文字 */
-export function ReportSection({ title, sec, text, data, prev }: { title: string; sec?: TemplateSection; text: string | null; data: PeriodData; prev: PeriodData }) {
-  const fromWb = !!sec && sec.source !== 'AI'
-  const fromAi = !sec || sec.source !== '工作台'
+export function ReportSection({ title, sec, text, data, prev }: { title: string; sec?: TemplateSection; text: string | null; data?: PeriodData; prev?: PeriodData }) {
+  const fromWb = !!data && !!sec && sec.source !== 'AI'
+  const fromAi = !data
   const has = (b: string) => !!sec?.blocks.includes(b as never)
   const cards = fromWb ? sec!.data.filter((d) => d in data.cards) : []
   const series = fromWb ? sec!.data.filter((d) => (SERIES as readonly string[]).includes(d)) : []
   const lists = fromWb ? sec!.data.filter((d) => (LISTS as readonly string[]).includes(d)) : []
   const aiChart = !fromWb && sec && (has('柱图') || has('线图') || has('占比')) && text ? firstTable(text) : []
-  const body = text && (sec?.source === '工作台' ? withoutTables(text) : text)
-  const desc = sec ? `${sec.who === '分身' ? '分身写的' : sec.source === '工作台' ? '工作台算的' : sec.source === 'AI' ? '总助读对话写的' : '数是工作台算的，话是总助写的'}${sec.note ? ` · ${sec.note}` : ''}` : '模板里没有这一节'
+  const body = text
+  const desc = data ? '本机已索引的记录' : undefined
   return (
     <Panel title={title} desc={desc} className={wideSection(sec) ? 'lg:col-span-2' : undefined}>
       <div className="grid gap-4">
-        {cards.length > 0 && <Cards names={cards} data={data} prev={prev} />}
-        {series.length > 0 && (
+        {data && cards.length > 0 && <Cards names={cards} data={data} prev={prev} />}
+        {data && series.length > 0 && (
           <div className={series.length > 1 ? 'grid gap-5 lg:grid-cols-2' : 'grid'}>
             {series.map((n) => {
               const pts = data.series[n as keyof PeriodData['series']] as unknown as Row[]
@@ -140,7 +139,7 @@ export function ReportSection({ title, sec, text, data, prev }: { title: string;
             })}
           </div>
         )}
-        {lists.map((n) => (
+        {data && lists.map((n) => (
           <div key={n} className="grid gap-1.5 text-sm">
             <div className="text-xs text-muted-foreground">同一件事一天里开了三个以上对话</div>
             {data.lists.重复开对话.length ? data.lists.重复开对话.map((x) => <div key={`${x.对象}${x.日期}`} className="flex gap-2"><span className="min-w-0 flex-1 truncate">{x.对象}</span><span className="num text-xs text-muted-foreground">{x.日期.slice(5)} · {x.对话} 个</span></div>) : <p className="text-muted-foreground">没有</p>}

@@ -34,7 +34,7 @@ export default function SettingsPage() {
         <Panel title="风格" desc="颜色、字体一起换。建台时可以按行业推荐一个，之后随时换">
           <ThemePicker value={data?.theme} />
         </Panel>
-        <Panel title="电脑上的导航" desc="三种布局，选好马上生效。规则：左侧菜单已有子页面时，页面里不再重复放切换标签">
+        <Panel title="电脑上的导航" desc="选一种布局，马上生效。左侧菜单会列出各个子页面。">
           <NavStylePicker value={data?.nav_mode} />
         </Panel>
         <Panel title="手机上的导航" desc="手机或窄窗口时生效">

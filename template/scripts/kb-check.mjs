@@ -124,8 +124,13 @@ export function deriveClasses(text, probe) {
 }
 
 /** “位置”小节：登记的优先，没登记的用默认（“往来记录”一行左边带不带括号里的说明都认） */
-export function readPositions(text) {
+export function readPositions(text, root) {
   const out = { ...DEFAULT_POSITIONS }
+  // 先建总助、后建知识库时，沿用总助已经在当前项目留下的位置。
+  if (!text && root && isFile(join(root, '助理', '花名册.md'))) {
+    out['助理'] = '助理'
+    out['报告'] = '报告'
+  }
   for (const [what, where] of table(text, '位置')?.rows ?? []) {
     const key = what === '往来记录' ? LOG_KEY : what
     if (key in out && clean(where) && !clean(where).includes('..')) out[key] = clean(where)
@@ -149,7 +154,7 @@ export function checkKb(rootIn) {
   if (!isDir(root)) return { root, exists: false, profile: { path: null, kind: null }, positions: { ...DEFAULT_POSITIONS }, pages: [], ready: false, kbReady: false, says: [{ say: NEXT_SAY, for: '知识库' }], next: NEXT_SAY }
   const found = readProfile(root)
   const text = found?.text ?? ''
-  const positions = readPositions(text)
+  const positions = readPositions(text, root)
   const at = (rel) => join(root, rel)
 
   // 我关注的：档案里的表（文件怎么认那一列按表头找），每一类的文件夹在不在、认得出几份、是不是类型库里有页面的类

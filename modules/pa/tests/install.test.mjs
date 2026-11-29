@@ -193,7 +193,12 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   assert.match(cli('pa-report-add', '../外面.md').out, /没办成/)
   const rep = json('pa-reports', '--kind', '周报')
   assert.equal(rep.period, week)
-  assert.equal(rep.stats.sessions, 3)
+  assert.equal(rep.stats, null, '读报告不会混入其他项目的本机统计')
+  assert.equal(rep.data, null)
+  const local = json('pa-reports', '--kind', '周报', '--stats', 'local')
+  assert.equal(local.stats.sessions, 3, '老板单独打开本机统计才读')
+  assert.ok(local.data.series['按对象'].length)
+  assert.equal(json('pa-reports', '--kind', '周报', '--period', '2000-W01', '--stats', 'local').data, null)
   assert.equal(rep.report.registered_at !== null, true)
 
   // 助理
@@ -225,9 +230,10 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   assert.deepEqual([user.path, user.exists, user.updated], ['01-关于我/USER.md', true, '2026-11-24'])
   assert.ok(user.problems.some((p) => /详细资料在哪/.test(p)))
 
-  // 报告开关：只开周报，日报那一份不显示，“总助的话”取周报
-  assert.deepEqual(rep.on, ['周报'])
-  assert.equal(json('pa-reports', '--kind', '日报').kind, '周报', '日报关着：给开着的那种')
+  // 日报关闭后仍能翻已存日报；今日页“总助的话”按开关取周报
+  assert.deepEqual(rep.on, ['日报', '周报'])
+  assert.equal(json('pa-reports', '--kind', '日报', '--period', '2026-11-24').report.period, '2026-11-24')
+  assert.equal(json('pa-reports', '--kind', '日报', '--period', '2026-11-23').report, null)
 
   // 今日概况：三张卡的数、菜单、总助的话
   const ov = sh(process.execPath, ['-e', "import('./server/module-hooks.ts').then(async (h) => { await h.loadHooks(); const t = await import('./server/services/today.ts'); const o = t.overview(); console.log(JSON.stringify({ cards: o.cards, nav: o.nav_extra.map((n) => n.label), takes: o.nav_extra.map((n) => n.replaces ?? null), notes: o.module_notes.map((n) => n.title), badges: o.nav_badges, stats: o.home_stats })) })"])

@@ -19,6 +19,17 @@ function kb(files) {
 const page = (r, id) => r.pages.find((p) => p.id === id)
 const PROFILE = '## 我关注的\n\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 项目 | 02-项目 | 已确认 |\n| 客户 | 10-客户 | 待确认 |\n'
 
+test('先在项目里建总助：沿用助理和报告；有知识库档案后按位置表读', () => {
+  const files = { '助理/花名册.md': '# 助理花名册', '报告/日报/': '' }
+  const standalone = checkKb(kb(files))
+  assert.equal(page(standalone, 'roles').where, '助理')
+  assert.equal(page(standalone, 'reports').where, '报告')
+  assert.equal(page(standalone, 'reports').status, '能用')
+  assert.equal(checkKb(kb({ '报告/': '' })).positions['报告'], DEFAULT_POSITIONS['报告'])
+  const profile = '## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 报告 | 月度档案 |\n'
+  assert.equal(checkKb(kb({ ...files, '知识库档案.md': profile })).positions['报告'], '月度档案')
+})
+
 test('个人助理版骨架：档案、我关注的、助理、报告、收件箱都在，全部能用，不用升级检查', () => {
   const r = checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/春节茶礼.md': 'x', '10-客户/云杉.md': 'x', '01-关于我/USER.md': 'x', '01-关于我/助理/': '', '90-日志与报告/': '', '00-收件箱/': '' }))
   assert.equal(r.profile.path, '知识库档案.md')

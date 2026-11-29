@@ -23,11 +23,11 @@ const HELP = `  pa [--json]                           个人助理一览：我�
   pa-progress [--status 在等我] [--days 30] [--all] [--json]
                                         本机 AI 对话做到哪了（只有标题、文件夹、时间、状态；状态是推断的）。--all 连子任务、脚本调用也列
   pa-outputs [--kind 图片] [--days 30] [--json]   AI 生成的图片和写出来的文件（只有路径）
-  pa-reports [--kind 周报] [--period 2026-W48] [--json]   某一期的报告和这一期的几个数
+  pa-reports [--kind 周报] [--period 2026-W48] [--json]   读这期报告原文。另看本机已收录的所有项目，加 --stats local
   pa-roles [--json]                     总助、内容助理、分身、合伙人的角色文件齐不齐、哪天更新的
   pa-check [--json]                     知识库检测：现在能用的页面、要先做升级检查才能用的页面（各缺什么）、下一步说哪一句
   pa-usage [--range today|7d|30d] [--json]   AI 用量：这台电脑上 Codex 对话用了多少 token（新算的、缓存、输出分开），Codex 自己记的额度；Claude Code 的单独一行
-  pa-week [--kind 周报] [--period 2026-W48] [--json]   这一期的数（报告里“来源：工作台”的节就用这些）：对话、做完、在等你、产出、token、连续天数、占比，按天、按小时、按对象
+  pa-week [--kind 周报] [--period 2026-W48] [--json]   本机已收录的所有项目在这一期的数：对话、做完、在等你、产出、token、连续天数、占比，按天、按小时、按对象
   pa-report-template [--kind 周报] [--json]   报告模板：每种报告有哪几节、每节用哪种块和数据、写错的地方（还会列出能用的块和数据名）
   pa-report-template-init               把默认报告模板写进知识库的报告文件夹，让老板在对话里改（已经有了不覆盖）
   pa-scan [--force]                     现在扫一遍本机的 Codex、Claude Code 对话记录（只读；只存元信息，不存正文）
@@ -45,7 +45,7 @@ async function runCli(argv: string[]): Promise<number> {
     json: { type: 'boolean' }, status: { type: 'string' }, days: { type: 'string' }, all: { type: 'boolean' }, kind: { type: 'string' }, period: { type: 'string' },
     force: { type: 'boolean' }, read: { type: 'boolean' }, object: { type: 'string' },
     now: { type: 'string' }, next: { type: 'string', multiple: true }, done: { type: 'string', multiple: true }, log: { type: 'string' }, channel: { type: 'string' },
-    confirm: { type: 'string' }, range: { type: 'string' }, init: { type: 'boolean' },
+    confirm: { type: 'string' }, stats: { type: 'string' }, range: { type: 'string' }, init: { type: 'boolean' },
   } })
   const print = (data: unknown, text: string) => { console.log(o.json ? JSON.stringify(data, null, 2) : text); return 0 }
   const days = Number(o.days) || 30
@@ -116,9 +116,9 @@ async function runCli(argv: string[]): Promise<number> {
         ...t.problems.map((p) => `要改：${p}`)].join('\n'))
     }
     case 'pa-reports': {
-      const v = reportView(o.kind as ReportKind | undefined, o.period)
+      const v = reportView(o.kind as ReportKind | undefined, o.period, o.stats === 'local')
       if (!v.kind) return print(v, '日报、周报、月报都关着。在知识库档案.md 的“报告”表里把要的那种改成“开”。')
-      return print(v, [`${v.kind} ${v.period}（${v.range.from} — ${v.range.to}）`, `AI 对话 ${v.stats.sessions} 个，做完 ${v.stats.done} 件（${v.stats.unread} 件没看），产出 ${v.stats.outputs.total} 个（图 ${v.stats.outputs.images}），用得最多：${v.stats.top?.name ?? '—'}`,
+      return print(v, [`${v.kind} ${v.period}（${v.range.from} — ${v.range.to}）`, ...(v.stats ? [`本机已索引的 AI 对话 ${v.stats.sessions} 个，做完 ${v.stats.done} 件（${v.stats.unread} 件没看），产出 ${v.stats.outputs.total} 个（图 ${v.stats.outputs.images}），用得最多：${v.stats.top?.name ?? '—'}`] : o.stats === 'local' ? ['本期本机记录未核。'] : []),
         v.report ? v.report.sections.map((s) => `## ${s.title}\n${s.text}`).join('\n\n') : `这一期还没有${v.kind}`].join('\n'))
     }
     case 'pa-check': {
