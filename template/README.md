@@ -176,3 +176,9 @@ node server/seed/index.ts --only biz # 只重灌一个模块（biz、data、crm-
 ### 缺的数不当 0（2026-10-15）
 
 退款、推广、新老客这些字段没给的存空（`NULL`），明确填的 0 才是 0（迁移 `018_daily_nullable.sql`，旧数据原样保留）。有渠道或字段没数时，合计和比率先不算，页面显示“—”并一句话说明哪里没数；导入、撤销、示例数据回收都保留空值。导出示例数据时不会带出老板自己的数据。
+
+## 0.4.1 · 对象往来读写（2026-11-29）
+
+补上知识库档案的四处小节叫法和独立往来文件。个人助理模块 0.5.1、CRM 新材料写回共用 `server/services/kb-objects.ts`；写前检查、备份用 `kb-file-changes.ts`。个人助理的文件改动挂在原来的改动卡上，可以撤回；CRM 保留原来的提取确认和撤销入口。独立文件缺失、是链接、越出对象目录、日期排法混乱时不写。详见 Skill 的 `references/对象往来读写.md`。
+
+规则副本在 `scripts/kb-mapping.mjs`、`scripts/object-log.mjs`，原样来自老板知识库 `c6fafca`；入口仍是 `scripts/kb-check.mjs`。维护 Skill 时用仓库根目录的 `node scripts/sync-kb-rules.mjs --check ../boss-kb` 校验指定提交。更新来源时显式带 `--ref <提交>`，先核对变更、去掉 `--check` 同步，再跑测试并同步版本说明；不读那边未提交的改动。

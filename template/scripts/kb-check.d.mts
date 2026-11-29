@@ -1,4 +1,7 @@
 export const NEXT_SAY: string
+export { readMapping, sections as objectSections, SECTION_KEYS, DATED_HEADINGS, writable, safeRel, isNewSkeleton } from './kb-mapping.mjs'
+export type { ObjectClass, ObjectNames } from './kb-mapping.mjs'
+export { appendLogText, logOrder } from './object-log.mjs'
 export const ASSISTANT_SAY: string
 export const DEFAULT_POSITIONS: Record<string, string>
 export const DEFAULT_PATTERNS: string[]

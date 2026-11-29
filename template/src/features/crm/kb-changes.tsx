@@ -7,7 +7,7 @@ import type { KbAdd, KbEdit, KbHeader } from './types'
 import { OwnerName } from './parts'
 
 export type KbChangeSet = {
-  path: string; line: string; new_section?: boolean; header: KbHeader[]; rows: string[]
+  path: string; log_path?: string; line: string; new_section?: boolean; header: KbHeader[]; rows: string[]
   edits?: KbEdit[]; adds?: KbAdd[]; inbox?: { path: string; line: string } | null; backup?: string | null
 }
 
@@ -64,7 +64,7 @@ export function KbChanges({ c, done, className }: { c: KbChangeSet; done?: boole
       <p className="flex flex-wrap items-center gap-x-1.5 text-[12.5px]">
         <FileText className="size-3.5 text-muted-foreground" />
         <span className="font-medium">{c.path.split('/').pop()?.replace(/\.md$/, '')}</span>
-        <span className="text-muted-foreground">{done ? '改了' : '要改'} {total} 处，{done ? '写之前备份了原文件' : '写之前先备份原文件'}；只在后面加，不删原来的字</span>
+        <span className="text-muted-foreground">{done ? '改了' : '要改'} {total} 处，{done ? '写之前备份了原文件' : '写之前先备份原文件'}；照原有排法加，不删原来的字</span>
       </p>
       <ul className="grid gap-2 pl-5">
         {c.header.length > 0 && (
@@ -87,7 +87,7 @@ export function KbChanges({ c, done, className }: { c: KbChangeSet; done?: boole
         {concernAdds.length > 0 && (
           <Group title={`顾虑${verb}加 ${concernAdds.length} 条`}>{concernAdds.map((a) => <span key={a.line}>· {addText(a)}</span>)}</Group>
         )}
-        <Group title={`往来记录${c.new_section ? '（新开一节）' : ''}${verb}加 1 行`}><span className="line-clamp-2">{talkLine(c.line)}</span></Group>
+        <Group title={`往来记录${c.log_path && c.log_path !== c.path ? `（${c.log_path}）` : ''}${c.new_section ? '（新开一节）' : ''}${verb}加 1 行`}><span className="line-clamp-2">{talkLine(c.line)}</span></Group>
         {c.inbox && <Group title="收件箱原件末尾加一句备注"><span>写明哪天由工作台提取、<OwnerName />确认；原件不移动，知识库整理时再移走</span></Group>}
       </ul>
       <button type="button" onClick={() => setRaw((v) => !v)} className="inline-flex items-center gap-1 justify-self-start text-[12px] text-primary hover:underline">

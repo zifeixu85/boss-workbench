@@ -1,15 +1,15 @@
 // 读知识库这一半：知识库档案里的“我关注的”、各类对象文件、角色文件、收件箱。只读，都走核心的知识库范围检查（不读 / 只读照样生效）。
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from '../../db.ts'
 import { canReadKbPath, readKbTextFile } from '../../services/kb.ts'
 import { DEFAULT_REPORTS, classStates, parseProfile, type ReportSwitch } from './profile.ts'
 import { parseObject } from './object-parse.ts'
-import { front, sections, str } from './text.ts'
 import type { FocusClass, KbObject } from './types.ts'
 import { typeDef } from './type-library.ts'
 import { deriveClasses, objectFiles } from '../../../scripts/kb-check.mjs'
 import { OLD_PROFILE, PROFILE_FILE, places, profileFile } from './places.ts'
+import { objectMapping, readObjectParts, externalLogPath } from '../../services/kb-objects.ts'
 
 export { PROFILE_FILE, OLD_PROFILE }
 const readable = (rel: string) => { const abs = join(ROOT, rel); return existsSync(abs) && canReadKbPath(abs) }
@@ -23,7 +23,9 @@ export function profile(): Profile {
   if ('error' in file) return { classes: [], problems: [`读不了 ${file.path}：${file.error}`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: true }
   // 老板知识库工具建的档案（01-AI协作/建库档案.md）：新建的库建库时就写好了“我关注的”，照它读；老库没有这张表，按目录对应推
   if (file.path === OLD_PROFILE && !/^##\s*我关注的\s*$/m.test(file.text)) return oldProfile(file.text)
-  return { ...parseProfile(file.text), hasProfile: true }
+  const parsed = parseProfile(file.text)
+  const mapping = objectMapping()
+  return { ...parsed, classes: parsed.classes.map((c) => ({ ...c, sections: mapping.classes.find((m) => m.type === c.name)?.names.sections })), hasProfile: true }
 }
 
 /** 老库按“目录对应”推出客户、项目在哪（约定 9.1，2026-11-25 A梦 定）。推出来的都是待确认；推不出来的说清，请用户做一次升级检查 */
@@ -50,11 +52,15 @@ export function objectsOf(cls: FocusClass): { objects: KbObject[]; problems: str
   if (!canReadKbPath(dir)) return { objects: [], problems: [`“${cls.folder}”设成了不读`] }
   const objects: KbObject[] = []
   const problems: string[] = []
+  const mapped = objectMapping().classes.find((c) => c.type === cls.name)
   // 按“文件怎么认”找（约定 9.3）：开头写了别的“类型”的、用 * 认到的 README 和索引都不算
   for (const rel of objectFiles(ROOT, cls.folder, cls.match, cls.name)) {
     if (!readable(rel)) continue
     try {
-      const parsed = parseObject(readRel(rel), rel)
+      const read = readObjectParts(rel, mapped)
+      const parsed = { ...parseObject(read.text, rel, read.parts, !!read.logPath), logPath: read.logPath }
+      parsed.warnings.push(...read.problems)
+      problems.push(...read.problems.map((p) => `${rel}：${p}`))
       // 自定义的一类（约定 11.8）：开头写的“类型: 学员”是登记过的，不算“不在类型库里”
       const o = cls.custom ? { ...parsed, warnings: parsed.warnings.filter((w) => w !== `类型“${cls.name}”不在类型库里`) } : parsed
       // 状态写在登记的字段里（比如 status、阶段）：读那一个
@@ -70,11 +76,15 @@ export function objectsOf(cls: FocusClass): { objects: KbObject[]; problems: str
 let cache: { sig: string; all: { cls: FocusClass; object: KbObject }[] } | null = null
 function signature(): string {
   const parts: string[] = []
-  const stamp = (rel: string) => { try { parts.push(`${rel}:${statSync(join(ROOT, rel)).mtimeMs}`) } catch { parts.push(`${rel}:-`) } }
+  const stamp = (rel: string) => { try { const s = lstatSync(join(ROOT, rel)); parts.push(`${rel}:${s.mtimeMs}:${s.ctimeMs}:${s.size}:${s.ino}`) } catch { parts.push(`${rel}:-`) } }
   stamp(PROFILE_FILE)
   stamp(OLD_PROFILE)
   // 按“文件怎么认”找到的每份对象文件（深一两层的也算）；新加、删掉、改了都换签名
-  for (const cls of focusClasses().classes) for (const rel of objectFiles(ROOT, cls.folder, cls.match, cls.name)) stamp(rel)
+  const mapping = objectMapping()
+  for (const cls of focusClasses().classes) for (const rel of objectFiles(ROOT, cls.folder, cls.match, cls.name)) {
+    stamp(rel)
+    try { const path = externalLogPath(rel, mapping.classes.find((c) => c.type === cls.name)); if (path) stamp(path) } catch { /* 读取时在对象旁说明原因 */ }
+  }
   return parts.join('|')
 }
 export function allObjects(): { cls: FocusClass; object: KbObject }[] {

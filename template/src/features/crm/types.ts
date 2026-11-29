@@ -114,7 +114,7 @@ export type KbHeader = { key: string; old: string | null; new: string }
 export type KbEdit = { label: string; old: string; new: string }
 export type KbAdd = { label: string; line: string }
 /** 写回知识库的预览：开头几行、答应过的事、偏好、顾虑、往来记录；收件箱原件的备注 */
-export type KbPreview = { ok: true; path: string; line: string; after: string | null; new_section: boolean; header: KbHeader[]; rows: string[]; edits: KbEdit[]; adds: KbAdd[]; inbox: { path: string; line: string } | null }
+export type KbPreview = { ok: true; path: string; log_path?: string; line: string; after: string | null; new_section: boolean; header: KbHeader[]; rows: string[]; edits: KbEdit[]; adds: KbAdd[]; inbox: { path: string; line: string } | null }
   | { ok: false; error: string; line: string; inbox: { path: string; line: string } | null }
 export type Hint = { line: string; tags: string[] }
 export type ExtractStatus = '提取中' | '待确认' | '已写入' | '超时' | '出错' | '不可用' | '放弃'
@@ -133,7 +133,7 @@ export type Extraction = {
   progress?: { s: number; text: string }[]
   written: {
     summary: string; kb_error: string | null; confirmed_at: string; todo_ids: string[]; promise_ids: string[]; skipped_todos?: string[]
-    kb?: { path: string; line: string; header: KbHeader[]; rows: string[]; backup: string; new_section?: boolean; edits?: KbEdit[]; adds?: KbAdd[] } | null
+    kb?: { path: string; log_path?: string; line: string; header: KbHeader[]; rows: string[]; backup: string; new_section?: boolean; edits?: KbEdit[]; adds?: KbAdd[] } | null
     findings?: { title: string; backup: string }[]; finding_error?: string | null; before?: unknown
     inbox?: { path: string; line: string } | null
   } | null

@@ -1,8 +1,9 @@
-// 撤回一条改动（services/undo.ts 记下的“改之前的样子”）：对话栏结果卡上的“撤回”、命令 change-revert 用。
-// 撤回本身记成一条新改动（“撤回：……”），也能再撤回。之后又被改过的、没记下改前样子的（比如改知识库文件）不撤，说清楚。
+// 撤回一条改动：对话栏结果卡的“撤回”走 /changes/:id/revert，数据库行和登记过的知识库文件一起恢复。
+// 撤回本身记成一条新改动，也能再撤回。之后又被改过的、没记下改前样子的旧记录不撤，说清楚。
 import { all, get, logChange, nowIso, open, run, tx } from '../db.ts'
 import { applyRevert, dropPending, revertState } from './undo.ts'
 import { BadRequest, NotFound, type Actor } from './common.ts'
+import { attachKbFiles, changedKbFiles, writeKbFiles } from './kb-file-changes.ts'
 
 type ChangeRow = { id: number; at: string; actor: string; entity: string; entity_id: string; action: string; summary: string }
 
@@ -40,11 +41,14 @@ export function revertChange(changeId: number, actor: Actor) {
   if (st.state === 'reverted') throw new BadRequest('这条已经撤回过了')
   if (st.state !== 'ready') throw new BadRequest(`撤不了：${st.why}`)
   const d = open()
-  return tx(() => {
+  const files = changedKbFiles(d, changeId).map((f) => ({ ...f, before: f.after, after: f.before }))
+  const revert = () => tx(() => {
     dropPending(d)
     const n = applyRevert(d, changeId)
     const by = logChange(actor, c.entity, c.entity_id, '撤回', `撤回：${c.summary}`)
+    attachKbFiles(by, files)
     run('INSERT INTO undo_reverted (change_id, by_change_id, at) VALUES (:c, :b, :at)', { c: changeId, b: by, at: nowIso() })
-    return { reverted: changeId, by, rows: n, summary: `撤回：${c.summary}` }
+    return { reverted: changeId, by, rows: n, files: files.length, summary: `撤回：${c.summary}` }
   })
+  return files.length ? writeKbFiles(files, `撤回-${changeId}`, revert).result : revert()
 }

@@ -79,3 +79,24 @@ test('开头没有属性块的文件（老板自己的写法，约定 11.9）：
   assert.deepEqual(log.changes.map((c) => c.what), ['往来记录'])
   assert.throws(() => planObjectUpdate('---\n状态: 在谈\n没收尾\n', { status: '进行中' }, '2026-11-26', []), /没有用 --- 收尾/)
 })
+
+test('按登记改当前情况、后续安排、沟通、依据，不新建默认同名节；CRLF 和 BOM 留下', () => {
+  const text = '﻿' + FILE.replace('## 现在', '## 当前情况').replace('## 下一步', '## 后续安排').replace('## 往来记录', '## 沟通').replace('## 来源', '## 依据').replace(/\n/g, '\r\n')
+  const r = planObjectUpdate(text, { now: '新的情况', nextAdd: ['回访'], nextDone: ['寄样品'], log: { text: '已确认' } }, T, [], '状态', { sections: { 现在: '当前情况', 下一步: '后续安排', 往来记录: '沟通', 来源: '依据' } })
+  assert.ok(r.text.startsWith('﻿'))
+  assert.match(r.text, /## 当前情况\r\n新的情况/)
+  assert.match(r.text, /- \[x\] 寄样品/)
+  assert.match(r.text, /## 沟通\r\n- 2026-11-20/)
+  assert.doesNotMatch(r.text, /## (现在|下一步|往来记录|来源)/)
+  assert.equal(r.text.replace(/\r\n/g, '').includes('\n'), false)
+})
+
+test('只有外置往来：预演仍列出新记录，README 一字不动；混合更新照自定义叫法写', () => {
+  const u = { log: { text: '刚寄样品' } }
+  const r = planObjectUpdate(FILE, u, T, [], '状态', { sections: { 往来记录: '动态.md' }, externalLog: true })
+  assert.equal(r.text, FILE)
+  assert.deepEqual(r.changes.map((c) => c.what), ['往来记录'])
+  const mixed = planObjectUpdate(FILE, { ...u, now: '寄出了' }, T, [], '状态', { externalLog: true })
+  assert.match(mixed.text, /## 现在\n寄出了/)
+  assert.equal(mixed.text.includes('刚寄样品'), false)
+})

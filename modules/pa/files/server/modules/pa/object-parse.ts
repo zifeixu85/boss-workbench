@@ -20,9 +20,27 @@ function logLine(text: string): KbObject['log'][number] {
   return m ? { date: m[1], channel: m[2], text: m[3].trim(), pending } : { date: '', channel: '', text, pending }
 }
 
-export function parseObject(md: string, path: string): KbObject {
+/** 独立文件常带文件标题、日期小标题和多行正文；标题不算一条往来。 */
+function fileLog(md: string): KbObject['log'] {
+  const out: KbObject['log'] = []
+  for (const raw of front(md).body.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const dated = line.match(/^(?:#{1,6}\s+|[-*]\s+)(\d{4}-\d{2}-\d{2})\b(.*)$/)
+    if (dated) {
+      const text = `${dated[1]}${dated[2]}`
+      const parsed = logLine(text)
+      out.push(parsed.date ? parsed : { date: dated[1], channel: '', text: dated[2].trim(), pending: /待确认/.test(text) })
+    } else if (/^#\s/.test(line)) continue
+    else if (out.length) { const last = out[out.length - 1]; last.text += `${last.text ? '\n' : ''}${raw}`; last.pending ||= /待确认/.test(raw) }
+    else out.push(logLine(line.replace(/^[-*]\s+/, '')))
+  }
+  return out
+}
+
+export function parseObject(md: string, path: string, parts?: Record<string, string>, externalLog = false): KbObject {
   const { meta, body } = front(md)
-  const sec = Object.fromEntries(sections(body).map((s) => [s.title, s.text]))
+  const sec = parts ?? Object.fromEntries(sections(body).map((s) => [s.title, s.text]))
   const fields = Object.fromEntries(Object.entries(meta).filter(([k]) => !KNOWN.has(k)).map(([k, v]) => [k, Array.isArray(v) ? v.map(unlink).join('、') : unlink(v)]))
   const warnings: string[] = []
   if (meta['别名'] !== undefined) warnings.push('“别名”要改成 aliases（Obsidian 只认这个名字）')
@@ -41,7 +59,7 @@ export function parseObject(md: string, path: string): KbObject {
     fields,
     now: sec['现在'] ?? '',
     next: bullets(sec['下一步'] ?? '').map((l) => { const m = l.match(/^\[( |x|X)\]\s*(.*)$/); return m ? { text: m[2], done: m[1] !== ' ' } : { text: l, done: false } }),
-    log: bullets(sec['往来记录'] ?? '').map(logLine),
+    log: externalLog ? fileLog(sec['往来记录'] ?? '') : bullets(sec['往来记录'] ?? '').map(logLine),
     sources: bullets(sec['来源'] ?? '').map(unlink),
     missing: own ? [] : REQUIRED.filter((k) => !str(meta[k])),
     warnings: own ? [] : warnings,

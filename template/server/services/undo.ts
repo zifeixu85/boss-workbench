@@ -3,9 +3,10 @@
 // logChange 写改动记录的那一刻，把记下的行挂到这条改动上（undo_rows）。撤回就照着倒着还原：新建的删掉、改了的改回去、删了的放回来。
 // 之后又被别的改动动过的行不撤（说清楚是哪条），免得把后来的改动冲掉。撤回本身也是一条改动，也能再撤回。
 import type { DatabaseSync } from 'node:sqlite'
+import { changedKbFiles, checkKbFiles } from './kb-file-changes.ts'
 
 /** 不记的表：工作台自己的流水、设置、扫描出来的元信息、对话记录（这些不算“改了你的东西”） */
-const SKIP = /^(changes|undo_rows|undo_reverted|_migrations|settings|sqlite_.*|pa_.*|assistant_.*|reminder.*|job.*|calendar_sync.*)$/
+const SKIP = /^(changes|undo_rows|undo_files|undo_reverted|_migrations|settings|sqlite_.*|pa_.*|assistant_.*|reminder.*|job.*|calendar_sync.*)$/
 
 type Col = { name: string; type: string }
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`
@@ -45,7 +46,9 @@ export type RevertState = 'ready' | 'blocked' | 'reverted' | 'unsupported'
 export function revertState(d: DatabaseSync, changeId: number): { state: RevertState; why?: string } {
   if (d.prepare('SELECT 1 FROM main.undo_reverted WHERE change_id = :c').get({ c: changeId })) return { state: 'reverted' }
   const rows = d.prepare('SELECT id, tbl, rid FROM main.undo_rows WHERE change_id = :c').all({ c: changeId }) as { id: number; tbl: string; rid: number }[]
-  if (!rows.length) return { state: 'unsupported', why: '这条改动没记下改之前的样子（比如是改知识库文件的，原文件在备份里）' }
+  const files = changedKbFiles(d, changeId)
+  try { checkKbFiles(files.map((f) => ({ ...f, before: f.after, after: f.before }))) } catch (e) { return { state: 'blocked', why: (e as Error).message } }
+  if (!rows.length && !files.length) return { state: 'unsupported', why: '这条改动没记下改之前的样子（旧的知识库改动只留了备份）' }
   for (const r of rows) {
     const later = d.prepare(`SELECT c.id, c.summary FROM main.undo_rows u JOIN main.changes c ON c.id = u.change_id
       WHERE u.tbl = :t AND u.rid = :r AND u.change_id > :c AND u.change_id NOT IN (SELECT change_id FROM main.undo_reverted)

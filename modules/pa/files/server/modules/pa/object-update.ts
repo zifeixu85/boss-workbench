@@ -8,7 +8,9 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DB_PATH, logChange } from '../../db.ts'
-import { backupKbFile, writeKb } from '../../services/kb.ts'
+import { objectClass, writableLog, plainKbFile } from '../../services/kb-objects.ts'
+import { attachKbFiles, writeKbFiles, type KbFileChange } from '../../services/kb-file-changes.ts'
+import { appendLogText } from '../../../scripts/kb-check.mjs'
 import { BadRequest, NotFound, type Actor } from '../../services/common.ts'
 import { allObjects, findObject, readRel } from './kb.ts'
 import { norm } from './match.ts'
@@ -36,13 +38,13 @@ export function findObjects(query: string): Found[] {
 // ── 预演记录
 const PREVIEWS = join(dirname(DB_PATH), '对象预演.json')
 const TTL = 24 * 3600 * 1000
-const key = (path: string, u: ObjectUpdate) => createHash('sha256').update(JSON.stringify([path, u.status ?? null, u.now ?? null, u.nextAdd ?? [], u.nextDone ?? [], u.log ?? null])).digest('hex')
+const key = (path: string, u: ObjectUpdate, files: KbFileChange[], registration: unknown, source: string) => createHash('sha256').update(JSON.stringify([path, u, files, registration, source])).digest('hex')
 function previews(): Record<string, number> {
   try { const all = JSON.parse(readFileSync(PREVIEWS, 'utf8')) as Record<string, number>; return Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < TTL)) } catch { return {} }
 }
 const save = (v: Record<string, number>) => { mkdirSync(dirname(PREVIEWS), { recursive: true }); writeFileSync(PREVIEWS, `${JSON.stringify(v)}\n`, 'utf8') }
 
-export type UpdateResult = { path: string; name: string; type: string; written: boolean; changes: Change[]; backup?: string; open: { kind: 'pa-object'; id: string } }
+export type UpdateResult = { path: string; name: string; type: string; written: boolean; changes: Change[]; files: string[]; backup?: string; backups?: { path: string; backup: string }[]; open: { kind: 'pa-object'; id: string } }
 
 export function updateObject(path: string, u: ObjectUpdate, opts: { yes?: boolean; confirmation?: string; actor?: Actor } = {}): UpdateResult {
   const hit = findObject(path)
@@ -52,9 +54,19 @@ export function updateObject(path: string, u: ObjectUpdate, opts: { yes?: boolea
   const allowed = [...new Set([...cls.statuses, ...Object.keys(cls.rename), ...Object.keys(cls.stageOf ?? {})])]
   const d = new Date(now())
   let plan
-  try { plan = planObjectUpdate(readRel(o.path), u, localDay(d), allowed, cls.statusField || '状态') } catch (e) { throw new BadRequest((e as Error).message) }
-  const base = { path: o.path, name: o.name, type: cls.name, changes: plan.changes, open: { kind: 'pa-object' as const, id: o.path } }
-  const k = key(o.path, u)
+  let source = ''
+  const files: KbFileChange[] = []
+  const registration = objectClass(o.path)
+  try {
+    plainKbFile(o.path, true)
+    const external = u.log ? writableLog(o.path, registration) : null
+    const before = source = readRel(o.path)
+    plan = planObjectUpdate(before, u, localDay(d), allowed, cls.statusField || '状态', { sections: registration?.names.sections, externalLog: !!external })
+    if (plan.text !== before) files.push({ path: o.path, before, after: plan.text })
+    if (external) files.push({ path: external.path, before: external.text, after: appendLogText(external.text, plan.changes.find((c) => c.what === '往来记录')!.new) })
+  } catch (e) { throw new BadRequest((e as Error).message) }
+  const base = { path: o.path, name: o.name, type: cls.name, changes: plan.changes, files: files.map((f) => f.path), open: { kind: 'pa-object' as const, id: o.path } }
+  const k = key(o.path, u, files, registration, source)
   if (!opts.yes) {
     save({ ...previews(), [k]: Date.now() })
     return { ...base, written: false }
@@ -64,10 +76,11 @@ export function updateObject(path: string, u: ObjectUpdate, opts: { yes?: boolea
   const pv = previews()
   if (!(k in pv)) throw new BadRequest('这张改动没预演过（或预演以后改过）：先不带 --confirm 预演一次，给老板看过、他确认了再写')
   const stamp = `${localDay(d)}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
-  const backup = backupKbFile(o.path, stamp) ?? undefined
-  writeKb(o.path, plan.text)
+  const { backups } = writeKbFiles(files, stamp, () => {
+    const id = logChange(opts.actor ?? 'Codex', 'pa_object', o.path, '更新对象', `我关注的：更新「${o.name}」的${[...new Set(plan.changes.map((c) => c.what).filter((w) => w !== '更新'))].join('、')}（老板确认：${words.slice(0, 60)}）`)
+    attachKbFiles(id, files)
+  })
   const { [k]: _done, ...rest } = pv
   save(rest)
-  logChange(opts.actor ?? 'Codex', 'pa_object', o.path, '更新对象', `我关注的：更新「${o.name}」的${[...new Set(plan.changes.map((c) => c.what).filter((w) => w !== '更新'))].join('、')}（老板确认：${words.slice(0, 60)}）`)
-  return { ...base, written: true, ...(backup ? { backup } : {}) }
+  return { ...base, written: true, backup: backups[0]?.backup, backups }
 }

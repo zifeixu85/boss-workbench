@@ -66,7 +66,7 @@ export function focusObject(path: string) {
   return {
     class: cls, object: { ...o, status: shown(cls, o.status), fields_shown: cls.fields.map((k) => ({ key: k, value: fieldOf(o, k) })) },
     timeline, sessions, files: files.items, files_total: files.total, links, backlinks,
-    kb_files: kbFiles([o.path, ...o.source, ...o.sources]),
+    kb_files: kbFiles([o.path, ...(o.logPath ? [o.logPath] : []), ...o.source, ...o.sources]),
   }
 }
 

@@ -6,6 +6,8 @@ export type FocusClass = { name: string; folder: string; statuses: string[]; fie
   match?: string[]
   /** 状态写在开头的哪个字段（“我关注的”表的“状态字段”，没写是“状态”） */
   statusField: string
+  /** “叫法：<类型>”里的四处正文叫法（往来可以是同目录文件名）。 */
+  sections?: Record<string, string>
   /** 每个叫法归哪个阶段（未开始、进行中、已结束；约定 10.2）：默认叫法、“叫法”里换的、“状态对照”里登记的。空的是不分阶段的类（案例） */
   stageOf: Record<string, '未开始' | '进行中' | '已结束'>
   /** 类型库里没有、老板自己登记的一类（约定 11.8）：通用列表和详情 */
@@ -23,6 +25,7 @@ export type KbObject = {
   next: { text: string; done: boolean }[]
   log: { date: string; channel: string; text: string; pending: boolean }[]
   sources: string[]
+  logPath?: string | null
   /** 老板自己的写法（开头没写“类型”）：不报缺字段，读不到的小节不显示 */
   own?: boolean
   /** 缺的必填字段 */

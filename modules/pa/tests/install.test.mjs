@@ -1,7 +1,7 @@
 // 装模块的整体测试：拷模板到临时文件夹当一个工作台，造一个最小的知识库和假的 Codex、Claude 对话记录（不碰本机真的），
 // 装上 modules/pa，扫描、看命令行输出、类型检查，再拿掉。要先在 template/ 装好依赖（npm install）。
 // 运行（仓库根目录）：node --test modules/pa/tests/install.test.mjs
-import { test } from 'node:test'
+import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -17,9 +17,12 @@ const PACK = join(REPO, 'modules', 'pa')
 const ready = existsSync(join(TEMPLATE, 'node_modules', 'hono'))
 const put = (p, s) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, s) }
 const J = (o) => JSON.stringify(o)
+const temporary = []
+afterEach(() => { for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true }) })
 
 function setup() {
   const tmp = mkdtempSync(join(os.tmpdir(), 'wb-pa-'))
+  temporary.push(tmp)
   const KB = join(tmp, '知识库')
   const APP = join(tmp, '程序')
   const CODEX = join(tmp, 'codex')
@@ -371,4 +374,66 @@ test('状态分三个阶段（约定 10.2）：列表显示自己的叫法、带
   assert.equal(cli('pa-update', '10-客户/老周.md', '--status', '合作中').code, 0)
   assert.equal(cli('pa-update', '10-客户/老周.md', '--status', '合作中', '--confirm', '老周又回来了').code, 0)
   assert.equal(json('pa-focus', '客户').items.find((i) => i.name === '老周').stage, '进行中')
+})
+
+test('对象外置往来：CLI 预演、确认、读详情、拒绝过期预演，缓存跟着独立文件刷新', { skip: !ready && '需要 template 现有依赖' }, () => {
+  const { KB, DB, sh, cli, json, tool } = setup()
+  assert.equal(tool('add', 'pa', '--from', PACK, '--no-build').code, 0)
+  const profile = (log) => put(join(KB, '知识库档案.md'), `---\n格式: 老板知识库/3\n---\n\n## 我关注的\n\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 项目 | 02-项目 | 已确认 |\n\n## 叫法：项目\n\n| 是什么 | 叫法 |\n|---|---|\n| 现在 | 当前情况 |\n| 下一步 | 后续安排 |\n| 往来记录 | ${log} |\n| 来源 | 依据 |\n| 可写 | 是 |\n`)
+  const path = '02-项目/春茶/README.md'
+  const original = '---\n类型: 项目\n名称: 春茶\n状态: 进行中\n更新: 2026-11-20\n---\n\n## 当前情况\n正在寄样\n\n## 后续安排\n- [ ] 回访\n\n## 依据\n- 原始材料/a.md\n'
+  put(join(KB, path), original)
+  for (const [file, dates] of [['往来记录.md', ['2026-11-19', '2026-11-20']], ['动态.md', ['2026-11-20', '2026-11-19']]]) {
+    profile(file)
+    const logPath = `02-项目/春茶/${file}`
+    const old = `﻿# 往来记录\r\n\r\n## ${dates[0]} 电话\r\n多行旧正文  \r\n\r\n## ${dates[1]} 微信\r\n另一段\r\n`
+    put(join(KB, logPath), old)
+    const obj = json('pa-object', path)
+    assert.equal(obj.object.now, '正在寄样')
+    assert.deepEqual(obj.object.next, [{ text: '回访', done: false }])
+    assert.deepEqual(obj.object.sources, ['原始材料/a.md'])
+    assert.equal(obj.timeline.filter((t) => t.kind === '往来').length, 2)
+    assert.ok(obj.kb_files.includes(logPath))
+    const api = sh(process.execPath, ['--input-type=module', '-e', `import assert from 'node:assert/strict'; import { paRoutes } from './server/modules/pa/routes.ts'; const r = await paRoutes.request('/object?path=' + encodeURIComponent(${JSON.stringify(path)})); assert.equal(r.status, 200); const { data } = await r.json(); assert.equal(data.object.now, '正在寄样'); assert.equal(data.timeline.filter(x => x.kind === '往来').length, 2); assert.ok(data.kb_files.includes(${JSON.stringify(logPath)}));`]); assert.equal(api.code, 0, api.out)
+    assert.equal(json('pa-find', '春茶')[0].now, '正在寄样')
+    const cmd = ['pa-update', path, '--log', '今天已回访', '--channel', '微信']
+    assert.match(cli(...cmd, '--confirm', '写').out, /没预演过/)
+    const pre = json(...cmd)
+    assert.equal(pre.written, false)
+    assert.deepEqual(pre.files, [logPath])
+    assert.equal(readFileSync(join(KB, logPath), 'utf8'), old)
+    assert.match(cli(...cmd).out, new RegExp(file.replace('.', '\\.')))
+    put(join(KB, path), original + '\n老板刚补了正文\n')
+    assert.match(cli(...cmd, '--confirm', '写').out, /没预演过/)
+    put(join(KB, path), original)
+    profile(file)
+    put(join(KB, '知识库档案.md'), readFileSync(join(KB, '知识库档案.md'), 'utf8').replace('当前情况', '当前状态'))
+    assert.match(cli(...cmd, '--confirm', '写').out, /没预演过/)
+    profile(file)
+    put(join(KB, logPath), old + '\r\n')
+    assert.match(cli(...cmd, '--confirm', '写').out, /没预演过/)
+    json(...cmd)
+    const done = json(...cmd, '--confirm', '可以写')
+    const written = readFileSync(join(KB, logPath), 'utf8')
+    assert.equal(readFileSync(done.backup, 'utf8'), old + '\r\n')
+    assert.equal(readFileSync(join(KB, path), 'utf8'), original)
+    assert.ok(file === '动态.md' ? written.indexOf('今天已回访') < written.indexOf('多行旧正文') : written.indexOf('今天已回访') > written.indexOf('多行旧正文'))
+    assert.equal(json('pa-object', path).timeline.filter((t) => t.kind === '往来').length, 3)
+    const d = new DatabaseSync(DB, { readOnly: true })
+    const change = d.prepare("SELECT id FROM changes WHERE entity = 'pa_object' ORDER BY id DESC LIMIT 1").get()
+    assert.equal(d.prepare('SELECT count(*) AS n FROM undo_files WHERE change_id = ?').get(change.id).n, 1)
+    d.close()
+    const reverted = sh(process.execPath, ['--input-type=module', '-e', `import assert from 'node:assert/strict'; import { routes } from './server/routes.ts'; const r = await routes.request('/changes/${change.id}/revert', { method: 'POST' }); assert.equal(r.status, 200, await r.text());`])
+    assert.equal(reverted.code, 0, reverted.out)
+    assert.equal(readFileSync(join(KB, logPath), 'utf8'), old + '\r\n')
+  }
+  // 同一个服务进程里读取两次，独立文件一改，缓存立即失效。
+  const script = `import assert from 'node:assert/strict'; import { writeFileSync, readFileSync } from 'node:fs'; import { allObjects } from './server/modules/pa/kb.ts'; const before = allObjects().find(x => x.object.path === ${JSON.stringify(path)}).object; const file = ${JSON.stringify(join(KB, '02-项目/春茶/动态.md'))}; writeFileSync(file, readFileSync(file, 'utf8') + '- 2026-11-29｜微信｜缓存新记录\\n'); const after = allObjects().find(x => x.object.path === ${JSON.stringify(path)}).object; assert.equal(after.log.length, before.log.length + 1);`
+  const cache = sh(process.execPath, ['--input-type=module', '-e', script])
+  assert.equal(cache.code, 0, cache.out)
+  // 混乱记录的混合更新在预演前就拒绝，README 不能先被改掉。
+  const bad = cli('pa-update', path, '--now', '不该写入', '--log', '也不该写入')
+  assert.notEqual(bad.code, 0)
+  assert.match(bad.out, /日期排法不一致/)
+  assert.equal(readFileSync(join(KB, path), 'utf8'), original)
 })

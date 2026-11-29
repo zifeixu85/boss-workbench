@@ -74,8 +74,8 @@ async function runCli(argv: string[]): Promise<number> {
       if (!a[0]) throw new Error('写上对象的路径（pa-find 给的），比如 02-项目/春节茶礼.md')
       const r = updateObject(a[0], { ...(o.status !== undefined ? { status: o.status } : {}), ...(o.now !== undefined ? { now: o.now } : {}), ...(o.next ? { nextAdd: o.next } : {}), ...(o.done ? { nextDone: o.done } : {}), ...(o.log !== undefined ? { log: { channel: o.channel, text: o.log } } : {}) },
         { yes: o.confirm !== undefined, confirmation: o.confirm, actor: 'Codex' })
-      const lines = r.changes.map((c) => `- ${c.what}：${c.old ? `${c.old} → ` : ''}${c.new}`)
-      return print(r, r.written ? [`写好了：${r.type}「${r.name}」（${r.path}）`, ...lines, r.backup ? `原文件备份在：${r.backup}` : ''].filter(Boolean).join('\n')
+      const lines = [`文件：${r.files.join('、')}`, ...r.changes.map((c) => `- ${c.what}：${c.old ? `${c.old} → ` : ''}${c.new}`)]
+      return print(r, r.written ? [`写好了：${r.type}「${r.name}」（${r.path}）`, ...lines, r.backups?.map((b) => `原文件备份（${b.path}）：${b.backup}`).join('\n') ?? ''].filter(Boolean).join('\n')
         : [`预演（还没写）：${r.type}「${r.name}」会改这几处：`, ...lines, '给老板核对；他确认后，同样的参数加 --confirm "他的原话" 再发一次才写。'].join('\n'))
     }
     case 'pa-object': {

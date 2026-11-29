@@ -11,6 +11,9 @@
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// 对象小节的登记和追加顺序也从这里接入；副本原样来自 boss-kb，见 scripts/sync-kb-rules.mjs。
+export { readMapping, sections as objectSections, SECTION_KEYS, DATED_HEADINGS, writable, safeRel, isNewSkeleton } from './kb-mapping.mjs'
+export { appendLogText, logOrder } from './object-log.mjs'
 
 export const NEXT_SAY = '检查一下我的知识库'
 export const ASSISTANT_SAY = '认识一下我的总助'

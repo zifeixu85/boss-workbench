@@ -12,6 +12,9 @@ import { BadRequest, NotFound } from '../../services/common.ts'
 import { backupKbFile, findClientNote, kbPath } from '../../services/kb.ts'
 import { preparedFor } from './prepared.ts'
 import { identity } from '../../services/identity.ts'
+import { objectClass, readObjectParts, writableLog } from '../../services/kb-objects.ts'
+import { writeKbFiles, type KbFileChange } from '../../services/kb-file-changes.ts'
+import { appendLogText } from '../../../scripts/kb-check.mjs'
 import { methodFiles } from '../../services/kb-methods.ts'
 
 export const INBOX_DIR = '00-收件箱'
@@ -70,7 +73,7 @@ export function listInbox(): InboxFile[] {
     const g = guessClient(f, text.replace(/^---[\s\S]*?---/, ''), clients)
     const run = runs.find((r) => r.source_path === path) ?? null
     const note = g.client_id ? findClientNote({ id: g.client_id, name: g.client_name!, kb_path: get<{ kb_path: string | null }>('SELECT kb_path FROM clients WHERE id = :id', { id: g.client_id })?.kb_path }) : null
-    const inKb = note?.path ? readFileSync(join(ROOT, note.path), 'utf8').includes(path) : false
+    const inKb = note?.path ? (() => { const r = readObjectParts(note.path); return r.text.includes(path) || r.parts.往来记录.includes(path) })() : false
     return {
       path, title: text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? f.replace(/\.md$/, ''), date: fm['日期'] ?? (f.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null),
       speakers: fm['说话人'] ?? null, recorder: fm['记录人'] ?? null,
@@ -114,6 +117,7 @@ export type ClientKbInput = {
   said?: string
 }
 type Plan = {
+  text: string; logName: string; external?: KbFileChange
   path: string; line: string; after: string | null; section: boolean; lines: string[]; at: number
   header: HeaderChange[]; rows: string[]; rowsAt: number | null
   edits: (LineEdit & { i: number })[]; adds: (LineAdd & { at: number })[]
@@ -138,7 +142,7 @@ const rowOf = (cs: string[]) => `| ${cs.join(' | ')} |`
 const noParen = (s: string) => s.replace(/[（）()]/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** 偏好与重要日子：表格（澜拓、衡言这种）对应那一行追加；列表（许国平这种）对应那一条追加；都没有就加一行 */
-function planPrefs(lines: string[], x: ClientKbInput) {
+function planPrefs(lines: string[], x: ClientKbInput, nowTitle = '当前判断与下一步') {
   const edits: (LineEdit & { i: number })[] = []
   const adds: (LineAdd & { at: number })[] = []
   const prefs = x.prefs ?? []
@@ -173,11 +177,11 @@ function planPrefs(lines: string[], x: ClientKbInput) {
   }
   for (const [i, v] of cur) edits.push({ label: `偏好与重要日子 · ${cells(lines[i])[0] && table ? cells(lines[i])[0] : lines[i].replace(/^-\s*/, '').split(/[：:]/)[0]}`, old: lines[i], new: v, i })
   // “还缺：周明远个人的口味、生日；…”后面补一句
-  const next = sectionOf(lines, /^##\s*当前判断与下一步/)
+  const next = sectionOf(lines, headingPattern(nowTitle))
   if (next) {
     const i = lines.findIndex((l, j) => j > next.start && j < next.end && /^-\s*还缺[：:]/.test(l.trim()))
     const filled = i >= 0 ? prefs.map((p) => p.key).filter((k, j, a) => a.indexOf(k) === j && lines[i].includes(k)) : []
-    if (filled.length) edits.push({ label: '当前判断与下一步 · 还缺', old: lines[i], new: `${lines[i].replace(/\s+$/, '')}（${md(x.today)} 补：${filled.join('、')}已记进“偏好与重要日子”）`, i })
+    if (filled.length) edits.push({ label: `${nowTitle} · 还缺`, old: lines[i], new: `${lines[i].replace(/\s+$/, '')}（${md(x.today)} 补：${filled.join('、')}已记进“偏好与重要日子”）`, i })
   }
   return { edits, adds, missing: false }
 }
@@ -198,6 +202,8 @@ function planConcerns(lines: string[], x: ClientKbInput) {
   return out
 }
 
+const headingPattern = (s: string) => new RegExp(`^##\\s*${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`)
+
 /** 算出要改哪几处：开头三行（只改真变了的）；“答应过的事”表格最后一行后面加新答应；偏好、顾虑；“往来记录”最后一条后面加一行 */
 function plan(clientId: string, x: ClientKbInput): Plan {
   const c = get<{ id: string; name: string; kb_path: string | null }>('SELECT id, name, kb_path FROM clients WHERE id = :id', { id: clientId })
@@ -205,7 +211,12 @@ function plan(clientId: string, x: ClientKbInput): Plan {
   const note = findClientNote(c)
   if (!note.path) throw new BadRequest(`${c.name}在知识库里没有客户文件，这次只写工作台`)
   const text = readFileSync(kbPath(note.path), 'utf8')
-  const lines = text.split('\n')
+  const cls = objectClass(note.path)
+  const external = writableLog(note.path, cls)
+  const names = cls?.names.sections ?? {}
+  const logName = names.往来记录 && !/\.md$/i.test(names.往来记录) ? names.往来记录 : '往来记录'
+  if (logName === '带日期的小标题' || /\s+\/\s+/.test(logName)) throw new BadRequest('往来记录的写入小节不唯一，请回知识库核对叫法')
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
   // 开头几行
   const header: HeaderChange[] = []
   const last = headerValue(lines, '上次联系')
@@ -222,11 +233,12 @@ function plan(clientId: string, x: ClientKbInput): Plan {
     for (let i = ps.start + 1; i < ps.end; i++) if (/^\|/.test(lines[i].trim())) lastRow = i
     if (lastRow > ps.start) rowsAt = lastRow + 1
   }
-  const prefs = planPrefs(lines, x)
+  const prefs = planPrefs(lines, x, names.现在 || '当前判断与下一步')
   const adds = [...prefs.adds, ...planConcerns(lines, x)]
   // 往来记录
-  const head = lines.findIndex((l) => /^##\s*往来记录\s*$/.test(l.trim()))
-  const base = { path: note.path, line: x.line, lines, header, rows: rowsAt === null ? [] : x.rows, rowsAt, edits: prefs.edits, adds }
+  const head = lines.findIndex((l) => headingPattern(logName).test(l.trim()))
+  const base = { text, logName, path: note.path, line: x.line, lines, header, rows: rowsAt === null ? [] : x.rows, rowsAt, edits: prefs.edits, adds }
+  if (external) return { ...base, external: { path: external.path, before: external.text, after: appendLogText(external.text, x.line) }, after: null, section: true, at: -1 }
   if (head >= 0) {
     let end = lines.findIndex((l, i) => i > head && /^##\s/.test(l))
     if (end < 0) end = lines.length
@@ -234,7 +246,7 @@ function plan(clientId: string, x: ClientKbInput): Plan {
     while (lastLine > head && !lines[lastLine].trim()) lastLine--
     return { ...base, after: lastLine > head ? lines[lastLine] : lines[head], section: true, at: lastLine + 1 }
   }
-  const src = lines.findIndex((l) => /^##\s*来源/.test(l.trim()))
+  const src = lines.findIndex((l) => headingPattern(names.来源 || '来源').test(l.trim()))
   return { ...base, after: null, section: false, at: src >= 0 ? src : lines.length }
 }
 
@@ -243,7 +255,7 @@ const publicAdds = (p: Plan) => p.adds.map(({ label, line }) => ({ label, line }
 
 export function kbPreview(clientId: string, x: ClientKbInput) {
   const p = plan(clientId, x)
-  return { path: p.path, line: p.line, after: p.after, new_section: !p.section, header: p.header, rows: p.rows, edits: publicEdits(p), adds: publicAdds(p) }
+  return { path: p.path, log_path: p.external?.path ?? p.path, line: p.line, after: p.after, new_section: !p.section, header: p.header, rows: p.rows, edits: publicEdits(p), adds: publicAdds(p) }
 }
 
 function backupOf(rel: string, stamp: string) {
@@ -256,10 +268,9 @@ function backupOf(rel: string, stamp: string) {
 export function kbAppend(clientId: string, x: ClientKbInput, stamp: string) {
   if (!x.line.trim() || x.line.includes('\n')) throw new BadRequest('往来记录只能追加一行')
   const p = plan(clientId, { ...x, line: x.line.trim() })
-  const backup = backupOf(p.path, stamp)
   // 先原地追加（行号不变），再从后往前插新行，前面的行号不受影响
   let lines = p.lines.map((l, i) => p.edits.find((e) => e.i === i)?.new ?? l)
-  const inserts: { at: number; add: string[] }[] = [{ at: p.at, add: p.section ? [p.line] : ['## 往来记录', '', p.line, ''] }]
+  const inserts: { at: number; add: string[] }[] = p.external ? [] : [{ at: p.at, add: p.section ? [p.line] : [`## ${p.logName}`, '', p.line, ''] }]
   if (p.rowsAt !== null && p.rows.length) inserts.push({ at: p.rowsAt, add: p.rows })
   for (const a of p.adds) inserts.push({ at: a.at, add: [a.line] })
   for (const ins of inserts.sort((a, b) => b.at - a.at)) lines = [...lines.slice(0, ins.at), ...ins.add, ...lines.slice(ins.at)]
@@ -267,12 +278,18 @@ export function kbAppend(clientId: string, x: ClientKbInput, stamp: string) {
     const hv = headerValue(lines, h.key)
     if (hv) lines = lines.map((l, i) => (i === hv.i ? `${h.key}: ${h.new}` : l))
   }
-  writeFileSync(kbPath(p.path), lines.join('\n'), 'utf8')
-  return { path: p.path, line: p.line, backup, header: p.header, rows: p.rows, new_section: !p.section, edits: publicEdits(p), adds: publicAdds(p) }
+  const after = lines.join(p.text.includes('\r\n') ? '\r\n' : '\n')
+  const files: KbFileChange[] = [...(after !== p.text ? [{ path: p.path, before: p.text, after }] : []), ...(p.external ? [p.external] : [])]
+  const { backups } = writeKbFiles(files, stamp, () => undefined)
+  return { path: p.path, log_path: p.external?.path ?? p.path, line: p.line, backup: backups[0]?.backup ?? '', backups, ...(p.external ? { files } : {}), header: p.header, rows: p.rows, new_section: !p.section, edits: publicEdits(p), adds: publicAdds(p) }
 }
 
 /** 撤销：把加进去的行删掉（只删第一处一模一样的），原地追加的改回原样，开头几行还是写进去的值就改回原来的。老板之后自己改过的地方不动 */
-export function kbRevert(rel: string, w: { line: string; header: HeaderChange[]; rows: string[]; new_section?: boolean; edits?: LineEdit[]; adds?: LineAdd[] }) {
+export function kbRevert(rel: string, w: { files?: KbFileChange[]; line: string; header: HeaderChange[]; rows: string[]; new_section?: boolean; edits?: LineEdit[]; adds?: LineAdd[] }) {
+  if (w.files?.length) {
+    try { writeKbFiles(w.files.map((f) => ({ ...f, before: f.after, after: f.before })), '撤销客户往来', () => undefined); return { ok: true, removed: 1 } }
+    catch (e) { return { ok: false, why: (e as Error).message } }
+  }
   const abs = kbPath(rel)
   if (!existsSync(abs)) return { ok: false, why: '文件不在了' }
   let lines = readFileSync(abs, 'utf8').split('\n')

@@ -100,7 +100,7 @@ type Written = {
   snap?: { todos: TodoSnap[]; follow_link: string | null; edit_max: number }
   closed?: { promises: { id: string; status: string; done_at: string | null; note: string | null }[]; todos: string[]; care: { id: string; status: string }[] }
   follow: unknown; summary: string
-  kb: { path: string; line: string; header: HeaderChange[]; rows: string[]; backup: string; new_section: boolean; edits?: LineEdit[]; adds?: LineAdd[] } | null
+  kb: { files?: import('../../services/kb-file-changes.ts').KbFileChange[]; path: string; line: string; header: HeaderChange[]; rows: string[]; backup: string; new_section: boolean; edits?: LineEdit[]; adds?: LineAdd[] } | null
   kb_error: string | null; findings: { title: string; backup: string }[]; finding_error: string | null; confirmed_at: string
   inbox?: { path: string; line: string; suffix: string } | null
 }
