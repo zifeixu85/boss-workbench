@@ -38,3 +38,25 @@ test('今天要做：今天到期、过期的，和标成进行中的（没写�
   const stat = o.home_stats.find((s) => s.label === '今天的待办')!
   assert.equal(stat.value, 4)
 })
+
+test('首页预览截断前保留总量：7 个风险项目仍返回总数 7，等待/应收/跟进数不按预览算', async () => {
+  const { createProject } = await import('./projects.ts')
+  const { createReceivable } = await import('./money.ts')
+  const { createClient } = await import('./clients.ts')
+  const before = overview()
+  for (let i = 0; i < 7; i++) {
+    createProject({ name: `风险项目${i}`, risk: '尚未拿到图纸', due: addDays(today(), -1), waiting_on: '对方', stage: '进行中' }, '网页')
+    createReceivable({ milestone: `尾款${i}`, amount: 100, due: addDays(today(), -1) }, '网页')
+    createClient({ name: `回访客户${i}`, next_follow: today(), kind: '客户', stage: '新线索' }, '网页')
+  }
+  const o = overview()
+  assert.equal(o.risks.length, 5)
+  assert.equal(o.risks_count, before.risks_count + 7)
+  assert.equal(o.risks_count - 3, 4)
+  assert.equal(o.follow.waitingOn.length, 5)
+  assert.equal(o.follow.waitingCount, before.follow.waitingCount + 7)
+  assert.equal(o.cash.overdueList.length, 4)
+  assert.equal(o.cash.attentionCount, before.cash.attentionCount + 7)
+  assert.equal(o.follow.dueCount, before.follow.dueCount + 7)
+  assert.equal(o.follow.otherDueCount, o.follow.dueCount - o.key_clients.slice(0, 5).filter(c => c.next_follow && c.next_follow <= addDays(today(), 2)).length)
+})

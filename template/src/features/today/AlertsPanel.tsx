@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ListPlus, Search } from 'lucide-react'
 import type { Alert } from '@/lib/types'
 import { useOverlay } from '@/app/overlay'
-import { Panel } from '@/components/page'
+import { Panel, PanelMore } from '@/components/page'
 import { StatusBadge } from '@/components/status'
 import { EmptyNote } from '@/components/chart-kit'
 import { Button } from '@/components/ui/button'
@@ -24,11 +24,11 @@ export function AlertsPanel({ alerts, hasBiz = true, sources = 1 }: { alerts: Al
   const biz = alerts.filter((a) => a.module === 'biz').length
   const empty = emptyText(hasBiz, sources)
   return (
-    <Panel title="数据异常提醒" desc={alerts.length ? `${biz} 处经营数据不对劲，${alerts.length - biz} 个数据源没跟上；每条都附了从数据里找到的线索` : empty.desc}
+    <Panel footer={<>{biz > 0 && <PanelMore to="/biz" total={biz} shown={alerts.slice(0, 4).filter(a => a.module === 'biz').length} unit="处经营提醒" label="看经营异常" />}{(alerts.length > biz || !alerts.length) && <PanelMore to={hasBiz || sources ? '/sources' : '/imports'} total={alerts.length - biz} shown={alerts.slice(0, 4).filter(a => a.module !== 'biz').length} unit="处数据提醒" label={hasBiz || sources ? '查看数据源' : '导入数据'} />}</>} title="数据异常提醒" desc={alerts.length ? `${biz} 处经营数据不对劲，${alerts.length - biz} 个数据源没跟上；每条都附了从数据里找到的线索` : empty.desc}
       action={<GoLink to={hasBiz || sources ? '/sources' : '/imports'}>{hasBiz || sources ? '数据源' : '导入数据'}</GoLink>} bodyClass="p-0">
       {alerts.length ? (
         <ul className="divide-y">
-          {alerts.map((a) => (
+          {alerts.slice(0, 4).map((a) => (
             <li key={a.id} className="grid gap-x-6 gap-y-2 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

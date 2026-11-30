@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { ExternalLink, FileText } from 'lucide-react'
 import { api, useWrite } from '@/lib/api'
 import { ago } from '@/lib/format'
-import { Panel } from '@/components/page'
+import { Panel, PanelMore } from '@/components/page'
 import { StatusBadge } from '@/components/status'
 import { EmptyNote } from '@/components/chart-kit'
 import { Button } from '@/components/ui/button'
@@ -43,12 +43,12 @@ export const when = (iso?: string | null) => (iso ? ago(iso) : '—')
 /** 今日页的一张卡：一个大数 + 最多四条；空的时候说清为什么是空的 */
 export function HomeCard({ title, desc, data, to, go, empty, tone }: { title: string; desc: string; data: CardData; to: string; go: string; empty: string; tone?: 'warn' }) {
   return (
-    <Panel title={title} desc={desc} action={<GoLink to={to}>{go}</GoLink>} bodyClass="p-2">
+    <Panel title={title} desc={desc} footer={<PanelMore to={to} total={Math.max(data?.count ?? 0, data?.items?.length ?? 0)} shown={Math.min(data?.items?.length ?? 0, 4)} />} action={<GoLink to={to}>{go}</GoLink>} bodyClass="p-2">
       <div className="flex items-baseline gap-2 px-3 pt-2 pb-1">
         <span className={`num font-heading text-[34px] leading-none font-semibold ${tone === 'warn' && data?.count ? 'text-warn' : ''}`}>{data?.count ?? '—'}</span>
         <span className="text-xs text-muted-foreground">{data ? (data.count ? '件' : '') : '还没读到数据'}</span>
       </div>
-      {(data?.items ?? []).map((i) => {
+      {(data?.items ?? []).slice(0, 4).map((i) => {
         const body = (
           <>
             <span className="block truncate text-[13.5px] font-medium">{i.title}</span>

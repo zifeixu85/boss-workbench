@@ -77,13 +77,15 @@ export type Overview = {
   headline: { id: string; title: string; due: string | null; due_time?: string | null } | null
   events: CalEvent[]; upcoming: CalEvent[]
   todos: { today: Todo[]; week: Todo[]; open: number }
-  follow: { due: FollowUps['due']; dueCount: number; waitingOn: FollowUps['waitingOn'] }
+  follow: { due: FollowUps['due']; dueCount: number; otherDueCount?: number; waitingCount?: number; waitingOn: FollowUps['waitingOn'] }
+  risks_count?: number
   risks: { id: string; name: string; client_name: string | null; risks: Risk[] }[]
-  cash: { outstanding: number; overdue: { amount: number; count: number }; due_30: number; month: { m: string; inflow: number; outflow: number }; overdueList: Receivable[]; dueSoon: Receivable[] }
+  cash: { outstanding: number; overdue: { amount: number; count: number }; due_30: number; month: { m: string; inflow: number; outflow: number }; overdueList: Receivable[]; dueSoon: Receivable[]; attentionCount?: number }
   changes: Change[]
   // 业务模块给今日页的数据（各模块出错时为空，错误写在 module_errors）
   sales: SalesSummary | null
   alerts: Alert[]
+  key_clients_count?: number
   key_clients: FocusClient[]
   /** 装进来的模块的重点卡要的数（键是卡片 id，模块的 server.hooks 给的）、今日概况里各模块的一段（brief 进页头那句话）。2026-11-12 */
   cards?: Record<string, unknown>

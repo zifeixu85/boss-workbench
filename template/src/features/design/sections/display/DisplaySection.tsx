@@ -1,6 +1,6 @@
 // 6. 展示方式：卡片的几种 + 同一批客户用 6 种方式展示（表格 / 卡片 / 看板 / 清单 / 时间线 / 日历）
 import { Info } from 'lucide-react'
-import { Panel, Stat } from '@/components/page'
+import { Panel, Stat, HomeCards, PanelMore } from '@/components/page'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Code, Example, Rules, Section, Sub } from '../../parts'
 import { CLIENTS } from './data'
@@ -51,6 +51,15 @@ export function DisplaySection() {
           </Alert>
         </div>
       </Sub>
+
+      <Example title="等高卡片与长内容" desc="虚构长列表：卡片最多 28rem，标题和底部入口固定，正文独立滚动；只预览少量条目，剩余到完整页面看。">
+        <HomeCards><div className="grid gap-4 sm:grid-cols-2">
+          <Panel title="风险项目预览" footer={<PanelMore to="/projects" total={60} shown={3} unit="个项目" />}>
+            {Array.from({ length: 3 }, (_, i) => <div key={i} className="mb-4"><h3 className="font-medium">虚构项目 {i + 1}</h3><p className="mt-1 text-sm text-muted-foreground">{('这一项目的两处风险放在一起，打开项目看完整记录。').repeat(12)}</p></div>)}
+          </Panel>
+          <Panel title="空状态也不挤走标题" footer={<PanelMore to="/projects" total={0} shown={0} />}><p>没有卡住的事。</p></Panel>
+        </div></HomeCards>
+      </Example>
 
       <Example title="表格" tag="<StickyTable />" desc="15 行示例。往下滚，表头一直钉在上面；手机上整张表在框里横向滑动，页面本身不横滚。"
         use="字段多、要横向比较：客户、应收、项目。点名字打开右侧抽屉。" avoid="不要把整行做成只能鼠标点的区域；列太多时先砍列，别缩小字号。" bodyClass="p-3 sm:p-4">

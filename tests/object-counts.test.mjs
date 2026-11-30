@@ -59,7 +59,7 @@ test('日期边界：今天全天算、已开始的定时日程不算，取消�
 test('最近改动真实渲染：40 条长内容和空态，标题/列表/底部分离，embed 链接保留',()=>run(`
  const {RecentChangesCard}=await import('./src/components/recent-changes.tsx');
  const changes=Array.from({length:40},(_,i)=>({id:i,actor:'Codex',at:'2026-11-30T12:00:00',summary:'第'+i+'条三行长正文\\n第二行\\n第三行'}));
- const card=(xs)=>renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:['/?embed=1']},React.createElement(RecentChangesCard,{changes:xs})));
+ const card=(xs)=>renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:['/?embed=1']},React.createElement(RecentChangesCard,{changes:xs,previewLimit:null})));
  const html=card(changes); assert.equal((html.match(/<li[ >]/g)||[]).length,40);
  assert.match(html,/<header class="shrink-0/);assert.match(html,/<footer class="shrink-0/);
  assert.match(html,/data-slot="changes-list"[^>]*min-h-0[^>]*overflow-y-auto/);

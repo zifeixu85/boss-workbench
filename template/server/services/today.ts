@@ -72,7 +72,9 @@ export function overview() {
   moduleErrors.length = 0
   const sales = on.has('biz') ? safe('经营', () => biz.summary(), null) : null
   const alerts = [...(on.has('biz') ? safe('经营', () => biz.anomalies(), []) : []), ...(on.has('data') ? safe('数据源', () => dataSources.issues(), []) : [])]
-  const keyClients = on.has('clients') ? safe('大客户', () => crm.focus(t, 6), []) : []
+  const allKeyClients = on.has('clients') ? safe('大客户', () => crm.focus(t, Infinity), []) : []
+  const keyClients = allKeyClients.slice(0, 6)
+  const shownKeyIds = new Set(keyClients.slice(0, 5).map((c) => c.id))
   // 装进来的模块：重点卡的数（键是卡片 id）、今日概况里的一段。模块收着的不调；出错只影响它自己那一块
   const cards: Record<string, unknown> = {}
   const moduleToday: (TodaySection & { module: string; name: string })[] = []
@@ -107,13 +109,14 @@ export function overview() {
   ] : []
   return {
     date: t,
-    sales, alerts, key_clients: keyClients, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges, module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
+    sales, alerts, key_clients: keyClients, key_clients_count: allKeyClients.length, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges, module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
     headline: top ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
     events, upcoming,
     todos: { today: todayTodos, week: weekTodos, open: todos.length },
-    follow: { due: fu.due.slice(0, 6), dueCount: fu.due.length, waitingOn: fu.waitingOn.slice(0, 5) },
+    follow: { due: fu.due.slice(0, 6), dueCount: fu.due.length, otherDueCount: fu.due.filter((c) => !shownKeyIds.has(c.id)).length, waitingOn: fu.waitingOn.slice(0, 5), waitingCount: fu.waitingOn.length },
+    risks_count: risks.length,
     risks: risks.slice(0, 5).map((p) => ({ id: p.id, name: p.name, client_name: p.client_name, risks: p.risks })),
-    cash: { outstanding: cash.outstanding, overdue: cash.overdue, due_30: cash.due_30, month: cash.month, overdueList: overdueRecs.slice(0, 4), dueSoon: dueRecs.slice(0, 4) },
+    cash: { outstanding: cash.outstanding, overdue: cash.overdue, due_30: cash.due_30, month: cash.month, overdueList: overdueRecs.slice(0, 4), dueSoon: dueRecs.slice(0, 4), attentionCount: overdueRecs.length + dueRecs.length },
     changes: recentChanges(8),
     // 提醒页没读的条数（菜单角标）；数据源有几个（数据异常面板的空状态要分“都正常”和“还没接”）。10-12 加
     reminders_unread: safe('提醒', () => unreadCount(), 0),

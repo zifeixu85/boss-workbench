@@ -1,6 +1,6 @@
 // 页面骨架：页头、面板、子标签、指标卡。各模块都用这几个，保证长得一样。
 import { createContext, useContext, type ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { Link, NavLink, useSearchParams } from 'react-router'
 import { cn } from '@/lib/utils'
 import { useNavMode } from '@/app/nav-mode'
 
@@ -49,19 +49,38 @@ export function PageBody({ children, className }: { children: ReactNode; classNa
   return <div className={cn('px-4 pb-24 md:px-7 md:pb-10', centered && 'mx-auto w-full', className)}>{children}</div>
 }
 
-export function Panel({ title, desc, action, children, className, bodyClass }: { title?: ReactNode; desc?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bodyClass?: string }) {
+/** 首页内所有 Panel（包括模块登记的）自动限高，不要求模块各自补布局类名。 */
+const HomeCardsContext = createContext(false)
+export function HomeCards({ children }: { children: ReactNode }) {
+  return <HomeCardsContext.Provider value={true}><div data-slot="home-cards" className="grid min-w-0 gap-5">{children}</div></HomeCardsContext.Provider>
+}
+
+/** 预览之外的数量只算当前来源已知总数；链接保留右侧嵌入模式。 */
+export function PanelMore({ to, total, shown, unit = '条', label = '看全部' }: { to: string; total?: number; shown: number; unit?: string; label?: string }) {
+  const [sp] = useSearchParams()
+  const [path, query = ''] = to.split('?')
+  const params = new URLSearchParams(query)
+  if (sp.get('embed') === '1') params.set('embed', '1')
+  const left = total === undefined ? 0 : Math.max(0, total - shown)
+  return <Link to={`${path}${params.size ? `?${params}` : ''}`} className="inline-flex max-w-full flex-wrap items-center gap-1 text-xs text-primary hover:underline">{left > 0 && <span>还有 {left} {unit} ·</span>}{label} →</Link>
+}
+
+export function Panel({ title, desc, action, footer, children, className, bodyClass }: { title?: ReactNode; desc?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; bodyClass?: string }) {
+  const home = useContext(HomeCardsContext)
+  const bottom = footer ?? (home ? action : undefined)
   return (
-    <section className={cn('min-w-0 rounded-xl border bg-card shadow-paper', className)}>
+    <section data-slot="panel" data-home-card={home ? '' : undefined} className={cn('flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-paper [overflow-wrap:anywhere]', home && 'max-h-112', className)}>
       {(title || action) && (
-        <div className="flex items-start justify-between gap-3 border-b px-5 pt-4 pb-3">
+        <header data-slot="panel-header" className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b px-5 pt-4 pb-3">
           <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold">{title}</h2>}
-            {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
+            {title && <h2 title={typeof title === 'string' ? title : undefined} className={cn("text-[15px] font-semibold", home && "line-clamp-2")}>{title}</h2>}
+            {desc && <p className={cn("mt-0.5 text-xs text-muted-foreground", home && "line-clamp-2")}>{desc}</p>}
           </div>
-          {action}
-        </div>
+          {action && <div className="max-w-full shrink-0">{action}</div>}
+        </header>
       )}
-      <div className={cn('p-5', bodyClass)}>{children}</div>
+      <div data-slot="panel-body" tabIndex={0} aria-label={typeof title === 'string' ? `${title}内容` : '卡片内容'} className={cn('min-h-0 min-w-0 flex-auto overflow-auto overscroll-contain p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>*]:shrink-0', bodyClass)}>{children}</div>
+      {bottom && <footer data-slot="panel-footer" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-5 py-2">{bottom}</footer>}
     </section>
   )
 }
@@ -71,7 +90,7 @@ export function Stat({ label, value, unit, delta, hint, tone }: {
   label: string; value: ReactNode; unit?: string; delta?: number | null; hint?: ReactNode; tone?: 'warn' | 'danger' | 'ok'
 }) {
   return (
-    <div className="min-w-0 rounded-xl border bg-card px-4 py-3.5 shadow-paper">
+    <div data-slot="stat" className="min-h-0 min-w-0 overflow-hidden rounded-xl border bg-card px-4 py-3.5 shadow-paper [overflow-wrap:anywhere]">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className={cn('num mt-1 font-heading text-[26px] leading-none font-semibold', tone === 'warn' && 'text-warn', tone === 'danger' && 'text-danger', tone === 'ok' && 'text-ok')}>
         {value}{unit && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">{unit}</span>}

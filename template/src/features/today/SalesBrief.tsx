@@ -2,7 +2,7 @@
 import { Link } from 'react-router'
 import type { Alert, SalesSummary } from '@/lib/types'
 import { shortDate, thousands, weekday, yuan } from '@/lib/format'
-import { Panel } from '@/components/page'
+import { Panel, PanelMore } from '@/components/page'
 import { ChartNote, EmptyNote } from '@/components/chart-kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -17,7 +17,7 @@ export function SalesBrief({ sales, alerts }: { sales: SalesSummary | null; aler
   const t = sales.total
   const flags = (id: string) => alerts.filter((a) => a.module === 'biz' && a.channel_id === id)
   return (
-    <Panel title="各平台昨天卖得怎么样" desc={`${shortDate(sales.date)} ${weekday(sales.date)} · ${sales.channels.length} 个渠道，大客户订单另算`} action={<GoLink to="/biz">经营汇总</GoLink>} bodyClass="p-0">
+    <Panel footer={<PanelMore to="/biz" total={sales.channels.length} shown={6} unit="个渠道" />} title="各平台昨天卖得怎么样" desc={`${shortDate(sales.date)} ${weekday(sales.date)} · ${sales.channels.length} 个渠道，大客户订单另算`} action={<GoLink to="/biz">经营汇总</GoLink>} bodyClass="p-0">
       <div className="grid grid-cols-[1.4fr_1fr_1fr] divide-x border-b">
         <div className="min-w-0 px-3.5 py-3 sm:px-5 sm:py-3.5">
           <div className="text-xs text-muted-foreground">合计成交</div>
@@ -46,7 +46,7 @@ export function SalesBrief({ sales, alerts }: { sales: SalesSummary | null; aler
           </TableRow>
         </TableHeader>
         <TableBody>
-          {sales.channels.map((c) => {
+          {sales.channels.slice(0, 6).map((c) => {
             const f = flags(c.id)
             const bad = (kind: string) => f.some((x) => x.kind === kind)
             return (

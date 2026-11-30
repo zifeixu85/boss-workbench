@@ -28,7 +28,7 @@ function readRange(s: HomeStat): string | null { try { return localStorage.getIt
 /** 格子上的时间段页签：按钮在链接外面一层，点它不跳页 */
 function RangeSwitch({ s, value, onChange }: { s: HomeStat; value: string; onChange: (k: string) => void }) {
   return (
-    <div role="group" aria-label={`${s.label}的时间段`} className="absolute top-2.5 right-2.5 flex rounded-md bg-muted p-0.5 text-[11px]">
+    <div role="group" aria-label={`${s.label}的时间段`} className="flex max-w-full shrink-0 flex-wrap gap-1 rounded-md bg-muted p-0.5 text-[11px]">
       {s.ranges!.map((r) => (
         <button key={r.key} type="button" aria-pressed={r.key === value} onClick={() => onChange(r.key)}
           className={cn('rounded px-1.5 py-0.5 leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', r.key === value && 'bg-card font-medium text-foreground shadow-sm')}>
@@ -46,21 +46,24 @@ function Tile({ s }: { s: HomeStat }) {
   const choose = (k: string) => { setPick(k); try { localStorage.setItem(rangeKey(s), k) } catch { /* 记不住也能切 */ } }
   const body = (
     <>
-      <div className={cn('text-xs text-muted-foreground', cur && 'pr-24')}>{s.label}{cur && <span className="sr-only">（{cur.label}）</span>}</div>
-      <div className="mt-1 flex items-end justify-between gap-2">
-        <div className={cn('num font-heading text-[26px] leading-none font-semibold whitespace-nowrap', v.tone === 'ok' && 'text-ok', v.tone === 'warn' && 'text-warn')}>
+      <div className="line-clamp-2 text-xs text-muted-foreground">{s.label}{cur && <span className="sr-only">（{cur.label}）</span>}</div>
+      <div className="mt-1 flex min-w-0 flex-wrap items-end justify-between gap-2">
+        <div className={cn('num max-w-full overflow-x-auto font-heading text-[26px] leading-none font-semibold whitespace-nowrap', v.tone === 'ok' && 'text-ok', v.tone === 'warn' && 'text-warn')}>
           {v.display ?? v.value}{v.unit && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">{v.unit}</span>}
         </div>
-        {v.spark && v.spark.length > 1 && <Spark values={v.spark} />}
+        {v.spark && v.spark.length > 1 && <Spark values={v.spark.slice(-14)} />}
       </div>
       {v.hint && <div className="mt-2 truncate text-xs text-muted-foreground">{v.hint}</div>}
     </>
   )
-  const cls = 'block min-w-0 rounded-xl border bg-card px-4 py-3.5 shadow-paper'
+  const cls = 'block min-h-0 min-w-0 flex-auto overflow-auto px-4 py-3.5 [overflow-wrap:anywhere]'
   const tile = s.to
-    ? <Link to={s.to} className={cn(cls, 'h-full transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring')}>{body}</Link>
-    : <div className={cn(cls, 'h-full')}>{body}</div>
-  return cur ? <div className="relative min-w-0">{tile}<RangeSwitch s={s} value={cur.key} onChange={choose} /></div> : tile
+    ? <Link to={s.to} className={cn(cls, 'transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}>{body}</Link>
+    : <div className={cls}>{body}</div>
+  return <div data-home-card="" aria-label={s.label} className="flex min-h-0 min-w-0 max-h-112 flex-col overflow-hidden rounded-xl border bg-card shadow-paper">
+    {cur && <div className="shrink-0 px-3 pt-2"><RangeSwitch s={s} value={cur.key} onChange={choose} /></div>}
+    {tile}
+  </div>
 }
 
 export function HomeStats({ stats }: { stats?: HomeStat[] }) {

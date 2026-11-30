@@ -1,13 +1,13 @@
 // 驾驶舱（原“今日”）：顶上一排数（今天的待办、日程、模块给的本周进展，见 HomeStats），再是老板“最想先看到”的重点卡（最多 3 张，按设置 home 排：经营、大客户、装进来的模块登记的、项目、收件箱，见 shared/home.ts），
 // 然后是数据异常、日程、待办、该联系的人、钱、卡在哪。数据都从 /api/overview 一次取回。
-import { CalendarPlus, MessageSquarePlus, Sparkles } from 'lucide-react'
+import { CalendarPlus, MessageSquarePlus } from 'lucide-react'
 import { api, useApi, useWrite } from '@/lib/api'
 import type { Overview, Settings } from '@/lib/types'
 import { dueText, fullDate, yuan } from '@/lib/format'
 import { now } from '@/lib/clock'
 import { useOverlay } from '@/app/overlay'
 import { Link } from 'react-router'
-import { PageHeader, PageBody, Panel } from '@/components/page'
+import { PageHeader, PageBody, Panel, HomeCards, PanelMore } from '@/components/page'
 import { Failed } from '@/components/chart-kit'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -60,8 +60,8 @@ export default function TodayPage() {
   const focus: string[] = o.home ?? (['sales', 'clients'] as const).filter((id) => has({ sales: 'biz', clients: 'clients' }[id]))
   const moduleCard = (id: string) => { const C = MODULE_HOME_CARDS[id]; return C ? <C key={id} data={o.cards?.[id] ?? null} /> : null }
   const card = (id: string) => ({
-    sales: <div key="sales" className="min-w-0 lg:col-span-2 xl:col-span-1"><SalesBrief sales={o.sales} alerts={o.alerts} /></div>,
-    clients: <KeyClients key="clients" items={o.key_clients} />,
+    sales: <div key="sales" className="flex min-h-0 min-w-0 lg:col-span-2 xl:col-span-1 [&>section]:flex-1"><SalesBrief sales={o.sales} alerts={o.alerts} /></div>,
+    clients: <KeyClients key="clients" items={o.key_clients} total={o.key_clients_count} />,
     projects: <ProjectsBrief key="projects" o={o} />,
     inbox: <InboxBrief key="inbox" o={o} />,
   } as Record<string, React.ReactNode>)[id] ?? moduleCard(id)
@@ -69,7 +69,7 @@ export default function TodayPage() {
     <>
       <PageHeader eyebrow={fullDate(o.date)} title={`${greet()}，${s?.owner ?? '老板'}`} desc={digest(o)}
         actions={<>{has('tasks') && <Button variant="outline" onClick={() => ov.openNew('event')}><CalendarPlus />日程</Button>}{has('clients') && <Button onClick={() => ov.openNew('log')}><MessageSquarePlus />写一条跟进</Button>}</>} />
-      <PageBody className="grid gap-5">
+      <PageBody><HomeCards>
         {o.module_errors.length > 0 && (
           <Alert className="border-danger/30 bg-danger-soft/50">
             <AlertTitle>有模块出错了，其他部分照常显示</AlertTitle>
@@ -84,22 +84,17 @@ export default function TodayPage() {
         {s?.reminders?.on && <NotifyBanner />}
 
         {o.headline && (
-          <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-[linear-gradient(120deg,var(--accent),var(--card)_70%)] px-5 py-4 shadow-paper">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-primary"><Sparkles className="size-3.5" />现在最该做的一件事</div>
-                <div className="mt-1 font-heading text-xl font-semibold">{o.headline.title}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">截止 {dueText(o.headline.due, o.headline.due_time)}</div>
-              </div>
-              <div className="flex gap-2"><Button variant="outline" onClick={() => ov.openDetail('todo', o.headline!.id)}>打开</Button><Button onClick={() => doneTop.mutate(o.headline!.id)}>做完了</Button></div>
-            </div>
-          </section>
+          <Panel title="现在最该做的一件事" className="border-primary/20 bg-[linear-gradient(120deg,var(--accent),var(--card)_70%)]"
+            footer={<><Button variant="outline" onClick={() => ov.openDetail('todo', o.headline!.id)}>打开</Button><Button onClick={() => doneTop.mutate(o.headline!.id)}>做完了</Button></>}>
+            <div className="font-heading text-xl font-semibold">{o.headline.title}</div>
+            <div className="mt-1 text-xs text-muted-foreground">截止 {dueText(o.headline.due, o.headline.due_time)}</div>
+          </Panel>
         )}
 
         {/* 模块放在重点卡上面的一段话（server.hooks 的 note，比如总助昨晚写的日报摘要） */}
         {(o.module_notes ?? []).map((n) => (
-          <Panel key={n.module} title={n.title} desc={n.by} action={n.to ? <Button asChild variant="ghost" size="sm"><Link to={n.to}>看全文</Link></Button> : undefined}>
-            <ul className="grid gap-1.5 text-sm">{n.lines.map((line) => <li key={line} className="flex gap-2"><span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-primary" />{line}</li>)}</ul>
+          <Panel key={n.module} title={n.title} desc={n.by} footer={n.to ? <PanelMore to={n.to} total={n.lines.length} shown={4} label="看全文" /> : undefined} action={n.to ? <Button asChild variant="ghost" size="sm"><Link to={n.to}>看全文</Link></Button> : undefined}>
+            <ul className="grid gap-1.5 text-sm">{(n.to ? n.lines.slice(0, 4) : n.lines).map((line) => <li key={line} className="flex gap-2"><span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-primary" /><span className={n.to ? "min-w-0 line-clamp-3" : "min-w-0"}>{line}</span></li>)}</ul>
             {n.foot && <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">{n.foot}</p>}
           </Panel>
         ))}
@@ -117,7 +112,7 @@ export default function TodayPage() {
           {has('tasks') && <ScheduleAndTodos o={o} />}
           <SideColumn o={o} />
         </div>
-      </PageBody>
+      </HomeCards></PageBody>
     </>
   )
 }

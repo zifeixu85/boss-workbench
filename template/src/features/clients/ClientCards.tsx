@@ -97,7 +97,7 @@ export function ClientCards({ rows, showKeyMark = true }: { rows: ClientRow[]; s
         const late = (c.follow_overdue ?? -1) > 0
         return (
           <button key={c.id} onClick={() => ov.openDetail('client', c.id)}
-            className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-left shadow-paper transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            className="group flex min-h-0 min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] rounded-xl border bg-card text-left shadow-paper transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <div className="flex items-start gap-2 px-4 pt-3.5">
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-1.5">

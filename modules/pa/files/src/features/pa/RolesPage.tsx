@@ -58,7 +58,7 @@ function Card({ a }: { a: AssistantCard }) {
   const week = tokens(a.usage.d7)
   return (
     <Link to={`/roles/${encodeURIComponent(a.key)}`}
-      className={`group relative flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-paper transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${a.chief ? 'border-primary/30 sm:col-span-2 xl:col-span-1' : ''}`}>
+      className={`group relative flex min-h-0 min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] gap-3 rounded-xl border bg-card p-4 shadow-paper transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${a.chief ? 'border-primary/30 sm:col-span-2 xl:col-span-1' : ''}`}>
       <div className="flex items-start gap-3">
         <Avatar a={a} size="lg" />
         <div className="min-w-0 flex-1">
@@ -83,7 +83,7 @@ function Card({ a }: { a: AssistantCard }) {
           {a.recent ? <><span className="min-w-0 flex-1 truncate font-medium">{a.recent.title}</span><SessionBadge s={{ status: a.recent.status, why: `最后动静 ${when(a.recent.last_at)}`, inferred: true }} /></>
             : <span className="text-muted-foreground">近 30 天没认出它的对话</span>}
         </div>
-        <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
           <span>近 30 天 · {a.sessions} 个对话{a.works ? ` · 产出 ${a.works} 篇` : ''}</span>
           <span>本周 · <span className="num text-[15px] font-semibold text-foreground">{week.value}</span>{week.unit} token</span>
         </div>
