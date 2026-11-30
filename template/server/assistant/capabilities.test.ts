@@ -167,3 +167,18 @@ test('核心入口被模块接管（菜单里没有了），列表不重复，pr
   assert.match(resolveOpen({ target: { kind: 'project', id: '春节茶礼' } }, { ...input, nav: taken }).path, /project=/)
   assert.ok(buildCapabilities(input).objects.some((o) => o.kind === 'project'), '没接管时照旧')
 })
+
+test('对象能力列出每类页签；核心和模块对象都能直达页签，未知页签拒绝', async () => {
+  const { DEFAULT_TABS } = await import('../../shared/object-layout.ts')
+  const configured = { ...input, objectDetails: [{ type: '学员', base: 'client' as const, cards: [], warnings: [], tabs: [...DEFAULT_TABS, {id:'section-课程安排',label:'课程安排',sections:['课程安排']}] }],
+    modules: [...input.modules, { id:'pa', name:'个人助理', open:[{key:'pa-object',label:'对象',to:'/focus/-?o={id}',id:'知识库路径',detail:true}] }] }
+  assert.equal(buildCapabilities(configured).object_details[0].tabs[4].label, '课程安排')
+  const lookup = () => ({id:'学员/小林.md',title:'小林',type:'学员'})
+  const path = resolveOpen({target:{kind:'pa-object',id:'学员/小林.md',tab:'课程安排'}}, configured, lookup).path
+  const sp = new URL(path, 'http://example.test').searchParams
+  assert.equal(sp.get('tab'), 'section-课程安排')
+  assert.equal(sp.get('o'), '学员/小林.md')
+  assert.equal(sp.get('embed'), '1')
+  assert.match(resolveOpen({target:{kind:'project',id:'p_1',tab:'timeline'}}, input).path, /tab=timeline/)
+  assert.throws(() => resolveOpen({target:{kind:'pa-object',id:'学员/小林.md',tab:'不存在'}}, configured, lookup), /没有.*页签/)
+})

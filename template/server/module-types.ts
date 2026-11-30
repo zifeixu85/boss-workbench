@@ -51,6 +51,8 @@ export type ServerModule = {
 
 /** 模块登记的一个“能打开的东西”：to 里写 {id} 的是具体对象（哪一期、哪一单），不写的是固定页面 */
 export type ModuleOpen = {
+  /** 使用统一对象详情，id 为知识库对象路径；支持 target.tab。 */
+  detail?: boolean
   /** 全局唯一，建议写成 模块编号 或 模块编号-名字，比如 news-day */
   key: string
   label: string
@@ -89,6 +91,8 @@ export type HomeStat = { label: string; value: number; display?: string; unit?: 
 
 /** server.hooks 导出的东西。每一项都可以不写；模块开关收起来时，核心不调它们 */
 export type ModuleHooks = {
+  /** 模块给已有对象类型加页签 / 小卡；数据内容按知识库登记的小节取。 */
+  objectDetails?: () => import('../shared/object-layout.ts').DetailExtension[]
   /** 补充同一个对象的知识库内容、对话与文件；不读取数据库业务记录。 */
   objectKnowledge?: (path: string) => import('../shared/object-detail.ts').KnowledgeObject | null
   /** 今日页重点卡要的数：键是 module.json 的 home 里登记的卡片 id，值是“某一天”的数。出错只影响这一张卡 */

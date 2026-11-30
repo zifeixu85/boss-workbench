@@ -190,6 +190,8 @@ export function upgrade(app, o = {}) {
     const out = sh(app, ['scripts/module.mjs', 'update', x.id, '--from', x.pack, '--force', '--adopt', '--no-build'], `换“${x.name}”`)
     updated.push({ name: x.name, from: x.from, to: x.to, modified: x.modified, backup: out.match(/挪进了 (.+?)）/)?.[1] ?? null })
   }
+  // 更新本实例生成的插件说明和工具清单；只 build，不安装、不改 Codex 全局配置。
+  if (existsSync(join(app, 'Codex插件'))) sh(app, ['scripts/codex-plugin.mjs', 'build'], '更新本实例插件说明')
   // ⑤ 数据库迁移（打开一次数据库就会跑）、构建
   if (existsSync(p.db)) sh(app, ['server/cli.ts', 'modules'], '数据库升级')
   if (!o.noBuild) {

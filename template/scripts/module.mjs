@@ -316,7 +316,7 @@ export function genSources(mods) {
       ...(s.api ? [`api: ${lazy(s.api)}`] : []), ...(s.jobs ? [`jobs: ${lazy(s.jobs)}`] : []),
       ...(s.cli ? [`commands: ${q(s.cli.commands)}`, `cli: ${lazy(s.cli.file)}`] : []), ...(s.read?.length ? [`read: ${q(s.read)}`] : []),
       ...(s.write?.length ? [`write: ${q(s.write)}`] : []), ...(Object.keys(s.about ?? {}).length ? [`about: ${q(s.about)}`] : []),
-      ...(m.open?.length ? [`open: ${q(m.open.map(({ key, label, to, id }) => ({ key, label, to, ...(id ? { id } : {}) })))}`] : [])]
+      ...(m.open?.length ? [`open: ${q(m.open.map(({ key, label, to, id, detail }) => ({ key, label, to, ...(id ? { id } : {}), ...(detail === true ? { detail: true } : {}) })))}`] : [])]
     // 今日页重点卡、设置项、接入点（2026-11-12）
     if (m.home?.length) parts.push(`home: ${q(m.home.map(({ id, name }) => ({ id, name })))}`)
     if (m.settings?.length) parts.push(`settings: ${q(m.settings.map(settingDef))}`)

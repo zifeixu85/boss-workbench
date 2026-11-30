@@ -8,7 +8,7 @@ export function KbInline({ text, basePath = '' }: { text?: string | null; basePa
   const source = (text ?? '').replace(/\[\[([^\]\n]+)\]\]/g, (_all, target: string) => {
     const [path, alias] = target.split('|')
     const label = alias || path.split('/').pop()?.replace(/\.md(?=#|$)/i, '') || '原文'
-    return `[${label.replace(/[\[\]]/g, '')}](wbwiki:${encodeURIComponent(path)})`
+    return `[${label.replace(/[[\]]/g, '')}](wbwiki:${encodeURIComponent(path)})`
   })
   return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
     <ReactMarkdown skipHtml allowedElements={['a', 'strong', 'em', 'del', 'code', 'br']} unwrapDisallowed urlTransform={(url) => url}

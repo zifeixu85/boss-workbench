@@ -1,3 +1,4 @@
+import { DEFAULT_TABS, type ObjectLayout } from '../../shared/object-layout.ts'
 // 工作台现在有什么（2026-11-12，Codex 插件的两个入口工具用）：有哪些页面、能打开哪些对象、Codex 能读什么、能写什么。
 // 不写死：页面来自菜单（src/app/nav.ts，装进来的模块的菜单项也在里面），模块的命令和能打开的对象来自模块的 module.json
 // （scripts/module.mjs 生成的 server/modules.gen.ts）。所以装了新模块、加了新页面，这里自动带上，不用改插件。
@@ -72,7 +73,7 @@ export const writeCommands = (mods: readonly ModuleCommands[]): string[] => [...
 export type NavLike = { key: string; to: string; label: string; section: string; module?: string; children?: { to: string; label: string }[] }
 export type PageCap = { key: string; title: string; trail: string; to: string; module?: string }
 /** 能打开的一类对象：id 是编号（核心对象也认名字） */
-export type ObjectCap = { kind: string; title: string; id: string; find?: string; to: string; module?: string }
+export type ObjectCap = { detail?: boolean; kind: string; title: string; id: string; find?: string; to: string; module?: string }
 export type CommandCap = { command: string; what: string; module?: string; ask_first?: true }
 
 const slug = (to: string) => to.replace(/^\/+|\/+$/g, '').replace(/\//g, '-') || 'today'
@@ -109,8 +110,10 @@ export type CapabilityInput = {
   enabled?: readonly string[]
   /** 模块 id → 名字（列“收起来的模块”用） */
   moduleNames?: Record<string, string>
+  objectDetails?: ObjectLayout[]
 }
 export type Capabilities = {
+  object_details: ObjectLayout[]
   usage: string
   pages: PageCap[]
   objects: Omit<ObjectCap, 'to'>[]
@@ -125,6 +128,7 @@ export type Capabilities = {
 
 const USAGE = [
   '打开页面：workbench_open {page: 页面 key}；打开某个对象：workbench_open {target: {kind, id}}（id 先用 find 那一列的命令查）。地址只用 workbench_open 返回的，不要自己拼。',
+  '对象页签：先看 object_details 中该类型的 tabs，再用 target.tab 写页签 id 或名称，例如 timeline（时间线）。',
   '读：workbench_read {command, args}；命令的参数写法看 workbench_help。',
   '写：老板说了进展、会议、聊天，先拆成清单用 workbench_apply 预演（yes=false），把预演结果给老板核对，他确认后原样再发一次 yes=true 并带上他的原话；老板明说的单条小事或已要求的内容草稿可用 workbench_write；写内容先存选题再存稿、改稿用原编号存新版，整轮最后打开一次。',
 ].join('\n')
@@ -132,7 +136,7 @@ const APPLY = '一张清单一次写入，步骤种类：log（客户往来）�
 
 /** 模块登记的 open：带 {id} 的是对象，不带的是多出来的固定页面 */
 const moduleObjects = (m: ModuleLike): ObjectCap[] => (m.open ?? []).filter((o) => o.to.includes('{id}'))
-  .map((o: ModuleOpen) => ({ kind: o.key, title: `${m.name} · ${o.label}`, id: o.id ?? '编号', to: o.to, module: m.id }))
+  .map((o: ModuleOpen) => ({ kind: o.key, title: `${m.name} · ${o.label}`, id: o.id ?? '编号', to: o.to, module: m.id, ...(o.detail ? { detail: true } : {}) }))
 const modulePages = (m: ModuleLike): PageCap[] => (m.open ?? []).filter((o) => !o.to.includes('{id}'))
   .map((o: ModuleOpen) => ({ key: o.key, title: o.label, trail: `${m.name} › ${o.label}`, to: o.to, module: m.id }))
 
@@ -156,6 +160,7 @@ export function buildCapabilities(input: CapabilityInput): Capabilities {
   const ids = new Set([...input.nav.map((n) => n.module), ...input.modules.map((m) => m.id)].filter((x): x is string => !!x))
   return {
     usage: USAGE,
+    object_details: input.objectDetails ?? [],
     terms: pages.filter((p) => on(p.module)).map((p) => ({ word: p.title, page: p.key, ...(p.module ? { module: p.module } : {}) })),
     pages: pages.filter((p) => on(p.module)),
     objects: objects.filter((o) => on(o.module)).map(({ to: _to, ...o }) => o),
@@ -169,9 +174,9 @@ export function buildCapabilities(input: CapabilityInput): Capabilities {
 // ───────────────────────────── 打开：换成地址
 
 export class OpenError extends Error {}
-export type OpenArgs = { page?: string; target?: { kind?: string; id?: string } }
+export type OpenArgs = { page?: string; target?: { kind?: string; id?: string; tab?: string } }
 /** 核对对象在不在：返回真正的 id 和显示用的名字；不在就抛错。不传 = 不核对（模块登记的对象没法核对） */
-export type Lookup = (kind: string, id: string) => { id: string; title: string }
+export type Lookup = (kind: string, id: string) => { id: string; title: string; type?: string }
 export type Opened = { kind: 'page' | string; key?: string; id?: string; title: string; trail: string; path: string; module?: string; verified: boolean }
 
 /** 地址加上 embed=1（侧边栏模式：不显示导航），再带上别的参数：/projects?embed=1&project=p_1 */
@@ -210,12 +215,19 @@ export function resolveOpen(args: OpenArgs, input: CapabilityInput, lookup?: Loo
     if (!id) throw new OpenError(`要写打开哪一个${obj.title}：target.id 写${obj.id}`)
     if (!on(obj.module)) throw closed(obj.module)
     const core = CORE_OBJECTS.find((o) => o.kind === kind)
+    const hit = lookup && (core || obj.detail) ? lookup(kind, id) : { id, title: obj.title }
+    const tabArg = args.target?.tab?.trim()
+    const detailType = 'type' in hit ? hit.type : kind === 'project' ? '项目' : kind === 'client' ? '客户' : undefined
+    const tabs = (input.objectDetails ?? []).filter((d) => !detailType || d.type === detailType).flatMap((d) => d.tabs)
+    const foundTab = [...tabs, ...DEFAULT_TABS].find((t) => t.id === tabArg || t.label === tabArg)
+    if (tabArg && (!['project', 'client'].includes(kind) && !obj.detail || !foundTab)) throw new OpenError(`这个对象没有“${tabArg}”页签。可用页签看 workbench_capabilities 的 object_details`)
+    const tab: Record<string, string> = tabArg && foundTab ? { tab: foundTab.id } : {}
+
     const page = pages.find((p) => p.to === obj.to.split('?')[0])
     if (core) {
-      const hit = lookup ? lookup(kind, id) : { id, title: obj.title }
-      return { kind, id: hit.id, title: hit.title, trail: page?.trail ?? obj.title, path: embedPath(core.to, { [core.param]: hit.id }), module: obj.module, verified: !!lookup }
+      return { kind, id: hit.id, title: hit.title, trail: page?.trail ?? obj.title, path: embedPath(core.to, { [core.param]: hit.id, ...tab }), module: obj.module, verified: !!lookup }
     }
-    return { kind, id, title: `${obj.title}：${id}`, trail: page?.trail ?? obj.title, path: embedPath(obj.to.replaceAll('{id}', encodeURIComponent(id))), module: obj.module, verified: false }
+    return { kind, id: hit.id, title: hit.title, trail: page?.trail ?? obj.title, path: embedPath(obj.to.replaceAll('{id}', encodeURIComponent(hit.id)), tab), module: obj.module, verified: !!(lookup && obj.detail) }
   }
   const want = args.page?.trim()
   if (!want) throw new OpenError('告诉我打开什么：page（页面 key、名字或地址）或 target（{kind, id}）。有哪些看 workbench_capabilities')

@@ -1,7 +1,7 @@
 {
   "id": "pa",
   "name": "个人助理",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
@@ -28,7 +28,7 @@
     { "id": "pa-confirm", "name": "知识库里要你确认的资料", "file": "src/features/pa/ConfirmCard.tsx" }
   ],
   "open": [
-    { "key": "pa-object", "label": "“我关注的”里的一个对象（项目、客户……）的详情", "to": "/focus/-?o={id}", "id": "对象在知识库里的路径，如 02-项目/春节茶礼.md（pa-find 给的 path）" },
+    { "key": "pa-object", "detail": true, "label": "“我关注的”里的一个对象（项目、客户……）的详情", "to": "/focus/-?o={id}", "id": "对象在知识库里的路径，如 02-项目/春节茶礼.md（pa-find 给的 path）" },
     { "key": "pa-focus", "label": "“我关注的”里的一类（列表）", "to": "/focus/{id}", "id": "类名，如 客户（pa-focus 命令列出有哪几类）" },
     { "key": "pa-session", "label": "一次 AI 对话的详情", "to": "/progress?s={id}", "id": "对话编号，如 codex:01a2…（pa-progress 每行最后那一段）" },
     { "key": "pa-report", "label": "某一种报告（最新一期）", "to": "/reports?kind={id}", "id": "日报、周报或月报" },

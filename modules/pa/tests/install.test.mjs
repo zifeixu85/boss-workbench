@@ -249,6 +249,17 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   assert.equal(cap.pages.some((p) => p.to === '/projects' || p.to === '/clients'), false)
   assert.equal(cap.objects.some((x) => x.kind === 'project' || x.kind === 'client'), true)
   assert.ok(cap.objects.some((x) => x.kind === 'pa-object'))
+  assert.deepEqual(cap.object_details.find((x) => x.type === '项目').tabs.map((x) => x.id), ['overview', 'timeline', 'agenda', 'files'])
+  const direct = json('open', 'pa-object', '02-项目/春节茶礼.md', '--no-start', '--tab', '时间线')
+  assert.equal(new URL(direct.url).searchParams.get('tab'), 'timeline')
+  const mcpTab = sh(process.execPath, ['--input-type=module', '-e', `
+    process.env.WORKBENCH_NO_START = '1';
+    const {callTool, TOOLS} = await import('./server/assistant/mcp.ts');
+    const result = await callTool('workbench_open', {target:{kind:'pa-object',id:'02-项目/春节茶礼.md',tab:'agenda'}});
+    console.log(result);
+  `]);
+  assert.equal(mcpTab.code, 0, mcpTab.out)
+  assert.equal(new URL(JSON.parse(mcpTab.out).url).searchParams.get('tab'), 'agenda')
   // 数据库、知识库两个入口交给同一个服务；真实加载已安装模块的接入点。
   const merged = sh(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';

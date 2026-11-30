@@ -50,7 +50,7 @@ export const TOOLS = [
   {
     name: 'workbench_open',
     description: '把页面或对象换成侧边栏地址（带 ?embed=1，不显示导航），工作台没在运行会先拉起来。page 写页面 key、名字或地址（见 workbench_capabilities）；打开某个项目、客户、待办写 target={kind,id}。返回 url 和 open：在 Codex 里按 open.args 调 open_in_codex，放右侧面板。地址只用它返回的，不要自己拼。',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, target: { type: 'object', properties: { kind: { type: 'string' }, id: { type: 'string' } }, required: ['kind', 'id'], additionalProperties: false } }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, target: { type: 'object', properties: { kind: { type: 'string' }, id: { type: 'string' }, tab: { type: 'string', description: '对象页签 id 或名称，如 timeline；看 capabilities 的 object_details' } }, required: ['kind', 'id'], additionalProperties: false } }, additionalProperties: false },
     annotations: { title: '打开工作台页面', ...READ_ONLY },
   },
   {
@@ -171,11 +171,11 @@ export async function callTool(name: string, input: Record<string, unknown>): Pr
       return JSON.stringify(JSON.parse(r.text)) // 紧凑一点：目录有几十项，缩进白占上下文
     }
     case 'workbench_open': {
-      const target = (input.target ?? null) as { kind?: unknown; id?: unknown } | null
+      const target = (input.target ?? null) as { kind?: unknown; id?: unknown; tab?: unknown } | null
       const page = typeof input.page === 'string' ? input.page.trim() : ''
       if (!target && !page) throw new Error('告诉我打开什么：page（页面 key、名字或地址）或 target（{kind, id}）。有哪些看 workbench_capabilities')
       // 参数不经过 shell；值用 --id=… 的写法、页面放在 -- 后面，开头是 - 的名字也不会被当成选项
-      const r = await runCli(target ? ['open', '--json', `--kind=${String(target.kind ?? '')}`, `--id=${String(target.id ?? '')}`] : ['open', '--json', '--', page])
+      const r = await runCli(target ? ['open', '--json', `--kind=${String(target.kind ?? '')}`, `--id=${String(target.id ?? '')}`, ...(target.tab ? [`--tab=${String(target.tab)}`] : [])] : ['open', '--json', '--', page])
       if (!r.ok) throw new Error(r.text)
       return JSON.stringify(JSON.parse(r.text))
     }

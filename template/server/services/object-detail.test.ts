@@ -62,3 +62,36 @@ test('双链短文件名和文件夹对象唯一时能在知识库阅读器打�
   put('项目/文件夹对象/README.md', '# 演示')
   assert.equal(readKb('项目/文件夹对象.md').path, '项目/文件夹对象/README.md')
 })
+
+test('客户和项目的待办、日程、里程碑、答应的事合进详情，项目风险保留；不串到另一客户', async () => {
+  const { createTodo, createEvent } = await import('./schedule.ts')
+  const { addPromise } = await import('../modules/crm/actions.ts')
+  const c = createClient({ name: '晨星文具' }, 'Codex')
+  const p = createProject({ name: '晨星试用', client_id: c.id, risk: '等样纸' }, 'Codex').project
+  createTodo({ title: '核对样纸', client_id: c.id, project_id: p.id }, 'Codex')
+  createEvent({ title: '看样品', client_id: c.id, project_id: p.id, start: '2099-12-10T14:00' }, 'Codex')
+  addMilestones(p.id, [{title:'样品确认',date:'2099-12-12'}], 'Codex')
+  addPromise({client_id:c.id,text:'寄两份样纸',who:'我方'},'Codex')
+  const project = unifiedObject({kind:'project',id:p.id}), client = unifiedObject({kind:'client',id:c.id})
+  for (const d of [project, client]) {
+    assert.equal(d.todos[0].title, '核对样纸')
+    assert.equal(d.events[0].title, '看样品')
+    assert.equal(d.milestones[0].title, '样品确认')
+    assert.equal(d.promises[0].title, '寄两份样纸')
+  }
+  assert.ok(project.risks.includes('等样纸'))
+  assert.equal(client.milestones[0].note, '所属项目：晨星试用')
+  const other = createClient({name:'无关客户'},'Codex')
+  assert.equal(unifiedObject({kind:'client',id:other.id}).promises.length, 0)
+})
+
+test('数据库重名时两边都不猜；显式关联未登记目录的文件仍可从两边打开', () => {
+  put('项目/重名库.md', note('项目','两条同名'))
+  const a = createProject({name:'两条同名'},'Codex').project
+  createProject({name:'两条同名'},'Codex')
+  assert.equal(unifiedObject({kind:'project',id:a.id}).knowledge, null)
+  assert.equal(unifiedObject({path:'项目/重名库.md'}).core, null)
+  put('参考/明确关联.md', '# 情况\n## 现在\n等反馈')
+  const b = createProject({name:'有明确文件',kb_path:'参考/明确关联.md'},'Codex').project
+  assert.deepEqual(unifiedObject({kind:'project',id:b.id}), unifiedObject({path:'参考/明确关联.md'}))
+})

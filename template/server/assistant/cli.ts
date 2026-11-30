@@ -1,3 +1,5 @@
+import { detailLayouts } from '../services/object-layout.ts'
+import { unifiedObject } from '../services/object-detail.ts'
 // Codex 插件两个入口工具背后的命令（server/cli.ts 把 capabilities 和 open 转到这里，2026-11-12）。
 // 每次都是新进程，所以刚装的模块、刚改的菜单、刚打开的模块开关都算得进去；MCP（./mcp.ts）只是转一道。
 //   capabilities [--json]                 现在有哪些页面、能打开哪些对象、能读什么、能写什么
@@ -51,6 +53,7 @@ export async function currentInput(): Promise<CapabilityInput & { owner: string;
   const nav = (await loadNav()).filter((n) => !taken.has(n.key)).map((n) => (n.key === 'kb' ? { ...n, label: s.kb } : n))
   for (const n of dynamic) if (!nav.some((p) => p.key === n.key)) nav.push(n)
   return {
+    objectDetails: detailLayouts(),
     nav, modules: SERVER_MODULES, enabled: modules.enabled(), owner: s.owner, business: s.business,
     moduleNames: Object.fromEntries(MODULES.map((m) => [m.id, m.name])),
   }
@@ -71,12 +74,17 @@ function findProject(q: string): { id: string; name: string } {
 /** 核心对象先核对存在：项目、客户认名字，待办、日程认 id，知识库文件认路径 */
 const lookup: Lookup = (kind, id) => {
   switch (kind) {
-    case 'project': { const p = findProject(id); return { id: p.id, title: p.name } }
-    case 'client': { const c = findClient(id) as { id: string; name: string }; return { id: c.id, title: c.name } }
+    case 'project': { const p = findProject(id); return { id: p.id, title: p.name, type: unifiedObject({kind: 'project', id: p.id}).type } }
+    case 'client': { const c = findClient(id) as { id: string; name: string }; return { id: c.id, title: c.name, type: unifiedObject({kind: 'client', id: c.id}).type } }
     case 'todo': { const t = getTodo(id) as { id: string; title: string }; return { id: t.id, title: t.title } }
     case 'event': { const e = getEvent(id) as { id: string; title: string }; return { id: e.id, title: e.title } }
     case 'kb': { const f = readKb(id); return { id: f.path, title: (f.path.split('/').pop() ?? f.path).replace(/\.md$/, '') } }
-    default: return { id, title: id }
+    default: {
+      if (SERVER_MODULES.some((m) => m.open?.some((o) => o.key === kind && o.detail))) {
+        const d = unifiedObject({path: id}); return { id: d.knowledge!.path, title: d.name, type: d.type }
+      }
+      return { id, title: id }
+    }
   }
 }
 
@@ -85,6 +93,7 @@ function capabilitiesText(c: ReturnType<typeof buildCapabilities>, who: { owner:
   return [`${who.business}（${who.owner}的工作台）现在有：`,
     '\n页面', c.pages.map((p) => `  - ${p.trail}（${p.key}）`).join('\n'),
     '\n能打开的对象', c.objects.map((o) => `  - ${o.kind}：${o.title}（id 写${o.id}）`).join('\n'),
+    '\n对象页签', c.object_details.map((d) => `  - ${d.type}：${d.tabs.map((t) => `${t.label}（${t.id}）`).join('、')}`).join('\n'),
     '\n能读', cmd(c.read), '\n能写', cmd(c.write), `\n${c.apply}`,
     c.off.length ? `\n收起来的模块（页面和命令没列）：${c.off.join('、')}` : ''].filter(Boolean).join('\n')
 }
@@ -92,7 +101,7 @@ function capabilitiesText(c: ReturnType<typeof buildCapabilities>, who: { owner:
 export async function runAssistantCli(argv: string[]): Promise<number> {
   const { values: o, positionals } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { json: { type: 'boolean' }, 'no-start': { type: 'boolean' }, full: { type: 'boolean' }, kind: { type: 'string' }, id: { type: 'string' } },
+    options: { json: { type: 'boolean' }, 'no-start': { type: 'boolean' }, full: { type: 'boolean' }, kind: { type: 'string' }, id: { type: 'string' }, tab: { type: 'string' } },
   })
   // 位置参数按空白再拆一遍：整句放在一个引号里（"project 春节茶礼"）也认得出种类
   const [cmd, ...words] = positionals
@@ -110,7 +119,7 @@ export async function runAssistantCli(argv: string[]): Promise<number> {
   // open：两个词 = 对象（种类 + 编号或名字，名字里有空格也行）；一个词 = 页面
   const kinds = allTargets(input).objects.map((x) => x.kind)
   const kind = o.kind ?? (a1 && rest.length && kinds.includes(a1) ? a1 : undefined)
-  const args = kind ? { target: { kind, id: o.id ?? (o.kind ? [a1, ...rest].filter(Boolean).join(' ') : rest.join(' ')) } } : { page: [a1, ...rest].filter(Boolean).join(' ') }
+  const args = kind ? { target: { kind, tab: o.tab, id: o.id ?? (o.kind ? [a1, ...rest].filter(Boolean).join(' ') : rest.join(' ')) } } : { page: [a1, ...rest].filter(Boolean).join(' ') }
   let opened
   try { opened = resolveOpen(args, input, lookup) } catch (err) {
     if (err instanceof OpenError) throw err

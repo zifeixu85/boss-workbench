@@ -1,3 +1,4 @@
+import type { ObjectLayout } from './object-layout.ts'
 /** 对象详情的跨模块只读协议。模块补充知识库、对话与文件；核心补业务数据。 */
 export type ObjectRef = { kind?: 'project' | 'client'; id?: string; path?: string }
 export type ObjectTimeline = { id: string; at: string; text: string; source: string; basePath?: string; to?: string; pending?: boolean }
@@ -17,4 +18,5 @@ export type UnifiedObject = {
   todos: DetailItem[]; events: DetailItem[]; milestones: DetailItem[]; promises: DetailItem[]
   receivables: { id: string; milestone: string; amount: number; received: number; due: string | null }[]
   timeline: ObjectTimeline[]
+  layout: ObjectLayout; sections: Record<string, string>; risks: string[]
 }

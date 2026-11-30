@@ -1,6 +1,8 @@
+import { detailProfileText, detailExtensions, layoutFor, detailSections } from './object-layout.ts'
 import { join } from 'node:path'
 import { canReadKbPath } from './kb.ts'
 import { all, ROOT } from '../db.ts'
+import { kbSourceFile } from '../../shared/kb-links.ts'
 import { moduleHooks } from '../module-hooks.ts'
 import { isOn } from './modules.ts'
 import { BadRequest, NotFound } from './common.ts'
@@ -44,22 +46,33 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
   let row = ref.kind && ref.id ? coreRow(ref.kind, ref.id) : null
   let kind = ref.kind
   const warnings: string[] = []
+  let profileText = ''
+  try { profileText = detailProfileText() } catch { warnings.push('详情配置暂时读不到，采用默认页签。') }
+  const extensions = detailExtensions()
+  const baseOf = (type: string) => layoutFor(type, profileText, extensions).base
   let objects: KnowledgeObject[] = []
   try { objects = knowledgeObjects() } catch { warnings.push('知识库档案暂时读不到，先显示工作台里的记录。') }
   let knowledge: KnowledgeObject | null = null
   if (ref.path) knowledge = objects.find((o) => key(o.path) === key(ref.path!)) ?? null
+  const candidates = (['project', 'client'] as const).flatMap((k) => all<Record<string, unknown>>(`SELECT * FROM ${k === 'project' ? 'projects' : 'clients'}`).map((r) => ({ k, r })))
+  // 显式关联的文件即使不在“我关注的”目录里，两个入口也要一致；不读取任意未关联路径。
+  if (ref.path && !knowledge) {
+    const linked = candidates.filter(({ r }) => r.kb_path && key(str(r.kb_path)) === key(ref.path!))
+    if (linked.length === 1) try { knowledge = readKnowledge(str(linked[0].r.kb_path), typeOf(linked[0].k)) } catch { /* 保留没有权限 / 文件不存在的空状态 */ }
+  }
   if (row) {
     const path = str(row.kb_path)
-    const hits = path ? objects.filter((o) => key(o.path) === key(path)) : objects.filter((o) => o.type === typeOf(kind!) && o.name === row!.name)
+    const uniqueName = candidates.filter(({ k, r }) => k === kind && !r.kb_path && r.name === row!.name).length === 1
+    const hits = path ? objects.filter((o) => key(o.path) === key(path)) : uniqueName ? objects.filter((o) => baseOf(o.type) === kind && o.name === row!.name) : []
+    if (!path && !uniqueName) warnings.push('工作台有几条同名记录，暂不合并；请在记录里指定知识库文件。')
     if (hits.length === 1) knowledge = hits[0]
     else if (hits.length > 1) warnings.push('知识库有几份同名档案，暂不合并；请在工作台记录里指定知识库文件。')
     if (path && !knowledge) {
       try { knowledge = readKnowledge(path, typeOf(kind!)) } catch { warnings.push('关联的知识库文件暂时读不到。') }
     }
   } else if (knowledge) {
-    const candidates = (['project', 'client'] as const).flatMap((k) => all<Record<string, unknown>>(`SELECT * FROM ${k === 'project' ? 'projects' : 'clients'}`).map((r) => ({ k, r })))
     const pathHits = candidates.filter(({ r }) => r.kb_path && key(str(r.kb_path)) === key(knowledge!.path))
-    const hits = pathHits.length ? pathHits : candidates.filter(({ k, r }) => !r.kb_path && typeOf(k) === knowledge!.type && r.name === knowledge!.name)
+    const hits = pathHits.length ? pathHits : candidates.filter(({ k, r }) => !r.kb_path && baseOf(knowledge!.type) === k && r.name === knowledge!.name)
     if (hits.length === 1) { row = hits[0].r; kind = hits[0].k }
     else if (hits.length > 1) warnings.push('工作台有几条记录指向这份档案，暂不合并；请先核对重复记录。')
   }
@@ -73,15 +86,23 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
     lastContact: str(row.last_contact), nextFollow: str(row.next_follow), budget: row.budget == null ? null : Number(row.budget), contract: row.contract == null ? null : Number(row.contract), clientId: kind === 'client' ? str(row.id) : row.client_id ? str(row.client_id) : null,
   } : null
   const data = core ? (core.kind === 'project' ? getProject(core.id) : clientDetail(core.id)) : null
+  const milestones = data && 'milestones' in data ? data.milestones.map((r) => item(r, 'date')) : core?.kind === 'client'
+    ? all<Record<string, unknown>>('SELECT m.*, p.name AS project_name FROM project_milestones m JOIN projects p ON p.id = m.project_id WHERE p.client_id = :cid ORDER BY m.date, m.sort', { cid: core.id }).map((r) => ({ ...item(r, 'date'), note: `所属项目：${str(r.project_name)}` })) : []
+  const risks = data && 'project' in data ? data.project.risks.map((r) => r.text) : core?.risk ? [core.risk] : []
   const cid = core?.clientId
   // 答应的事目前属于客户，没有项目字段：项目页明确标为“关联客户”，不伪称只属于此项目。
   const promises = cid ? all<Record<string, unknown>>('SELECT * FROM client_promises WHERE client_id = :cid ORDER BY due', { cid }) : []
   const interactions = core?.kind === 'client' ? all<Record<string, unknown>>('SELECT * FROM interactions WHERE client_id = :cid', { cid: core.id }) : []
   const timeline: ObjectTimeline[] = [...(knowledge?.timeline ?? []), ...interactions.map((r) => ({ id: `db:${r.id}`, at: str(r.date), text: str(r.summary), source: `工作台 · ${str(r.channel)}`, basePath: str(r.source_file) || knowledge?.path }))].sort((a, b) => b.at.localeCompare(a.at))
+  const type = knowledge?.type ?? typeOf(core!.kind)
+  const layout = layoutFor(type, profileText, extensions)
+  let sections: Record<string, string> = {}
+  if (knowledge) try { sections = detailSections(knowledge.path, type, knowledge.fields, profileText, layout) } catch { warnings.push('扩展小节暂时读不到。') }
   return {
+    layout, sections, risks,
     name: knowledge?.name ?? core!.name, type: knowledge?.type ?? typeOf(core!.kind), core, knowledge, warnings,
     todos: (data?.todos ?? []).map((r) => item(r, 'due')), events: (data?.events ?? []).map((r) => item(r, 'start')),
-    milestones: data && 'milestones' in data ? data.milestones.map((r) => item(r, 'date')) : [], promises: promises.map((r) => item(r, 'due')),
+    milestones, promises: promises.map((r) => item(r, 'due')),
     receivables: (data?.receivables ?? []) as UnifiedObject['receivables'], timeline,
   }
 }
@@ -96,6 +117,8 @@ function readKnowledge(path: string, type: string): KnowledgeObject {
     return { id: `kb:${i}`, at: match?.[1] ?? '', text: match?.[3] ?? s, source: match?.[2] || '知识库', basePath: read.logPath ?? path }
   })
   const file = path.split('/').pop()?.replace(/\.md$/i, '') ?? ''
+  const source = meta.find((m) => m.key === '来源')
+  const sources = [...(source?.list.length ? source.list : source?.value ? [source.value.replace(/^["']|["']$/g, '')] : []), ...(read.parts.来源 ?? '').split('\n')]
   return { path, name: fields.名称 || (file.toLowerCase() === 'readme' ? path.split('/').at(-2)! : file), type, status: fields.状态 ?? '', updated: fields.更新 ?? '', fields,
-    now: read.parts.现在 ?? '', next, timeline, files: [{ name: '知识库原文', path }, ...(read.logPath ? [{ name: '往来原文', path: read.logPath }] : []), ...(read.parts.来源 ? [{ name: read.parts.来源 }] : [])], warnings: read.problems }
+    now: read.parts.现在 ?? '', next, timeline, files: [{ name: '知识库原文', path }, ...(read.logPath ? [{ name: '往来原文', path: read.logPath }] : []), ...sources.filter(Boolean).map((s) => kbSourceFile(s, path))], warnings: read.problems }
 }

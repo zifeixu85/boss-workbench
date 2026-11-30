@@ -1,3 +1,4 @@
+import { ObjectDetailDemo } from './object-detail-demo'
 // 7. 详情与表单：详情在右侧抽屉、默认只读排版、点“编辑”再改；新建用弹窗；删除二次确认；地址栏参数
 import { useState } from 'react'
 import { PanelRightOpen, Trash2 } from 'lucide-react'
@@ -12,6 +13,7 @@ import { DEMO, DemoActions, EditBody, ReadBody } from './detail-demo'
 
 const PARAMS: [string, string][] = [
   ['?client=c_qian', '打开客户详情抽屉（?event= ?todo= ?project= 同理）'],
+  ['&tab=timeline', '对象详情直达时间线；默认 overview，另有 agenda、files 和登记的扩展页签'],
   ['?new=todo', '打开新建弹窗：todo / event / client / log / collect / ledger / deal / project / inbox'],
   ['&for=c_qian', '新建时预先关联的客户或应收款'],
   ['&date=2026-10-08T15:00', '新建日程、待办时预填的时间'],
@@ -47,6 +49,10 @@ export function DetailSection() {
         <><b>删除要二次确认</b>（<Code>AlertDialog</Code>），并说清删了会怎样。</>,
         <>抽屉和弹窗都由<b>地址栏参数</b>控制（<Code>app/overlay.ts</Code>）：能分享链接、刷新不丢、按“后退”就关闭。</>,
       ]} />
+
+      <Example title="对象详情：头部、小卡、分页签" tag="ObjectDetail + ObjectDetailTabs" desc="项目、客户和自己的学员、案子共用。四个基础页签一直保留，空的写一句说明；额外登记的小节自动加页签。窄面板只让页签条横滑，整页不横滚。方向键、Home、End 切换，地址栏 tab 记住当前页。">
+        <ObjectDetailDemo />
+      </Example>
 
       <Example title="只读 vs 编辑" tag="<DetailSheet />" desc="同一个抽屉的两种状态。左边是默认看到的，右边是点了“编辑”之后。"
         use="字段多、要细看的东西：客户、项目、日程、待办。" avoid="不要一打开就是满屏输入框；不要把详情做成新页面跳走（客户整页 /clients/:id 只给嵌入和打印用）。" bodyClass="bg-surface-2/40">
