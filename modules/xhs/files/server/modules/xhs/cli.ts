@@ -16,6 +16,7 @@ import type { ModuleCli } from '../../module-types.ts'
 import * as content from './service.ts'
 import { addTopics } from './topics.ts'
 import { reimportNotes } from './notes-import.ts'
+import { latestDraft, pieceRow } from './pieces.ts'
 import { saveWork } from './works.ts'
 import { addImage } from './chat-image.ts'
 import { findPieces } from './finder.ts'
@@ -32,24 +33,27 @@ const HELP = `  xhs                                小红书：今天发什么�
                                      sources（用到的知识库文件，如 11-产品/白茶饼.md）。
                                      改稿带 --id：同一篇存新版本（也能写到 xhs-topic-add 存的选题下面）。只回标题、一句说明、位置和打开方式（xhs-piece），正文不回
   xhs-topic-add --title 标题 [--angle 角度] [--reason 一句说明] [--account 账号] [--by 助理名字]
-                                     存一个选题（挂在账号下：只有一个账号时不用写）（进内容页的灵感池；同名的不重复存，回已有那篇的编号）。回编号和打开方式
+                                     存一个选题（挂在账号下：只有一个账号时不用写）（进内容页的灵感池；同助理同账号的同名选题不重复存，回原编号）。回编号和打开方式
   xhs-image-add --id <内容编号> (--from-codex | --file <图片路径> --origin 生成|实拍) [--page 0] [--by 助理名字]
-                                     把一张图放进某一篇：--page 0 是封面（默认），1、2…… 是第几张内页。--from-codex 用 Codex 刚生成的那张（两小时内最新的）。
+                                     把一张图放进某一篇：--page 0 是封面（默认），1、2…… 是第几张内页。--from-codex 用 Codex 刚生成的那张（两小时内唯一候选，多个候选请指定 --file）。
                                      图复制进工作台素材，原图不动；存成新的一版
   xhs-pieces [--q 关键词] [--status 选题|草稿|定稿|已发布] [--by 助理名字] [--account 账号] [--json]
                                      列出、找到某一篇（最近动过的在前，最多 30 条）：编号、账号、标题、阶段、第几版、谁做的、网页地址
+  xhs-piece --id <内容编号> [--json]  读回这篇的全文、图片、来源和最新版本，接着改前先读
   xhs-accounts [--json]              小红书账号：知识库里登记的（账号名、小红书号、定位、写给谁看、人设、风格、不碰的东西、文件在哪）
   xhs-account-save --name 账号名 [--handle 小红书号] [--positioning 定位] [--audience 写给谁看] [--persona 人设] [--style 风格] [--avoid "甲、乙"] [--by 助理名字]
                                      登记或改一个账号（写进知识库，只改给了的几项，正文不动）。写之前先跟老板说清登记什么`
 
 type R = Record<string, unknown>
-/** Codex 生图（image_gen）存的地方：$CODEX_HOME/generated_images/<对话>/*.png；取两小时内最新的一张 */
+/** 兼容旧文件式生图：只接受两小时内唯一候选；多图必须明确路径，不能串对话。 */
 function latestCodexImage(): string {
   const base = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'generated_images')
   if (!existsSync(base)) throw new Error(`没找到 Codex 生成的图（${base} 不存在）。先在 Codex 里用 image_gen 生成，或用 --file 指定图片`)
   const since = Date.now() - 2 * 3600e3
   const files = readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => readdirSync(join(base, d.name)).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => join(base, d.name, f)))
-  const hit = files.map((f) => ({ f, t: statSync(f).mtimeMs })).filter((x) => x.t >= since).sort((a, b) => b.t - a.t)[0]
+  const recent = files.map((f) => ({ f, t: statSync(f).mtimeMs })).filter((x) => x.t >= since)
+  if (recent.length > 1) throw new Error('两小时内有多张图，不能确定哪张属于本轮。请用 --file 指定本轮图片路径，并写 --origin 生成')
+  const hit = recent[0]
   if (!hit) throw new Error('两小时内 Codex 没生成过图。先用 image_gen 生成，或用 --file 指定图片')
   return hit.f
 }
@@ -105,16 +109,16 @@ function run(argv: string[]): number {
       if (!title) throw new Error('要用 --title 写选题')
       const by = (o.by ?? '').trim() || 'Codex'
       const account = resolveAccount(o.account)
-      const r = addTopics([{ title, angle: o.angle, reason: o.reason, source: '自己想的' }], { by, actor: 'Codex' })
-      const hit = r.added[0] ?? findPieces({ q: title, limit: 5 }).find((p) => p.title === title)
+      const r = addTopics([{ title, angle: o.angle, reason: o.reason, source: '自己想的' }], { by, actor: 'Codex', scoped: true, account })
+      const hit = r.added[0] ?? r.reused[0]
       if (!hit) throw new Error(`没存上：${r.skipped.join('；')}`)
       if (account && r.added.length) runSql('UPDATE xhs_pieces SET account = :account WHERE id = :id', { id: hit.id, account })
-      const data = { id: hit.id, title: hit.title, existed: !r.added.length, by, account: r.added.length ? account : findPieces({ q: title, limit: 5 }).find((p) => p.id === hit.id)?.account ?? null, open: { kind: 'xhs-piece', id: hit.id }, path: `/content/studio/${hit.id}` }
+      const data = { id: hit.id, title: hit.title, existed: !r.added.length, by, account: account, open: { kind: 'xhs-piece', id: hit.id }, path: `/content/studio/${hit.id}` }
       print(data, `${data.existed ? '这个选题已经有了' : '存好了选题'}：《${hit.title}》（编号 ${hit.id}）\n写稿：xhs-draft-save --id ${hit.id} --draft …\n打开：workbench_open，kind 写 xhs-piece，id 写 ${hit.id}（网页地址 /content/studio/${hit.id}）`)
       return 0
     }
     case 'xhs-image-add': {
-      // --from-codex：用 Codex 刚生成的那张图（image_gen 存在 $CODEX_HOME/generated_images/ 下），助理不用知道路径
+      // 优先确切 --file；--from-codex 仅在近期唯一候选时兼容，不猜并行对话的图。
       const file = o['from-codex'] ? latestCodexImage() : o.file
       if (!o.id || !file) throw new Error('要用 --id 指定哪一篇，--file 指定图片（或 --from-codex 用 Codex 刚生成的那张）')
       // 来源：--from-codex 一定是生成的；--file 要写 --origin 生成|实拍（不默认，免得生成的图被当成实拍）
@@ -122,6 +126,14 @@ function run(argv: string[]): number {
       if (!origin) throw new Error('用 --file 放图要写 --origin 生成 或 --origin 实拍（生成的图页面上会标“AI 生成”）')
       const r = addImage(o.id, file, { page: o.page === undefined ? 0 : Number(o.page), by: (o.by ?? '').trim() || 'Codex', what: origin === '生成' ? 'AI 生成的图' : '实拍图', origin })
       print({ ...r, file }, `放好了：《${r.title}》的${r.where}换成了这张${r.origin === '生成' ? ' AI 生成的' : '实拍'}图（${file.split('/').pop()}）${r.origin === '生成' ? '。交稿时提醒发布的人按平台要求标注 AI 生成' : ''}（存成第 ${r.version} 版，旧版留着）\n打开：workbench_open，kind 写 xhs-piece，id 写 ${r.id}（网页地址 ${r.path}）`)
+      return 0
+    }
+    case 'xhs-piece': {
+      if (!o.id) throw new Error('要用 --id 指定哪一篇；先用 xhs-pieces 查')
+      const piece = pieceRow(o.id)
+      const latest = latestDraft(o.id)
+      const data = { id: piece.id, title: piece.title, status: piece.status, account: piece.account, summary: piece.reason, sources: piece.ref?.split('、').filter(Boolean) ?? [], version: latest?.version ?? null, draft: latest?.draft ?? null, path: `/content/studio/${piece.id}` }
+      print(data, JSON.stringify(data, null, 2))
       return 0
     }
     case 'xhs-pieces': {

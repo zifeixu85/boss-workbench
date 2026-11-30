@@ -23,35 +23,37 @@ function pillarId(name: unknown): string | null {
 
 /** 写进灵感池（同名的跳过）。by：谁出的（Codex 定时任务 / 本机 Codex / 小艾）；jobId：网页上现场出的那一次。
  *  命令行写回（每天早上的定时任务）没有 jobId，就记一条“出选题”任务，今天页按它写“谁、几点写的” */
-export function addTopics(items: TopicIn[], opts: { date?: string; by?: string; actor?: Actor; jobId?: string } = {}) {
+export function addTopics(items: TopicIn[], opts: { date?: string; by?: string; actor?: Actor; jobId?: string; scoped?: boolean; account?: string | null } = {}) {
   if (!Array.isArray(items) || !items.length) throw new BadRequest('没有选题：要一个数组，每项至少有 title')
   const date = opts.date ?? today()
   const by = opts.by ?? 'Codex 定时任务'
   const jobId = opts.jobId ?? uid('job')
   if (!opts.jobId) run(`INSERT INTO xhs_jobs (id, kind, ref, who, status, started_at, finished_at, origin) VALUES (:id, '出选题', NULL, :who, 'done', :at, :at, '现场')`, { id: jobId, who: by, at: nowIso() })
-  const existing = new Set(all<{ title: string }>("SELECT title FROM xhs_pieces WHERE status != '已放弃' OR topic_date >= :d", { d: date }).map((r) => norm(r.title)))
+  const existingRows = all<{ id: string; title: string }>("SELECT id, title FROM xhs_pieces WHERE (status != '已放弃' OR topic_date >= :d) AND (:scoped = 0 OR (created_by = :by AND account IS :account))", { d: date, scoped: opts.scoped ? 1 : 0, by, account: opts.account ?? null })
+  const existing = new Set(existingRows.map((r) => norm(r.title)))
+  const reused: { id: string; title: string }[] = []
   const base = get<{ n: number }>('SELECT COALESCE(MAX(sort), 0) AS n FROM xhs_pieces WHERE topic_date = :d', { d: date })?.n ?? 0
   const added: { id: string; title: string }[] = []
   const skipped: string[] = []
   items.slice(0, 20).forEach((t, i) => {
     const title = String(t.title ?? '').trim().slice(0, 60)
     if (!title) return
-    if (existing.has(norm(title))) { skipped.push(title); return }
+    if (existing.has(norm(title))) { skipped.push(title); const hit = existingRows.find((r) => norm(r.title) === norm(title)); if (hit) reused.push(hit); return }
     existing.add(norm(title))
     const src = String(t.source ?? '')
     const source = (SOURCES as readonly string[]).includes(src) ? src : SOURCE_MAP.find(([re]) => re.test(src))?.[1] ?? '自己想的'
     const id = uid('p')
     const at = nowIso()
-    run(`INSERT INTO xhs_pieces (id, title, angle, format, pillar_id, source, reason, ref, warn, status, topic_date, job_id, created_by, sort, created_at, updated_at)
-      VALUES (:id, :title, :angle, '图文', :pillar, :source, :reason, :ref, :warn, '灵感池', :date, :job, :by, :sort, :at, :at)`, {
+    run(`INSERT INTO xhs_pieces (id, title, angle, format, pillar_id, source, reason, ref, warn, status, topic_date, job_id, created_by, account, sort, created_at, updated_at)
+      VALUES (:id, :title, :angle, '图文', :pillar, :source, :reason, :ref, :warn, '灵感池', :date, :job, :by, :account, :sort, :at, :at)`, {
       id, title, angle: t.angle ? String(t.angle).slice(0, 200) : null, pillar: pillarId(t.pillar), source, reason: t.reason ? String(t.reason).slice(0, 400) : null,
-      ref: t.ref ? String(t.ref).slice(0, 400) : null, warn: t.warn ? String(t.warn).slice(0, 400) : null, date, job: jobId, by, sort: base + i + 1, at,
+      ref: t.ref ? String(t.ref).slice(0, 400) : null, warn: t.warn ? String(t.warn).slice(0, 400) : null, date, job: jobId, by, account: opts.account ?? null, sort: base + i + 1, at,
     })
     added.push({ id, title })
   })
   if (!opts.jobId) run('UPDATE xhs_jobs SET result_count = :n WHERE id = :id', { id: jobId, n: added.length })
   if (added.length) logChange(opts.actor ?? 'Codex', 'xhs_piece', added[0].id, '新增选题', `小红书：${by}写进 ${added.length} 个选题（${date}）`)
-  return { date, by, job_id: jobId, added, skipped }
+  return { date, by, job_id: jobId, added, skipped, reused }
 }
 
 type JobDb = { id: string; kind: string; ref: string | null; who: string | null; status: string; progress: string | null; error: string | null; result_count: number | null; duration_ms: number | null; started_at: string; finished_at: string | null; origin: string }

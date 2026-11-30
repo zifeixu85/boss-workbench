@@ -24,22 +24,24 @@ const STAGE: Record<string, string> = { 灵感池: '选题', 已选: '选题', �
 
 type Row = { id: string; title: string; status: string; created_by: string; account: string | null; updated_at: string; version: number | null; authors: string | null }
 
-/** q：标题、角度、说明里有这几个字；status：内容页的状态或阶段（选题、草稿、定稿……）；by：选题或哪一版是他做的（名字包含就算） */
+/** q：标题、角度、说明里有这几个字；status：内容页的状态或阶段（选题、草稿、定稿……）；by：选题或哪一版是他做的（名字独立出现才算，橙子不匹配橙子糖） */
 export function findPieces(o: { q?: string; status?: string; by?: string; account?: string; limit?: number } = {}): PieceBrief[] {
   const rows = all<Row>(`SELECT p.id, p.title, p.status, p.created_by, p.account, p.updated_at,
       (SELECT MAX(v.version) FROM xhs_versions v WHERE v.piece_id = p.id) AS version,
       (SELECT GROUP_CONCAT(author, char(31)) FROM (SELECT v.author FROM xhs_versions v WHERE v.piece_id = p.id ORDER BY v.version)) AS authors
     FROM xhs_pieces p
     WHERE (:q IS NULL OR p.title LIKE :like OR COALESCE(p.angle, '') LIKE :like OR COALESCE(p.reason, '') LIKE :like)
-    ORDER BY p.updated_at DESC LIMIT 500`, { q: o.q?.trim() || null, like: `%${o.q?.trim() ?? ''}%` })
+    ORDER BY p.updated_at DESC, p.id DESC`, { q: o.q?.trim() || null, like: `%${o.q?.trim() ?? ''}%` })
   const list = rows.map((r): PieceBrief => ({
     id: r.id, title: r.title, status: r.status, stage: STAGE[r.status] ?? r.status, version: r.version, by: r.created_by, account: r.account,
     authors: [...new Set((r.authors ?? '').split('\u001f').filter(Boolean))], updated_at: r.updated_at, day: localDate(new Date(r.updated_at)), path: `/content/studio/${r.id}`,
   }))
   const who = o.by?.trim()
+  const escaped = who?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const author = escaped ? new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u') : null
   return list
     .filter((p) => !o.status || p.status === o.status || p.stage === o.status)
     .filter((p) => !o.account || p.account === o.account)
-    .filter((p) => !who || [p.by, ...p.authors].some((x) => x.includes(who)))
+    .filter((p) => !who || [p.by, ...p.authors].some((x) => author!.test(x.trim())))
     .slice(0, Math.min(Math.max(o.limit ?? 30, 1), 200))
 }

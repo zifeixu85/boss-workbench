@@ -142,7 +142,10 @@ export function matchAssistant(s: { title: string; first: string; dock: boolean;
 
 /** 看家本领（约定 11.12）：每条写成“**叫什么**。什么时候用：…。用了我会：…”。取名字：加粗的开头、小节标题、列表项“名字。/名字：”开头 */
 export function skillNames(md: string): string[] {
-  const lines = front(md).body.split(/\r?\n/).map((l) => l.trim())
+  const body = front(md).body
+  // 合并手册只从看家本领章取方法，不能把示范里的加粗话术算成本领。
+  const methods = body.match(/^## 看家本领\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] ?? body
+  const lines = methods.split(/\r?\n/).map((l) => l.trim())
   const uniq = (xs: (string | undefined)[]) => [...new Set(xs.map((x) => x?.replace(/[。：:，,\s]+$/, '').trim()).filter((x): x is string => !!x))]
   // 有加粗开头的条目，就只认它们（新版里还有“招牌打法”“自查清单”这些小节，标题不是本领名）
   const bold = uniq(lines.map((l) => l.match(/^(?:[-*]\s+|\d+[.、]\s*)?\*\*([^*]{1,30})\*\*/)?.[1]))

@@ -1,7 +1,7 @@
 // 助理页的数据（约定 11.11，2026-11-27 A梦 定）：一张助理清单，点进去是这个助理自己的页（定位、档案、做了哪些事、用量、常驻对话）。
 // 属性读 IDENTITY 开头的固定项，缺的用花名册（约定 11.12 改的名，旧名“同事清单”也认）那一行补；两处不一致以 IDENTITY 为准，页面上说一句。
 // 对话归到哪个助理见 assistant-parse.ts 的 matchAssistant；用量按归到的对话加总（估的：只算这台电脑上的对话记录）。只读，不改文件。
-import { readdirSync } from 'node:fs'
+import { archiveFiles } from './archive-files.ts'
 import { join } from 'node:path'
 import { all, ROOT } from '../../db.ts'
 import { NotFound } from '../../services/common.ts'
@@ -21,8 +21,8 @@ const SHORT = ['头像', '职责', '怎么叫']
 const DISPATCH = '派单记录.md'
 /** 档案页签的顺序：三份在前，总助的三份规则文件跟着，别的按名字 */
 // 约定 11.12：每轮必读的两份、干活时读的三份、记忆，再是别的（总助的三份规则、查证时读的画像和岗位调研）
-const FILE_ORDER = ['IDENTITY', 'SOUL', '看家本领', '行业门道', '会用的家伙', '示范', 'MEMORY', '底稿', '路由表', '派单记录', '起名规则', '画像', '岗位调研', '角色', '规矩', '记忆', '身份', '性格']
-const FILE_CALL: Record<string, string> = { IDENTITY: '它是谁', SOUL: '怎么想、怎么做事', 看家本领: '它会用的方法', 行业门道: '懂你这一行的', 会用的家伙: '会用的工具', 画像: '完整的画像', 岗位调研: '招它时查的资料', MEMORY: '记住的事', 底稿: '分身的底稿', 路由表: '哪类事交给谁', 派单记录: '交出去的事', 起名规则: '新对话怎么起名', 角色: '旧格式', 规矩: '旧格式', 记忆: '旧格式' }
+const FILE_ORDER = ['IDENTITY', 'SOUL', 'MEMORY', '会用的家伙', '办事手册', '看家本领', '行业门道', '会用的家伙', '示范', 'MEMORY', '底稿', '路由表', '派单记录', '起名规则', '画像', '岗位调研', '角色', '规矩', '记忆', '身份', '性格']
+const FILE_CALL: Record<string, string> = { IDENTITY: '它是谁', SOUL: '怎么想、怎么做事', 办事手册: '方法、行业门道和示范', 看家本领: '它会用的方法', 行业门道: '懂你这一行的', 会用的家伙: '会用的工具', 画像: '完整的画像', 岗位调研: '招它时查的资料', MEMORY: '记住的事', 底稿: '分身的底稿', 路由表: '哪类事交给谁', 派单记录: '交出去的事', 起名规则: '新对话怎么起名', 角色: '旧格式', 规矩: '旧格式', 记忆: '旧格式' }
 
 const readable = (rel: string) => { const abs = join(ROOT, rel); return existsSync(abs) && canReadKbPath(abs) }
 const read = (rel: string) => (readable(rel) ? readKbTextFile(join(ROOT, rel)) : '')
@@ -66,7 +66,7 @@ function loadAssistants(): { list: (Assistant & { folder: string; thread: string
       return a[k]
     }
     const merged = { ...a, avatar: fill('avatar', '头像', row?.avatar), duty: fill('duty', '职责', row?.duty), owns: fill('owns', '管什么', row?.owns), notOwns: fill('notOwns', '不管什么', row?.notOwns), call: fill('call', '怎么叫', row?.call) }
-    const skills = skillNames(read(`${role.folder}/看家本领.md`))
+    const skills = skillNames(read(`${role.folder}/参考/办事手册.md`) || read(`${role.folder}/参考/看家本领.md`) || read(`${role.folder}/看家本领.md`))
     // 删掉的助理（约定 11.11）：文件夹留着，IDENTITY 开头“确认: 已过期”，或挪进了花名册“不用了的”小表
     const stopped = gone.find((g) => g.name === merged.name)
     const retired = idFile?.confirm === '已过期' || !!stopped
@@ -167,11 +167,10 @@ export function assistantDetail(key: string) {
   const links = sessionAssistants(sessions, loaded)
   const dock = dockThreads()
   const mine = sessions.filter((s) => links.get(s.id)?.key === key).map((s) => ({ id: s.id, title: shown(s, dock), status: s.status, why: s.why, last_at: s.last_at, started_at: s.started_at, link: s.link, by: links.get(s.id)!.by, outputs: s.outputs, object: s.object }))
-  const names = readable(a.folder) ? readdirSync(join(ROOT, a.folder)).filter((f) => f.endsWith('.md') && !f.startsWith('.')).map((f) => f.slice(0, -3)) : []
   const rank = (n: string) => { const i = FILE_ORDER.indexOf(n); return i < 0 ? 99 : i }
-  const files = names.sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, 'zh')).map((n) => {
-    const check = a.role?.files.find((f) => f.name === n)
-    return { name: n, path: `${a.folder}/${n}.md`, call: FILE_CALL[n] ?? '', problems: check?.problems ?? [] }
+  const files = archiveFiles(ROOT, a.folder, readable).sort((x, y) => rank(x.name) - rank(y.name) || x.path.localeCompare(y.path, 'zh')).map((f) => {
+    const check = a.role?.files.find((r) => r.path === f.path)
+    return { ...f, call: FILE_CALL[f.name] ?? '', problems: check?.problems ?? [] }
   })
   const resident = a.thread ? sessions.find((s) => s.title === a.thread) : undefined
   const { role, ...rest } = a

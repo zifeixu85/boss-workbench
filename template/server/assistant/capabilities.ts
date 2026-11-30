@@ -119,12 +119,14 @@ export type Capabilities = {
   apply: string
   /** 装着但收起来的模块：页面和命令都不列，老板要用先打开模块开关 */
   off: string[]
+  /** 来自当前菜单与模块的叫法；含知识库登记的自定义类别，不要求老板说固定词 */
+  terms: { word: string; page: string; module?: string }[]
 }
 
 const USAGE = [
   '打开页面：workbench_open {page: 页面 key}；打开某个对象：workbench_open {target: {kind, id}}（id 先用 find 那一列的命令查）。地址只用 workbench_open 返回的，不要自己拼。',
   '读：workbench_read {command, args}；命令的参数写法看 workbench_help。',
-  '写：老板说了进展、会议、聊天，先拆成清单用 workbench_apply 预演（yes=false），把预演结果给老板核对，他确认后原样再发一次 yes=true 并带上他的原话；老板明说的单条小事（加一条待办、改个状态）才用 workbench_write 直接写。',
+  '写：老板说了进展、会议、聊天，先拆成清单用 workbench_apply 预演（yes=false），把预演结果给老板核对，他确认后原样再发一次 yes=true 并带上他的原话；老板明说的单条小事或已要求的内容草稿可用 workbench_write；写内容先存选题再存稿、改稿用原编号存新版，整轮最后打开一次。',
 ].join('\n')
 const APPLY = '一张清单一次写入，步骤种类：log（客户往来）、todo、todo-set、promise（答应的事）、stage（改阶段）、follow（下次跟进）、project（更新项目进展）、milestone、event、inbox-done。格式见 workbench_help 的 apply；先 yes=false 预演，老板确认后 yes=true。'
 
@@ -154,6 +156,7 @@ export function buildCapabilities(input: CapabilityInput): Capabilities {
   const ids = new Set([...input.nav.map((n) => n.module), ...input.modules.map((m) => m.id)].filter((x): x is string => !!x))
   return {
     usage: USAGE,
+    terms: pages.filter((p) => on(p.module)).map((p) => ({ word: p.title, page: p.key, ...(p.module ? { module: p.module } : {}) })),
     pages: pages.filter((p) => on(p.module)),
     objects: objects.filter((o) => on(o.module)).map(({ to: _to, ...o }) => o),
     read: [...core(CORE_READ), ...fromModules('read')],

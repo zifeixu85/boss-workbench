@@ -44,8 +44,12 @@ export async function currentInput(): Promise<CapabilityInput & { owner: string;
   const s = getSettings()
   // 模块接管的核心入口（运行时菜单项的 replaces）不列：和网页菜单一致
   const on = new Set(modules.enabled())
-  const taken = new Set(moduleHooks().filter((h) => on.has(h.module) && h.hooks.nav).flatMap((h) => { try { return h.hooks.nav!().map((n) => n.replaces) } catch { return [] } }).filter(Boolean))
+  const dynamic = moduleHooks().filter((h) => on.has(h.module) && h.hooks.nav).flatMap((h) => {
+    try { return h.hooks.nav!().map((n) => ({ ...n, module: h.module })) } catch { return [] }
+  })
+  const taken = new Set(dynamic.map((n) => n.replaces).filter(Boolean))
   const nav = (await loadNav()).filter((n) => !taken.has(n.key)).map((n) => (n.key === 'kb' ? { ...n, label: s.kb } : n))
+  for (const n of dynamic) if (!nav.some((p) => p.key === n.key)) nav.push(n)
   return {
     nav, modules: SERVER_MODULES, enabled: modules.enabled(), owner: s.owner, business: s.business,
     moduleNames: Object.fromEntries(MODULES.map((m) => [m.id, m.name])),

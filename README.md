@@ -78,3 +78,9 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 ## 许可与署名
 
 [Apache License 2.0](LICENSE)。转发、修改或二次分发时请保留 [NOTICE.md](NOTICE.md)，注明出处：A梦 · <https://ameng.blog>。腾讯云开发是第三方服务，以它的官方说明和收费规则为准。
+
+## 搭好后的联动与配工具
+
+搭好工作台后，按已登记助理位置看有没有花名册。找到了只提一句“要不要让〈名字〉用上工作台”，老板点头后交 boss-team 的独立配工具步骤；不自动改助理档案。以后加模块仍走同一步。
+
+日常说法、识别依据、老板改叫法时改哪里及谁负责，见 [搭好后的联动](references/搭好后的联动.md)。短技能带通用内容触发词，具体页面和自定义类别由 workbench_capabilities 当场返回。

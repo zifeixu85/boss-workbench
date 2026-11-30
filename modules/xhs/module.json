@@ -1,7 +1,7 @@
 {
   "id": "xhs",
   "name": "小红书内容中心",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
@@ -45,7 +45,8 @@
     "hooks": "server/modules/xhs/hooks.ts#xhsHooks",
     "read": [
       { "command": "xhs", "what": "小红书：今天发什么、今天的选题、近两周排期" },
-      { "command": "xhs-pieces", "what": "列出、找到某一篇：编号、标题、阶段（选题、草稿、定稿、已发布）、第几版、谁做的、网页地址" },
+      { "command": "xhs-pieces", "what": "按助理名字 --by 和账号 --account 找稿（--q 关键词），最近修改的在前；多篇符合先问老板，再用 xhs-piece 读全文" },
+      { "command": "xhs-piece", "what": "读回某篇的完整稿件、图片、来源和最新版本：--id 写 xhs-pieces 查到的编号，接着改前先读" },
       { "command": "xhs-accounts", "what": "小红书账号：知识库里登记的账号名、定位、写给谁看、人设、风格、不碰的东西" }
     ],
     "write": [

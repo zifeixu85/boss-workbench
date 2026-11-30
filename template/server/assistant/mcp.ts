@@ -67,7 +67,7 @@ export const TOOLS = [
   },
   {
     name: 'workbench_write',
-    description: `写一条到工作台（和网页同一套规则，记进“最近改动”，操作人是 Codex）：${WRITE_COMMANDS.join('、')}（以 workbench_capabilities 现在列的为准）。只用在老板明说的单条小事上；从老板一段话里拆出来的进展用 workbench_apply。args 例：command="todo-add", args=["给客户出报价单","--due","2026-10-28","--owner","负责人名字"]。改阶段（stage）要带 --reason。`,
+    description: `写一条到工作台（和网页同一套规则，记进“最近改动”，操作人是 Codex）：${WRITE_COMMANDS.join('、')}（以 workbench_capabilities 现在列的为准）。用在老板明说的单条小事或已授权的内容草稿上（先存选题、再存稿，改稿先读上一版）；从老板一段话里拆出来的进展用 workbench_apply。args 例：command="todo-add", args=["给客户出报价单","--due","2026-10-28","--owner","负责人名字"]。改阶段（stage）要带 --reason。`,
     inputSchema: { type: 'object', properties: { command: { type: 'string' }, args: { type: 'array', items: { type: 'string' } } }, required: ['command'], additionalProperties: false },
     annotations: { title: '写工作台', ...WRITES },
   },

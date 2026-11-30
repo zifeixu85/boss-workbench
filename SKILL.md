@@ -134,3 +134,9 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --wa
 | `template/` | 工作台模板（React + shadcn + SQLite）单独发布，放进本文件夹后才能搭；没有就停下，告诉老板“工作台模板还没装好” |
 
 脚本只用 Node 自带功能，Mac 和 Windows 都能跑。测试在仓库根目录运行：`node --test scripts/tests/*.test.mjs scripts/deploy/tests/*.test.mjs`（安装 Skill 时不带 `tests/`）。
+
+## 搭好后的联动与配工具
+
+搭好工作台后，按已登记助理位置看有没有花名册。找到了只提一句“要不要让〈名字〉用上工作台”，老板点头后交 boss-team 的独立配工具步骤；不自动改助理档案。以后加模块仍走同一步。
+
+日常说法、识别依据、老板改叫法时改哪里及谁负责，见 [搭好后的联动](references/搭好后的联动.md)。短技能带通用内容触发词，具体页面和自定义类别由 workbench_capabilities 当场返回。

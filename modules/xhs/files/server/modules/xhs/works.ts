@@ -71,23 +71,26 @@ export function saveWork(input: unknown, opts: { id?: string; by?: string; actor
   const raw = { ...(input && typeof input === 'object' ? input : {}) } as Record<string, unknown>
   const by = (opts.by ?? '').trim().slice(0, 30) || '内容助理'
   // 助理存稿没给封面图、这一篇也还没有稿子：封面用占位（约定 11.13：没有实拍图就空着，不拿插画充数）
+  const previous = opts.id ? latestDraft(opts.id) : null
+  const piece0 = opts.id ? pieceRow(opts.id) : null
   const hasPad = !!(raw.cover && typeof raw.cover === 'object' && (raw.cover as Record<string, unknown>).pad)
-  if (!hasPad && !(opts.id && latestDraft(opts.id))) raw.cover = { ...(raw.cover && typeof raw.cover === 'object' ? raw.cover as object : {}), pad: 'a_pad0' }
-  const draft = normalizeDraft(raw)
+  if (!hasPad && !previous) raw.cover = { ...(raw.cover && typeof raw.cover === 'object' ? raw.cover as object : {}), pad: 'a_pad0' }
+  if (previous && raw.cover && typeof raw.cover === 'object') raw.cover = { ...previous.draft.cover, ...raw.cover }
+  const draft = normalizeDraft(raw, previous?.draft)
   if (!draft.title.trim()) throw new BadRequest('稿件要有标题（title）')
   if (!draft.body.trim()) throw new BadRequest('稿件要有正文（body）')
-  const sources = (Array.isArray(raw.sources) ? raw.sources : []).map((x) => String(x).trim().replace(/^\[\[|\]\]$/g, '').replace(/\.md$/, '')).filter((x) => x && !x.includes('..')).slice(0, 12)
-  const summary = String(raw.summary ?? '').trim().replace(/\s+/g, ' ').slice(0, SUMMARY_MAX) || draft.title
+  const sources = (Array.isArray(raw.sources) ? raw.sources : (piece0?.ref?.split('、') ?? [])).map((x) => String(x).trim().replace(/^\[\[|\]\]$/g, '').replace(/\.md$/, '')).filter((x) => x && !x.includes('..')).slice(0, 12)
+  const summary = String(raw.summary ?? '').trim().replace(/\s+/g, ' ').slice(0, SUMMARY_MAX) || piece0?.reason || draft.title
   // 挂在哪个账号下（约定 11.14），先认好再建：写了 --account 就要是登记过的；新的一篇没写时只有一个账号就挂它、几个账号就要写；
   // 改以前那篇、它还没挂账号的，认得出就挂上，认不出不拦
-  const piece0 = opts.id ? pieceRow(opts.id) : null
   const soft = () => { try { return resolveAccount(undefined) } catch { return null } }
   const acc = opts.account !== undefined ? resolveAccount(opts.account) : piece0 ? (piece0.account ? null : soft()) : resolveAccount(undefined)
   const id = piece0 ? piece0.id : createPiece({ title: draft.title, source: '自己想的', status: '写稿中', reason: summary }, opts.actor ?? 'Codex', { created_by: by }).id
   const { version, draft: saved } = saveVersion(id, draft, { origin: 'AI 写稿', author: by, note: summary })
   if (acc) run('UPDATE xhs_pieces SET account = :acc WHERE id = :id', { id, acc })
-  // 用到的知识库文件记进这一篇的“依据”（还没写依据的才写），内容页、创作页都看得到来源
-  if (sources.length) run('UPDATE xhs_pieces SET ref = :ref WHERE id = :id AND (ref IS NULL OR ref = \'\')', { id, ref: sources.map((x) => `${x}.md`).join('、').slice(0, 400) })
+  // 没传来源沿用上一版；显式传来源才替换，内容页、创作页都能读回。
+  if (sources.length || raw.sources !== undefined) run('UPDATE xhs_pieces SET ref = :ref WHERE id = :id', { id, ref: sources.map((x) => `${x}.md`).join('、').slice(0, 400) })
+  run('UPDATE xhs_pieces SET reason = :summary WHERE id = :id', { id, summary })
   const folder = worksFolder()
   if (!folder) return { id, title: saved.title, summary, status: '草稿', version, kb: null, where: '工作台内容页（小红书 → 内容，状态是写稿中）；知识库里还没存（没登记作品放哪）', note: NO_WORKS_FOLDER, open: { kind: 'xhs-piece', id } }
   const d = now()
