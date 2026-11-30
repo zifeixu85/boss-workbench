@@ -1,0 +1,42 @@
+{
+  "ref": "ef883c1ce798a4c1e9cae70c4513d8aec57bc092",
+  "files": [
+    {
+      "source": "scripts/mapping.mjs",
+      "targets": [
+        "template/scripts/kb-mapping.mjs"
+      ],
+      "sha256": "a86a0cb3d4aaca794105af89050ed079efdcc0952ba97a1a7863db7d6b958dd9"
+    },
+    {
+      "source": "scripts/object-log.mjs",
+      "targets": [
+        "template/scripts/object-log.mjs"
+      ],
+      "sha256": "29c669f4ef86179c56808fc1975d3e5758260b3f48a09c13efd7b7fa5a311fc6"
+    },
+    {
+      "source": "scripts/status-rules.mjs",
+      "targets": [
+        "template/scripts/status-rules.mjs",
+        "modules/pa/files/server/modules/pa/status-rules.mjs"
+      ],
+      "sha256": "e3d61a832b7b038c73e45ff6a13fc0fbcd5917602d672ab41f7492be486ea05b"
+    },
+    {
+      "source": "scripts/status-rules.d.mts",
+      "targets": [
+        "template/scripts/status-rules.d.mts",
+        "modules/pa/files/server/modules/pa/status-rules.d.mts"
+      ],
+      "sha256": "5a9c763058dcfc525aa1088121574cd9336f40687b8837a55bb1312b02579baa"
+    },
+    {
+      "source": "scripts/tests/fixtures/status-map-cases.json",
+      "targets": [
+        "tests/fixtures/status-map-cases.json"
+      ],
+      "sha256": "5501a1f09c5f9dce5dce39ddcd65d1d9af77b41abe90cf0465261b8cdbd0e179"
+    }
+  ]
+}

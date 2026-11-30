@@ -2,6 +2,7 @@
 import { PAGE_TYPES, typeDef, type TypeDef } from './type-library.ts'
 import { STAGES, isStage, type Stage } from './stages.ts'
 import { bullets } from './text.ts'
+import { normalizeStatusMap, statusMapLocation } from './status-rules.mjs'
 import type { FocusClass } from './types.ts'
 
 export const FOCUS_HEAD = ['类型', '文件夹', '确认']
@@ -36,9 +37,9 @@ function renames(md: string): Record<string, Record<string, string>> {
 
 /**
  * 一类的状态（约定 10.2）：默认叫法和它们的阶段；“叫法”里换的新叫法跟着原来的归阶段；“状态对照”里登记的（自己的值=阶段）加进来。
- * 对照右边不是三个阶段之一的不采用，写进 problems。不分阶段的类（案例）只认默认叫法和换的叫法。
+ * 换算和诊断使用老板知识库的规则副本；旧默认叫法照用，认不出的写进 problems。
  */
-export function classStates(def: TypeDef, rename: Record<string, string>, mapping: string, problems: string[]): { statuses: string[]; stageOf: Record<string, Stage> } {
+export function classStates(def: TypeDef, rename: Record<string, string>, mapping: string, problems: string[], location?: string): { statuses: string[]; stageOf: Record<string, Stage> } {
   const stageOf: Record<string, Stage> = {}
   const statuses: string[] = []
   const add = (label: string, stage?: Stage) => { if (!statuses.includes(label)) statuses.push(label); if (stage) stageOf[label] = stage }
@@ -46,18 +47,17 @@ export function classStates(def: TypeDef, rename: Record<string, string>, mappin
   for (const s of def.statuses) if (rename[s] && def.stages?.[s]) stageOf[s] = def.stages[s] // 文件里还写原来的叫法也认
   // 状态写的就是阶段名，哪一类都直接归那个阶段，不用写进对照（和知识库工具一致）；不分阶段的类（案例）不加
   if (def.stages) for (const st of STAGES) if (!stageOf[st]) add(st, st)
-  for (const pair of mapping.split(/[;；]/).map((x) => x.trim()).filter(Boolean)) {
-    const m = pair.match(/^(.+?)\s*[=＝]\s*(.+)$/)
-    if (!m) { problems.push(`${def.name}的状态对照“${pair}”要写成“自己的值=阶段”`); continue }
-    const [, label, stage] = m
-    if (!def.stages) { problems.push(`${def.name}不分阶段，状态对照“${pair}”不用写`); continue }
-    if (!isStage(stage.trim())) { problems.push(`${def.name}的状态对照“${pair}”：右边要写 ${STAGES.join('、')} 之一`); continue }
-    add(label.trim(), stage.trim() as Stage)
+  const parsed = normalizeStatusMap(def.name, mapping, location)
+  problems.push(...parsed.problems)
+  for (const [label, phase] of Object.entries(parsed.map)) {
+    if (!def.stages) continue
+    if (isStage(phase)) add(label, phase)
+    else delete stageOf[label] // 无效的显式登记不能偷偷退回默认阶段
   }
   return { statuses, stageOf }
 }
 
-export function parseProfile(raw: string): { classes: FocusClass[]; problems: string[]; candidates: { what: string; count: number; at: string }[]; reports: ReportSwitch; reportsSet: boolean } {
+export function parseProfile(raw: string, profilePath = '知识库档案.md'): { classes: FocusClass[]; problems: string[]; candidates: { what: string; count: number; at: string }[]; reports: ReportSwitch; reportsSet: boolean } {
   const md = raw.replace(/^﻿/, '')
   const problems: string[] = []
   const classes: FocusClass[] = []
@@ -85,9 +85,9 @@ export function parseProfile(raw: string): { classes: FocusClass[]; problems: st
       for (const k of Object.keys(rename)) if (!def.statuses.includes(k)) problems.push(`“叫法”里给${name}的“${k}”换了叫法，但类型库里${name}没有这个状态`)
       // 状态字段、状态对照（约定 9.3、10.2）：按表头找这两列，没有就是默认
       const col = (h: string) => { const i = t.head.indexOf(h); return i >= 0 ? (row[i] ?? '').trim() : '' }
-      const { statuses, stageOf } = classStates(def, rename, col('状态对照'), problems)
+      const { statuses, stageOf } = classStates(def, rename, col('状态对照'), problems, statusMapLocation(md, name, profilePath))
       if (custom && !col('状态对照')) problems.push(`“${name}”是自定义的一类，没有默认叫法，要在“状态对照”里写清每个状态归哪个阶段（比如“报名=未开始；在读=进行中；毕业=已结束”），现在只认得未开始、进行中、已结束这三个词`)
-      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(custom ? { custom: true } : {}) })
+      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(custom ? { custom: true } : {}) })
     }
   }
   const cand = section(md, '候选类型')

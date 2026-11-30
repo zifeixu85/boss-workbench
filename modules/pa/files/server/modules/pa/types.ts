@@ -5,6 +5,7 @@ export type FocusClass = { name: string; folder: string; statuses: string[]; fie
   /** “文件怎么认”：几种放法（* 一段一层）；没写就是 <名称>.md 或 <名称>/README.md */
   match?: string[]
   /** 状态写在开头的哪个字段（“我关注的”表的“状态字段”，没写是“状态”） */
+  statusLocation?: string
   statusField: string
   /** “叫法：<类型>”里的四处正文叫法（往来可以是同目录文件名）。 */
   sections?: Record<string, string>

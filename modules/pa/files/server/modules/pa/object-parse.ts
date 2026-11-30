@@ -1,7 +1,8 @@
 // 对象文件（约定第 3 节）：开头几行固定信息 + 现在 / 下一步 / 往来记录 / 来源 四个小节。项目和“我关注的”各类对象都是这一种格式。
 import { bullets, front, list, sections, str, unlink } from './text.ts'
 import { typeDef } from './type-library.ts'
-import type { KbObject } from './types.ts'
+import { stageOf, UNMATCHED } from './stages.ts'
+import type { FocusClass, KbObject } from './types.ts'
 
 export const REQUIRED = ['类型', '名称', '状态', '更新', '确认', '隐私', '来源']
 const KNOWN = new Set([...REQUIRED, 'aliases', '别名', '关联', '工作文件夹'])
@@ -38,7 +39,7 @@ function fileLog(md: string): KbObject['log'] {
   return out
 }
 
-export function parseObject(md: string, path: string, parts?: Record<string, string>, externalLog = false): KbObject {
+export function parseObject(md: string, path: string, parts?: Record<string, string>, externalLog = false, cls?: FocusClass): KbObject {
   const { meta, body } = front(md)
   const sec = parts ?? Object.fromEntries(sections(body).map((s) => [s.title, s.text]))
   const fields = Object.fromEntries(Object.entries(meta).filter(([k]) => !KNOWN.has(k)).map(([k, v]) => [k, Array.isArray(v) ? v.map(unlink).join('、') : unlink(v)]))
@@ -51,9 +52,14 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
   // 开头没写“类型”的，是老板自己的写法（按对照表登记进来的，升级检查承诺不用搬、不用改名；2026-11-26 A梦 实测）：
   // 不报缺字段、不报写法要改；“现在”“下一步”读不到就留空，页面上不显示那一块（约定 9.4）
   const own = !type
+  const statusField = cls?.statusField || '状态'
+  const status = str(meta[statusField])
+  const missing = own ? [] : REQUIRED.filter((k) => !str(meta[k === '状态' ? statusField : k])).map((k) => k === '状态' ? statusField : k)
+  const visibleWarnings = own ? [] : warnings
+  if (cls && status && stageOf(cls, status) === UNMATCHED) visibleWarnings.push(`状态“${status}”在对照表里没有对应的阶段；请到 ${cls.statusLocation || `知识库档案.md “我关注的”中“${cls.name}”这一行`}，在“状态对照”里补上或改正“${status}=未开始 / 进行中 / 已结束”（先确认它算哪个阶段）。`)
   return {
     type, name: str(meta['名称']) || objectNameFromPath(path), path,
-    status: str(meta['状态']), updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']),
+    status, updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']),
     source: list(meta['来源']).map(unlink), aliases: list(meta['aliases'] ?? meta['别名']).map(unlink),
     links: list(meta['关联']).map(unlink).map((l) => l.replace(/\.md$/i, '')), workdirs: list(meta['工作文件夹']),
     fields,
@@ -61,8 +67,8 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
     next: (sec['下一步'] ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^[-*+]\s+\[([ xX])\]\s*(.*)$/); return { text: m ? m[2] : l.replace(/^(?:[-*+]|\d+[.、])\s+/, ''), done: !!m && m[1] !== ' ', checkbox: !!m } }),
     log: externalLog ? fileLog(sec['往来记录'] ?? '') : bullets(sec['往来记录'] ?? '').map(logLine),
     sources: bullets(sec['来源'] ?? '').map(unlink),
-    missing: own ? [] : REQUIRED.filter((k) => !str(meta[k])),
-    warnings: own ? [] : warnings,
+    missing,
+    warnings: visibleWarnings,
     own,
   }
 }

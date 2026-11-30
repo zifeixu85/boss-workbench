@@ -23,7 +23,7 @@ export function profile(): Profile {
   if ('error' in file) return { classes: [], problems: [`读不了 ${file.path}：${file.error}`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: true }
   // 老板知识库工具建的档案（01-AI协作/建库档案.md）：新建的库建库时就写好了“我关注的”，照它读；老库没有这张表，按目录对应推
   if (file.path === OLD_PROFILE && !/^##\s*我关注的\s*$/m.test(file.text)) return oldProfile(file.text)
-  const parsed = parseProfile(file.text)
+  const parsed = parseProfile(file.text, file.path)
   const mapping = objectMapping()
   return { ...parsed, classes: parsed.classes.map((c) => ({ ...c, sections: mapping.classes.find((m) => m.type === c.name)?.names.sections })), hasProfile: true }
 }
@@ -58,13 +58,13 @@ export function objectsOf(cls: FocusClass): { objects: KbObject[]; problems: str
     if (!readable(rel)) continue
     try {
       const read = readObjectParts(rel, mapped)
-      const parsed = { ...parseObject(read.text, rel, read.parts, !!read.logPath), logPath: read.logPath }
+      const parsed = { ...parseObject(read.text, rel, read.parts, !!read.logPath, cls), logPath: read.logPath }
       parsed.warnings.push(...read.problems)
       problems.push(...read.problems.map((p) => `${rel}：${p}`))
       // 自定义的一类（约定 11.8）：开头写的“类型: 学员”是登记过的，不算“不在类型库里”
       const o = cls.custom ? { ...parsed, warnings: parsed.warnings.filter((w) => w !== `类型“${cls.name}”不在类型库里`) } : parsed
       // 状态写在登记的字段里（比如 status、阶段）：读那一个
-      objects.push(cls.statusField && cls.statusField !== '状态' ? { ...o, status: String(o.fields[cls.statusField] ?? '').trim() } : o)
+      objects.push(o)
     } catch (err) { problems.push(`${rel} 读不了：${(err as Error).message}`) }
   }
   return { objects, problems }
