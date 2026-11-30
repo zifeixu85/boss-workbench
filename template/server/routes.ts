@@ -1,5 +1,6 @@
 // /api 下的接口。统一返回 { ok, data } 或 { ok:false, error }
 // 公共接口写在这里；3 个业务模块各自的接口在 modules/<模块>/routes.ts，挂在 /api/crm、/api/biz、/api/data 下；装进来的模块的接口挂在 /api/m/<模块编号>/ 下（index.ts）。
+import { unifiedObject } from './services/object-detail.ts'
 import { Hono } from 'hono'
 import * as clients from './services/clients.ts'
 import * as schedule from './services/schedule.ts'
@@ -88,6 +89,8 @@ routes.get('/todos/:id', (c) => c.json(ok(schedule.getTodo(c.req.param('id')))))
 routes.post('/todos', async (c) => c.json(ok(schedule.createTodo(await body(c), WEB))))
 routes.patch('/todos/:id', async (c) => c.json(ok(schedule.updateTodo(c.req.param('id'), await body(c), WEB))))
 routes.delete('/todos/:id', (c) => c.json(ok(schedule.deleteTodo(c.req.param('id'), WEB))))
+
+routes.get('/objects/detail', (c) => c.json(ok(unifiedObject({ path: c.req.query('path'), kind: c.req.query('kind') as 'project' | 'client', id: c.req.query('id') }))))
 
 routes.get('/projects', (c) => c.json(ok(projects.listProjects())))
 routes.post('/projects', async (c) => c.json(ok(projects.createProject(await body(c), WEB))))

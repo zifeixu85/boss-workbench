@@ -13,7 +13,7 @@ export function useOverlay() {
   const update = useCallback((fn: (n: URLSearchParams) => void) => setSp((prev) => { const n = new URLSearchParams(prev); fn(n); return n }), [setSp])
   return {
     params: sp,
-    openDetail: (type: DetailType, id: string) => update((n) => { ['client', 'event', 'todo', 'project'].forEach((k) => n.delete(k)); n.set(type, id) }),
+    openDetail: (type: DetailType, id: string) => update((n) => { ['client', 'event', 'todo', 'project', 'o', 'tab'].forEach((k) => n.delete(k)); n.set(type, id) }),
     openNew: (kind: NewKind, extra: { for?: string; date?: string; text?: string } = {}) => update((n) => {
       n.set('new', kind)
       if (extra.for) n.set('for', extra.for); else n.delete('for')

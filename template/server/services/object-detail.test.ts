@@ -1,0 +1,64 @@
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { tmpdir } from 'node:os'
+const dir = mkdtempSync(join(tmpdir(), 'wb-unified-'))
+process.env.WORKBENCH_ROOT = join(dir, '知识库')
+process.env.WORKBENCH_DB = join(dir, '数据/workbench.db')
+process.env.DEMO_TODAY = 'off'
+const db = await import('../db.ts')
+const { unifiedObject } = await import('./object-detail.ts')
+const { createProject, addMilestones } = await import('./projects.ts')
+const { createClient } = await import('./clients.ts')
+const put = (p: string, text: string) => { const full = join(process.env.WORKBENCH_ROOT!, p); mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, text) }
+put('知识库档案.md', '## 我关注的\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 项目 | 项目 | 已确认 |\n| 客户 | 客户 | 已确认 |\n')
+after(() => { db.open().close(); rmSync(dir, { recursive: true, force: true }) })
+const note = (type: string, name: string) => `---\n类型: ${type}\n名称: ${name}\n状态: 进行中\n---\n## 现在\n看[客户档案](../客户/远山.md)\n## 下一步\n- [ ] 知识库里的下一步\n## 往来记录\n- 2026-11-30｜电话｜聊了交付\n`
+
+test('路径关联：数据库和知识库入口拿到同一对象，下一步保留两份，业务数据不丢', () => {
+  put('项目/远山.md', note('项目', '远山'))
+  const p = createProject({ name: '数据库旧名', kb_path: '项目/远山.md', next_step: '工作台里的下一步' }, 'Codex').project
+  addMilestones(p.id, [{ date: '2026-12-10', title: '交样品' }], 'Codex')
+  const a = unifiedObject({ kind: 'project', id: p.id }), b = unifiedObject({ path: '项目/远山.md' })
+  assert.deepEqual(a, b)
+  assert.equal(a.core?.next, '工作台里的下一步')
+  assert.equal(a.knowledge?.next[0].text, '知识库里的下一步')
+  assert.equal(a.milestones[0].title, '交样品')
+  assert.equal(a.timeline[0].at, '2026-11-30')
+})
+test('无显式路径时按同类型唯一名字合并；另一类的同名不串', () => {
+  put('客户/青禾.md', note('客户', '青禾'))
+  put('项目/青禾.md', note('项目', '青禾'))
+  const c = createClient({ name: '青禾' }, 'Codex')
+  assert.equal(unifiedObject({ kind: 'client', id: c.id }).knowledge?.path, '客户/青禾.md')
+  assert.equal(unifiedObject({ path: '客户/青禾.md' }).core?.id, c.id)
+  assert.equal(unifiedObject({ path: '项目/青禾.md' }).core, null)
+})
+test('两边只有一边有、坏链接、缺档案都能读；不捏造合并', () => {
+  put('项目/只在库里.md', note('项目', '只在库里'))
+  assert.equal(unifiedObject({ path: '项目/只在库里.md' }).core, null)
+  const p = createProject({ name: '只在工作台', kb_path: '项目/不存在.md' }, 'Codex').project
+  const d = unifiedObject({ kind: 'project', id: p.id })
+  assert.equal(d.knowledge, null)
+  assert.ok(d.warnings.length)
+  assert.throws(() => unifiedObject({ path: '../秘密.md' }), /没有这个对象/)
+})
+test('知识库同名多份不随便挑；显式指向其他文件时不按名字覆盖', () => {
+  put('项目/同名甲.md', note('项目', '重名'))
+  put('项目/同名乙.md', note('项目', '重名'))
+  const p = createProject({ name: '重名' }, 'Codex').project
+  assert.equal(unifiedObject({ kind: 'project', id: p.id }).knowledge, null)
+  assert.match(unifiedObject({ kind: 'project', id: p.id }).warnings.join(''), /同名/)
+  const q = createProject({ name: '只在库里', kb_path: '项目/不存在2.md' }, 'Codex').project
+  assert.equal(unifiedObject({ kind: 'project', id: q.id }).knowledge, null)
+  assert.equal(unifiedObject({ path: '项目/只在库里.md' }).core, null)
+})
+
+test('双链短文件名和文件夹对象唯一时能在知识库阅读器打开；重名要求补路径', async () => {
+  const { readKb } = await import('./kb.ts')
+  assert.equal(readKb('只在库里.md').path, '项目/只在库里.md')
+  assert.throws(() => readKb('青禾.md'), /同名/)
+  put('项目/文件夹对象/README.md', '# 演示')
+  assert.equal(readKb('项目/文件夹对象.md').path, '项目/文件夹对象/README.md')
+})

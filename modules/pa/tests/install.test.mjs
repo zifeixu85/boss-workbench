@@ -244,11 +244,27 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   const o = JSON.parse(ov.out.trim().split('\n').pop())
   assert.deepEqual(o.nav, ['项目', '客户'])
   assert.deepEqual(o.takes, ['projects', 'clients'], '知识库里有项目、客户：接管基础版的同名入口')
-  // 给 Codex 的页面清单也不列老的项目、客户页，对象也不列 project / client（改用 pa-find + pa-object）
+  // 给 Codex 的页面清单也不列老的项目、客户页，project / client 编号入口保留，和 pa-object 共用详情
   const cap = json('capabilities')
   assert.equal(cap.pages.some((p) => p.to === '/projects' || p.to === '/clients'), false)
-  assert.equal(cap.objects.some((x) => x.kind === 'project' || x.kind === 'client'), false)
+  assert.equal(cap.objects.some((x) => x.kind === 'project' || x.kind === 'client'), true)
   assert.ok(cap.objects.some((x) => x.kind === 'pa-object'))
+  // 数据库、知识库两个入口交给同一个服务；真实加载已安装模块的接入点。
+  const merged = sh(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { loadHooks } from './server/module-hooks.ts';
+    import { createProject } from './server/services/projects.ts';
+    import { unifiedObject } from './server/services/object-detail.ts';
+    await loadHooks();
+    const p = createProject({name:'春节茶礼',kb_path:'02-项目/春节茶礼.md',next_step:'回访样品'}, 'Codex').project;
+    const d = unifiedObject({kind:'project',id:p.id});
+    assert.deepEqual(d, unifiedObject({path:'02-项目/春节茶礼.md'}));
+    assert.ok(d.timeline.some(x=>x.source.startsWith('AI')));
+    assert.ok(d.knowledge.files.length);
+    assert.equal(d.core.next,'回访样品');
+  `]);
+  assert.equal(merged.code, 0, merged.out)
+
   assert.match(o.notes[0], /总助的话/)
   // 驾驶舱顶上的一排数：核心给今天的待办、日程，个人助理给本周做完、本周产出、连续在用（各带近 14 天的走势），再加 AI 用量（今日 / 近 7 日 / 近 30 日能切）
   assert.deepEqual(o.stats.map((x) => x.label), ['今天的待办', '今天的日程', '本周做完', '本周产出', '连续在用', 'AI 用量'])

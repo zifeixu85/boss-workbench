@@ -89,6 +89,8 @@ export type HomeStat = { label: string; value: number; display?: string; unit?: 
 
 /** server.hooks 导出的东西。每一项都可以不写；模块开关收起来时，核心不调它们 */
 export type ModuleHooks = {
+  /** 补充同一个对象的知识库内容、对话与文件；不读取数据库业务记录。 */
+  objectKnowledge?: (path: string) => import('../shared/object-detail.ts').KnowledgeObject | null
   /** 今日页重点卡要的数：键是 module.json 的 home 里登记的卡片 id，值是“某一天”的数。出错只影响这一张卡 */
   home?: Record<string, (day: string) => unknown>
   /** 运行时的菜单项：每次算今日概况时调，要快（读一个小文件、查一次库），出错就当没有 */

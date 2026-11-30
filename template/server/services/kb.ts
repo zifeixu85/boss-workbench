@@ -174,8 +174,15 @@ export function kbTree(): Node[] {
 }
 
 export function readKb(rel: string) {
-  const abs = kbPath(rel)
-  if (!existsSync(abs)) throw new NotFound(`知识库里没有这个文件：${rel}`)
+  let abs = kbPath(rel)
+  if (!existsSync(abs)) {
+    // Obsidian 短双链或文件夹对象：仅唯一、可读的精确文件名可补全，重名不猜。
+    const hits = allFiles().filter((f) => f.path === rel.replace(/\.md$/i, '/README.md') || (!rel.includes('/') && (basename(f.path) === rel || f.path.endsWith('/' + rel.replace(/\.md$/i, '/README.md')))))
+    if (hits.length > 1) throw new BadRequest('有几份同名文件，请在知识库链接里补上文件夹')
+    if (!hits[0]) throw new NotFound(`知识库里没有这个文件：${rel}`)
+    rel = hits[0].path
+    abs = kbPath(rel)
+  }
   return { path: rel, body: readFileSync(abs, 'utf8'), updated: updatedOf(abs) }
 }
 

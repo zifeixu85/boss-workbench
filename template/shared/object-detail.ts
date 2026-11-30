@@ -1,0 +1,20 @@
+/** 对象详情的跨模块只读协议。模块补充知识库、对话与文件；核心补业务数据。 */
+export type ObjectRef = { kind?: 'project' | 'client'; id?: string; path?: string }
+export type ObjectTimeline = { id: string; at: string; text: string; source: string; basePath?: string; to?: string; pending?: boolean }
+export type ObjectFile = { name: string; path?: string; to?: string; note?: string }
+export type KnowledgeObject = {
+  path: string; name: string; type: string; status: string; updated: string; fields: Record<string, string>
+  now: string; next: { text: string; done: boolean }[]; timeline: ObjectTimeline[]; files: ObjectFile[]; warnings: string[]
+}
+export type DetailCore = {
+  kind: 'project' | 'client'; id: string; name: string; status: string; updated: string; next: string
+  owner: string; due: string; goal: string; waiting: string; risk: string; lastContact: string; nextFollow: string
+  budget: number | null; contract: number | null; clientId: string | null
+}
+export type DetailItem = { id: string; title: string; status: string; date: string; note?: string }
+export type UnifiedObject = {
+  name: string; type: string; core: DetailCore | null; knowledge: KnowledgeObject | null; warnings: string[]
+  todos: DetailItem[]; events: DetailItem[]; milestones: DetailItem[]; promises: DetailItem[]
+  receivables: { id: string; milestone: string; amount: number; received: number; due: string | null }[]
+  timeline: ObjectTimeline[]
+}

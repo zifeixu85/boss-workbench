@@ -1,20 +1,13 @@
 // 根据地址栏参数显示详情抽屉和新建弹窗（见 overlay.ts）
 import { useOverlay, type NewKind } from './overlay'
-import { DetailSheet } from '@/components/sheet-shell'
-import { ClientActions, ClientBody, ClientMeta, ClientTitle, useClientDetail } from '@/features/clients/ClientDetail'
+import { ObjectDetail } from '@/features/objects/ObjectDetail'
 import { EventSheet, ProjectSheet, TodoSheet } from '@/features/details/sheets'
 import { CollectDialog, EditClientDialog, LedgerDialog, LogDialog, NewClientDialog, NewDealDialog, NewEventDialog, NewProjectDialog, NewTodoDialog } from '@/features/forms/dialogs'
 import { InboxDialog } from '@/features/inbox/InboxDialog'
 
 function ClientSheet({ id }: { id: string }) {
   const ov = useOverlay()
-  const { data } = useClientDetail(id)
-  return (
-    <DetailSheet wide open onClose={() => ov.closeDetail('client')} eyebrow={data?.client.kind === '伙伴' ? '伙伴' : '客户'}
-      title={<ClientTitle d={data} />} meta={<ClientMeta d={data} />} actions={<ClientActions id={id} />}>
-      <ClientBody d={data} />
-    </DetailSheet>
-  )
+  return <ObjectDetail reference={{ kind: 'client', id }} onClose={() => ov.closeDetail('client')} />
 }
 
 const DIALOGS: Record<NewKind, React.ComponentType<{ onClose: () => void; forId?: string | null; date?: string | null; text?: string | null }>> = {

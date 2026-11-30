@@ -1,3 +1,4 @@
+import { objectKnowledge } from './object-knowledge.ts'
 // 今日页用的三张卡、“总助的话”、菜单和角标。只查数据库、读几个小文件，不在这里扫对话记录（今日概况每次打开都要算，要快）。
 import type { ModuleHooks } from '../../module-types.ts'
 import { focusClasses, inboxFiles } from './kb.ts'
@@ -56,6 +57,7 @@ export function homeStats() {
 const TAKES_OVER: Record<string, string> = { 项目: 'projects', 客户: 'clients' }
 
 export const paHooks: ModuleHooks = {
+  objectKnowledge,
   // 对话栏里能叫的助理（约定 11.11）
   assistantPersonas: () => personaList(),
   stats: () => homeStats(),
