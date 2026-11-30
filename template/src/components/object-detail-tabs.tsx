@@ -36,13 +36,16 @@ export function ObjectDetailTabs({ cards, tabs, renderSection }: {
       </div>)}
     </div>
     <Tabs value={value} onValueChange={select} activationMode="automatic" dir="ltr" className="min-w-0 max-w-full gap-4">
-      <div className="sticky top-0 z-10 -mx-1 max-w-full overflow-x-auto bg-card px-1 py-2">
+      <div className="sticky top-0 z-10 min-w-0 max-w-full overflow-x-auto bg-card px-1 py-2">
         <TabsList aria-label="对象详情" onKeyDownCapture={navigate} className="w-max min-w-full flex-nowrap justify-start">
-          {tabs.map((t) => <TabsTrigger key={t.id} value={t.id} className="shrink-0 px-3" onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>{t.label}</TabsTrigger>)}
+          {tabs.map((t) => {
+            const count = t.id !== 'overview' && Number.isInteger(t.count) && t.count! > 0 ? t.count : undefined
+            return <TabsTrigger key={t.id} value={t.id} aria-label={count ? `${t.label}，${count} 条` : t.label} className="shrink-0 px-3" onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>{t.label}{count && <span aria-hidden="true" className="text-xs leading-none font-normal text-muted-foreground tabular-nums">{count}</span>}</TabsTrigger>
+          })}
         </TabsList>
       </div>
       {tabs.map((t) => <TabsContent key={t.id} value={t.id} className="min-w-0 break-words">
-        {t.sections.length ? t.sections.map((key) => <div key={key}>{renderSection(key)}</div>) : <p className="text-sm text-muted-foreground">这一页还没有登记要显示的内容。在对话里告诉助理要放什么。</p>}
+        {t.sections.length ? [...new Set(t.sections)].map((key) => <div key={key}>{renderSection(key)}</div>) : <p className="text-sm text-muted-foreground">这一页还没有登记要显示的内容。在对话里告诉助理要放什么。</p>}
       </TabsContent>)}
     </Tabs>
   </div>

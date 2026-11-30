@@ -1,10 +1,10 @@
 // 今日页下半部分：今天的日程、要做的事；其他该联系的人、钱、卡在哪、最近改动
-import { Link } from 'react-router'
-import { CalendarDays, CircleCheck, Coins, History, MessageSquarePlus, Route, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleCheck, Coins, MessageSquarePlus, Route, Users, type LucideIcon } from 'lucide-react'
 import type { Overview } from '@/lib/types'
-import { ago, relDay, timeOf, wan } from '@/lib/format'
+import { relDay, timeOf, wan } from '@/lib/format'
 import { useOverlay } from '@/app/overlay'
 import { Panel } from '@/components/page'
+import { RecentChangesCard } from '@/components/recent-changes'
 import { StatusBadge, EVENT_COLORS } from '@/components/status'
 import { Button } from '@/components/ui/button'
 import { GoLink, TodoLine } from './parts'
@@ -99,15 +99,7 @@ export function SideColumn({ o }: { o: Overview }) {
         {o.follow.waitingOn.map((w) => <div key={w.kind + w.id} className="flex items-center gap-2 px-3 py-1.5 text-sm"><StatusBadge value="在等" tone="info" /><span className="min-w-0 truncate">{w.title}</span><span className="ml-auto shrink-0 text-xs text-muted-foreground">等{w.who}</span></div>)}
       </Panel>}
 
-      <Panel title="最近改动" desc="网页、Codex、定时任务改的都记在这里" className={CARD} bodyClass={BODY}>
-        {!o.changes.length && <Empty icon={History} title="还没有改动" hint="在网页里改、在 Codex 里说“更新进展”，改了什么都会记在这里" />}
-        {o.changes.map((c) => (
-          <div key={c.id} className="flex items-start gap-2 px-3 py-1.5 text-[13px]">
-            <StatusBadge value={c.actor} tone={c.actor === 'Codex' ? 'info' : c.actor === '导入' ? 'primary' : 'neutral'} /><span className="min-w-0 flex-1">{c.summary}</span><span className="shrink-0 text-xs text-muted-foreground">{ago(c.at)}</span>
-          </div>
-        ))}
-        <p className="mt-auto px-3 pt-1 pb-1 text-xs text-muted-foreground"><Link to="/settings" className="hover:text-primary">数据放在哪 →</Link></p>
-      </Panel>
+      <RecentChangesCard changes={o.changes} className="max-h-[min(32rem,calc(100dvh-2rem))]" />
     </div>
   )
 }

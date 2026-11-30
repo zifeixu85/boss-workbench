@@ -106,8 +106,9 @@ test('改档案立即生效：把课程安排放时间线后不再单独出页�
   assert.ok(layout.tabs.find((t) => t.id === 'timeline')?.sections.includes('课程安排'))
 })
 test('模块可追加内容页签，不能抢占默认 id；档案可以改它的小节；重复配置有提示', () => {
-  const l = layoutFor('项目', '## 详情：项目\n| 页签 | 放什么 |\n|---|---|\n| 内容 | 选题、成稿 |\n| 内容 | 忽略 |', [{type:'项目',tabs:[{id:'content',label:'内容',sections:['作品']},{id:'overview',label:'不能覆盖',sections:[]}]}])
+  const l = layoutFor('项目', '## 详情：项目\n| 页签 | 放什么 |\n|---|---|\n| 内容 | 选题、成稿 |\n| 内容 | 忽略 |', [{type:'项目',tabs:[{id:'content',label:'内容',sections:['作品'],count:9},{id:'overview',label:'不能覆盖',sections:[]}]}])
   assert.deepEqual(l.tabs.find((t) => t.id === 'content')?.sections, ['选题', '成稿'])
+  assert.equal(l.tabs.find((t) => t.id === 'content')?.count, undefined, '重新分配小节时不沿用模块旧数量')
   assert.equal(l.warnings.length, 2)
   assert.equal(l.tabs[0].label, '概览')
 })

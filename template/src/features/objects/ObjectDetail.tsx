@@ -1,5 +1,8 @@
 import { ObjectDetailTabs } from '@/components/object-detail-tabs'
 import { healthCards } from './health-cards'
+import { agendaItems, countedTabs } from './detail-counts'
+import { now } from '@/lib/clock'
+import { Markdown } from '@/components/markdown'
 import { KnowledgeSummary } from './knowledge-summary'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -60,8 +63,14 @@ export function ObjectBody({ d }: { d: UnifiedObject }) {
   const mile = useWrite(({ id, status }: { id: string; status: string }) => api.patch(`/milestones/${id}`, { status }), '里程碑已更新')
   const crmQuery = useClientDetail(c?.kind === 'client' ? c.id : null)
   const crm = crmQuery.data
+  const agenda = agendaItems(d, now())
+  // 客户承诺使用当前正文已加载的同一份数据；不为计数重复查询。
+  const promises = crm ? agendaItems({ ...d, promises: crm.promises }, now()).promises : null
+  const tabs = countedTabs(d, promises ? { ...agenda, promises } : agenda)
+  const history = (title: string, items: DetailItem[], kind?: 'todo' | 'event') => items.length > 0 && <details className="mt-3 text-sm text-muted-foreground"><summary className="cursor-pointer">{title}（{items.length} 条，不计入页签）</summary><div className="mt-2">{list(items, kind)}</div></details>
   const renderText = (text: string) => <KbInline text={text} basePath={k?.path} />
   const list = (items: DetailItem[], kind?: 'todo' | 'event') => items.length ? <ul className="grid gap-2 text-sm">{items.map((t) => <li key={t.id} className="flex min-w-0 items-start gap-2"><StatusBadge value={t.status || (kind === 'event' ? '日程' : '未记录')} /><div className="min-w-0 flex-1">{kind ? <button className="text-left hover:underline" onClick={() => ov.openDetail(kind, t.id)}>{t.title}</button> : renderText(t.title)}{t.note && <div className="text-xs text-muted-foreground">{renderText(t.note)}</div>}</div><span className="shrink-0 text-xs text-muted-foreground">{shortDate(t.date)}</span></li>)}</ul> : <Empty />
+  const milestones = (items: DetailItem[]) => items.length ? <ul className="grid gap-3 text-sm">{items.map((m) => <li key={m.id} className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1">{m.title}<span className="ml-2 text-xs text-muted-foreground">{shortDate(m.date)}</span>{m.note && <span className="block text-xs text-muted-foreground">{m.note}</span>}</span><div className="w-24"><Choice value={m.status} options={MILESTONE_STATUS} onChange={(v) => v && mile.mutate({ id: m.id, status: v })} /></div></li>)}</ul> : <Empty />
   const notices = <>{[...d.warnings, ...d.layout.warnings, ...(k?.warnings ?? [])].map((s, i) => <p key={i} className="mb-3 rounded-lg bg-warn-soft p-3 text-sm text-warn">{s}</p>)}
     {!k && <p className="mb-4 text-sm text-muted-foreground">还没有关联知识库档案，先看工作台里的记录。</p>}
     {!c && <p className="mb-4 text-sm text-muted-foreground">工作台还没有对应记录，待办、日程和里程碑暂时为空。</p>}
@@ -75,13 +84,13 @@ export function ObjectBody({ d }: { d: UnifiedObject }) {
     '往来记录': <><SheetSection title="时间线 · 往来和 AI 对话">
       {d.timeline.length ? <ol className="grid gap-4 border-l pl-4 text-sm">{d.timeline.map((t) => <li key={t.id}><div className="mb-1 text-xs text-muted-foreground">{shortDate(t.at) || '没写日期'} · {t.source}{t.pending ? ' · 待确认' : ''}</div><KbInline text={t.text} basePath={t.basePath ?? k?.path} />{t.to && <Link className="ml-2 text-primary underline" to={embed(t.to)}>看对话</Link>}</li>)}</ol> : <Empty>还没有往来记录或相关 AI 对话。</Empty>}
     </SheetSection></>,
-    '待办': <><SheetSection title="待办">{list(d.todos, 'todo')}</SheetSection></>,
-    '日程': <><SheetSection title="日程">{list(d.events, 'event')}</SheetSection></>,
-    '里程碑': <><SheetSection title={c?.kind === 'client' ? '所属项目的里程碑' : '里程碑'}>{d.milestones.length ? <ul className="grid gap-3 text-sm">{d.milestones.map((m) => <li key={m.id} className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1">{m.title}<span className="ml-2 text-xs text-muted-foreground">{shortDate(m.date)}</span>{m.note && <span className="block text-xs text-muted-foreground">{m.note}</span>}</span><div className="w-24"><Choice value={m.status} options={MILESTONE_STATUS} onChange={(v) => v && mile.mutate({ id: m.id, status: v })} /></div></li>)}</ul> : <Empty />}</SheetSection></>,
-    '答应的事': <><SheetSection title={c?.kind === 'project' ? '关联客户答应的事（不限于此项目）' : '答应的事'}>{crm ? <><OpenPromises d={crm} /><PromiseHistory d={crm} /></> : list(d.promises)}</SheetSection></>,
+    '待办': <><SheetSection title="待办">{list(agenda.todos.active, 'todo')}{history('已完成 / 已取消的待办', agenda.todos.history, 'todo')}</SheetSection></>,
+    '日程': <><SheetSection title="未来日程（含今天全天）">{list(agenda.events.active, 'event')}{history('已开始 / 过去的日程', agenda.events.history, 'event')}</SheetSection></>,
+    '里程碑': <><SheetSection title={c?.kind === 'client' ? '所属项目的里程碑' : '里程碑'}>{milestones(agenda.milestones.active)}{agenda.milestones.history.length > 0 && <details className="mt-3 text-sm text-muted-foreground"><summary className="cursor-pointer">已完成的里程碑（{agenda.milestones.history.length} 条，不计入页签）</summary><div className="mt-2">{milestones(agenda.milestones.history)}</div></details>}</SheetSection></>,
+    '答应的事': <><SheetSection title={c?.kind === 'project' ? '关联客户答应的事（不限于此项目）' : '答应的事'}>{crm ? <><OpenPromises d={crm} items={promises!.active} /><PromiseHistory d={crm} items={promises!.history} /></> : <>{list(agenda.promises.active)}{history('已兑现 / 已取消的答应', agenda.promises.history)}</>}</SheetSection></>,
     '回款': <SheetSection title="回款节点">{d.receivables.length ? d.receivables.map((r) => <div key={r.id} className="mb-2 flex flex-wrap items-center gap-2 text-sm"><span>{r.milestone} · {shortDate(r.due)} · {wan(r.amount)} · 已收 {wan(r.received)}</span>{r.received < r.amount && <Button size="xs" variant="outline" onClick={() => ov.openNew('collect', { for: r.id })}>登记回款</Button>}</div>) : <Empty>还没有回款节点。</Empty>}</SheetSection>,
     '客户业务': <>{crm ? <details className="mb-6 rounded-xl border p-3"><summary className="cursor-pointer text-sm">客户业务资料、订单与关怀</summary><div className="mt-4 grid gap-5"><ClientOverview d={crm} /><ClientOrders d={crm} /><ClientCareTab d={crm} /></div></details> : crmQuery.error ? <Failed message={crmQuery.error.message} onRetry={() => crmQuery.refetch()} /> : c?.kind === 'client' ? <Skeleton className="h-20" /> : <Empty>没有客户业务资料。</Empty>}</>,
     '来源': <><SheetSection title="文件">{k?.files.length ? <ul className="grid gap-2 text-sm">{k.files.map((f, i) => <li key={i}>{f.path ? <Link className="text-primary underline" to={embed(`/kb?path=${encodeURIComponent(f.path)}`)}>{f.name}</Link> : f.to ? <Link className="text-primary underline" to={embed(f.to)}>{f.name}</Link> : <KbInline text={f.name} basePath={k.path} />}{f.note && <span className="ml-2 text-xs text-muted-foreground">{f.note}</span>}</li>)}</ul> : <Empty>还没有关联文件。</Empty>}</SheetSection></>,
   }
-  return <div className="@container min-w-0">{notices}<ObjectDetailTabs cards={healthCards(d)} tabs={d.layout.tabs} renderSection={(key) => sections[key] ?? <SheetSection title={key.replace(/^字段[:：]/, '')}>{d.sections[key] ? renderText(d.sections[key]) : <Empty>这一节还没有记录。在知识库里补上后，这里会跟着更新。</Empty>}</SheetSection>} /></div>
+  return <div className="@container min-w-0">{notices}<ObjectDetailTabs cards={healthCards(d)} tabs={tabs} renderSection={(key) => sections[key] ?? <SheetSection title={key.replace(/^字段[:：]/, '')}>{d.sections[key] ? <Markdown source={d.sections[key]} basePath={k?.path} /> : <Empty>这一节还没有记录。在知识库里补上后，这里会跟着更新。</Empty>}</SheetSection>} /></div>
 }

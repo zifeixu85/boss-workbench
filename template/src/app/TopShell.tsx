@@ -1,3 +1,4 @@
+import { RecentChangesButton } from '@/components/recent-changes'
 // 顶部导航：分区放在页面上方，点开下拉选页面（下拉里按二级分组排，组名是小标题）；内容区居中。适合模块不多、喜欢宽屏看内容的老板
 // 分区只有一页（资料）时直接是链接。位置只画一层：顶栏不画面包屑，页头上方的小字就是那一层。系统页从头像菜单进。
 // 2026-10-17：鼠标移到分区上就展开下拉，移开稍等一下收起；鼠标点分区进分区第一页；触屏点一下展开；键盘 Enter / ↓ 展开
@@ -49,7 +50,7 @@ export function TopShell({ live }: { live: LiveState }) {
                     onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button === 0) { e.preventDefault(); setOpenKey(null); go(s.to) } }}>
                     {s.label}{count > 0 && <span className="num rounded-full bg-warn px-1.5 text-[12px] leading-4 text-white" aria-label={`${count} 项要处理`}>{count}</span>}<ChevronDown className="size-3.5 opacity-60" />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" sideOffset={0} className="max-h-[70vh] w-56 overflow-y-auto"
+                  <DropdownMenuContent align="start" sideOffset={0} className="max-h-[min(70dvh,var(--radix-dropdown-menu-content-available-height))] w-56 overflow-y-auto"
                     onPointerEnter={() => hoverOpen(s.key)} onPointerLeave={hoverClose} onCloseAutoFocus={(e) => e.preventDefault()}>
                     {s.groups.map((g, i) => {
                       // 组就是一个有子页面的模块（客户与跟进、小红书）：模块的角标挂在组名上
@@ -78,7 +79,7 @@ export function TopShell({ live }: { live: LiveState }) {
             <span className="hidden xl:flex"><SearchButton wide onClick={() => setSearchOpen(true)} /></span>
             <span className="xl:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
             <LiveDot state={live} compact />
-            <span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
+            <RecentChangesButton changes={overview?.changes} /><span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
             <span className="hidden md:inline-flex"><SettingsButton /></span>
             <span className="hidden md:inline-flex"><UserMenu settings={settings} compact /></span>
           </div>

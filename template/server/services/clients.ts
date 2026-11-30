@@ -45,7 +45,7 @@ export function findClient(idOrName: string) {
   return decode(hits[0])
 }
 
-export function clientDetail(id: string) {
+export function clientDetail(id: string, fullAgenda = false) {
   const client = findClient(id)
   const cid = client.id
   return {
@@ -53,8 +53,8 @@ export function clientDetail(id: string) {
     interactions: all('SELECT * FROM interactions WHERE client_id = :cid ORDER BY date DESC, created_at DESC', { cid }),
     deals: all('SELECT * FROM deals WHERE client_id = :cid ORDER BY updated_at DESC', { cid }),
     projects: all('SELECT * FROM projects WHERE client_id = :cid ORDER BY updated_at DESC', { cid }),
-    todos: all("SELECT * FROM todos WHERE client_id = :cid AND status NOT IN ('完成','取消') ORDER BY COALESCE(due,'9999')", { cid }),
-    events: all('SELECT * FROM events WHERE client_id = :cid AND start >= :t ORDER BY start LIMIT 10', { cid, t: today() }),
+    todos: all(`SELECT * FROM todos WHERE client_id = :cid${fullAgenda ? "" : " AND status NOT IN ('完成','取消')"} ORDER BY COALESCE(due,'9999')`, { cid }),
+    events: fullAgenda ? all('SELECT * FROM events WHERE client_id = :cid ORDER BY start', { cid }) : all('SELECT * FROM events WHERE client_id = :cid AND start >= :t ORDER BY start LIMIT 10', { cid, t: today() }),
     receivables: all('SELECT * FROM receivables WHERE client_id = :cid ORDER BY due', { cid }),
   }
 }

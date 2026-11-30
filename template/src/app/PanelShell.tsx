@@ -1,3 +1,4 @@
+import { RecentChangesButton } from '@/components/recent-changes'
 // Codex 右边面板里的工作台（地址带 ?embed=1）：不搬整套导航，左上角一个汉堡按钮，点开是和手机版一样的抽屉菜单（分区和页面），
 // 选了就在面板里换页；菜单底部“在浏览器里打开完整版”（2026-11-26 A梦 定：“汉堡菜单……不会喧宾夺主”）。
 // 整页撑满面板高度：顶上一条窄条，下面内容区自己滚；看板、表格在嵌入模式下不再自己限高（见 lib/embed.ts）。
@@ -32,6 +33,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
         <header className="flex h-10 shrink-0 items-center gap-1 border-b bg-background/95 px-1.5 backdrop-blur">
           <MobileMenuButton always overview={overview} business={business} footer={footer} />
           <span className="min-w-0 truncate text-[13px] text-muted-foreground">{page ? pageTrail(page) : business}</span>
+          <div className="ml-auto shrink-0"><RecentChangesButton changes={overview?.changes} /></div>
         </header>
         <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">{children}</main>
       </div>

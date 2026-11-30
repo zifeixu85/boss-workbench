@@ -1,3 +1,4 @@
+import { RecentChangesButton } from '@/components/recent-changes'
 // 简单导航：一列菜单，按分区（今日 / 客户 / 经营 / 内容 / 数据 / 资料）分段，只列模块不列子页面（子页面用页内的 SubTabs）；
 // 宽屏图标+文字、分段有小标题，中屏只剩图标、分段之间一条细线；手机底栏。
 // 2026-10-17：新建、头像整行宽；底下的“设置”和菜单项同一种样式（shell-parts 的 sideItemCls）
@@ -43,6 +44,7 @@ export function SimpleShell({ live }: { live: LiveState }) {
         </nav>
         <div className="mt-auto flex flex-col gap-1 pt-4">
           <div className="px-1 pb-1"><LiveDot state={live} compact={false} /></div>
+          <RecentChangesButton changes={overview?.changes} />
           <div className="hidden lg:block"><SideSettingsLink /></div>
           <div className="lg:hidden"><SideSettingsLink compact /></div>
           <div className="hidden lg:block"><UserMenu settings={settings} wide /></div>
@@ -52,7 +54,7 @@ export function SimpleShell({ live }: { live: LiveState }) {
       <main className="min-w-0">
         <div className="flex items-center justify-between border-b bg-card/80 px-4 py-2.5 backdrop-blur md:hidden">
           <div className="flex items-center gap-1">{settings?.mobile_nav === 'drawer' && <MobileMenuButton overview={overview} business={settings.business} />}<Brand name={settings?.business ?? '工作台'} compact /></div>
-          <div className="flex items-center gap-1"><LiveDot state={live} compact /><SearchButton onClick={() => setSearchOpen(true)} /><QuickCreate compact /></div>
+          <div className="flex items-center gap-1"><LiveDot state={live} compact /><SearchButton onClick={() => setSearchOpen(true)} /><RecentChangesButton changes={overview?.changes} /><QuickCreate compact /></div>
         </div>
         <Outlet />
       </main>

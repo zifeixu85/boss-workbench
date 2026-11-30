@@ -132,3 +132,18 @@ test('数据库重名时两边都不猜；显式关联未登记目录的文件�
   const b = createProject({name:'有明确文件',kb_path:'参考/明确关联.md'},'Codex').project
   assert.deepEqual(unifiedObject({kind:'project',id:b.id}), unifiedObject({path:'参考/明确关联.md'}))
 })
+
+test('对象详情的日程不被旧 LIMIT 截断，过去/完成的数据仍可供历史折叠区使用', async () => {
+  const { createTodo, createEvent } = await import('./schedule.ts')
+  const c = createClient({ name: '虚构计数学员' }, 'Codex')
+  const p = createProject({ name: '虚构计数项目', client_id: c.id }, 'Codex').project
+  createTodo({ title: '完成的历史', client_id: c.id, project_id: p.id, status: '完成' }, 'Codex')
+  for (let i = 0; i < 25; i++) createEvent({ title: `未来日程${i}`, client_id: c.id, project_id: p.id, start: '2099-12-09T12:00', kind: '会面' }, 'Codex')
+  createEvent({ title: '过去日程', client_id: c.id, project_id: p.id, start: '2000-01-01T12:00', kind: '会面' }, 'Codex')
+  for (const ref of [{ kind: 'project', id: p.id }, { kind: 'client', id: c.id }] as const) {
+    const d = unifiedObject(ref)
+    assert.equal(d.events.length, 26)
+    assert.equal(d.todos.filter((t) => t.status === '完成').length, 1)
+    assert.equal(d.events.filter((e) => e.date.startsWith('2099')).length, 25)
+  }
+})

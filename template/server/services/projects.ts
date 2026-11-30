@@ -54,7 +54,7 @@ export function listProjects() {
   })
 }
 
-export function getProject(id: string) {
+export function getProject(id: string, fullAgenda = false) {
   const p = get<ProjectRow>(`${SQL} WHERE p.id = :id OR p.name = :id`, { id })
   if (!p) throw new NotFound('找不到这个项目')
   const pid = p.id
@@ -64,7 +64,7 @@ export function getProject(id: string) {
     milestones: miles,
     kb_note: findDoc(p.kb_path, p.name),
     todos: all("SELECT * FROM todos WHERE project_id = :pid ORDER BY status = '完成', COALESCE(due,'9999')", { pid }),
-    events: all('SELECT * FROM events WHERE project_id = :pid ORDER BY start LIMIT 20', { pid }),
+    events: all(`SELECT * FROM events WHERE project_id = :pid ORDER BY start${fullAgenda ? '' : ' LIMIT 20'}`, { pid }),
     receivables: all('SELECT * FROM receivables WHERE project_id = :pid ORDER BY due', { pid }),
   }
 }

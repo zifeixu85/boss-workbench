@@ -208,8 +208,9 @@ export function saveSettings(input: unknown, actor: Actor) {
     nav_mode: '电脑导航', theme: '风格', mobile_nav: '手机导航', owner: '称呼', business: '工作台名称（店名）', kb_name: '“知识库”页的名字', home: '首页重点卡', assistant_on: 'AI 助手开关', assistant_engine: 'AI 助手的方式（一问一答 / 常驻对话）', edit_mode: '只改内容 / 放开改',
     remind_on: '提醒开关', notify_at: '每天看汇总的时间', quiet_start: '免打扰时段', quiet_end: '免打扰时段', remind_demo_system: '演示时弹不弹系统通知',
   }
-  const changed = [...new Set([...Object.entries(data).filter(([, v]) => v !== undefined).map(([k]) => NAMES[k] ?? k), ...extraNames])]
-  logChange(actor, 'settings', 'app', '修改', `设置：改了${changed.join('、')}`)
+  const changed = [...new Set([...Object.entries(data).filter(([, v]) => v !== undefined).filter(([k]) => k !== 'edit_mode').map(([k]) => NAMES[k] ?? k), ...extraNames])]
+  const mode = data.edit_mode === 'open' ? '放开改页面' : data.edit_mode === 'content' ? '回到只改内容' : ''
+  logChange(actor, 'settings', 'app', '修改', `设置：${[mode, changed.length ? `改了${changed.join('、')}` : ''].filter(Boolean).join('；')}`)
   return getSettings()
 }
 

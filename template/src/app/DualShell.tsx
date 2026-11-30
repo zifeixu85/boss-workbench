@@ -1,3 +1,4 @@
+import { RecentChangesButton } from '@/components/recent-changes'
 // 双层导航（2026-10-17 起叫“双层”；原来叫“复杂”，复杂改成侧栏三级，见 ComplexShell.tsx）：
 // 顶栏放分区页签（今日 / 客户 / 经营 / 内容 / 数据 / 资料，带这个分区要处理的数），左栏只列当前分区的分组和页面；
 // 左栏可收起成图标栏：每个页面一个图标（分组之间一条细线），悬停或聚焦出名字，触屏点一下直接进那一页，不靠悬停弹子菜单。分区只有一页（资料）时不显示左栏。
@@ -168,7 +169,7 @@ export function DualShell({ live }: { live: LiveState }) {
           <span className="hidden 2xl:inline-flex"><LiveDot state={live} /></span>
           <span className="2xl:hidden"><LiveDot state={live} compact /></span>
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" asChild><Link to="/todos" aria-label="今天要做"><Bell />{todayCount > 0 && <span className="num absolute -mt-4 ml-4 rounded-full bg-warn px-1 text-[12px] leading-4 text-white">{todayCount}</span>}</Link></Button></TooltipTrigger><TooltipContent>今天要做 {todayCount} 件</TooltipContent></Tooltip>
-          <span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
+          <RecentChangesButton changes={overview?.changes} /><span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
           <span className="hidden md:inline-flex"><SettingsButton /></span>
           <span className="hidden md:inline-flex"><UserMenu settings={settings} compact /></span>
         </div>

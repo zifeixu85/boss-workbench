@@ -103,7 +103,7 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
     owner: str(row.owner ?? row.contact_name), due: str(row.due), goal: str(row.goal ?? row.note), waiting: str(row.waiting_on), risk: str(row.risk),
     lastContact: str(row.last_contact), nextFollow: str(row.next_follow), budget: row.budget == null ? null : Number(row.budget), contract: row.contract == null ? null : Number(row.contract), clientId: kind === 'client' ? str(row.id) : row.client_id ? str(row.client_id) : null,
   } : null
-  const data = core ? (core.kind === 'project' ? getProject(core.id) : clientDetail(core.id)) : null
+  const data = core ? (core.kind === 'project' ? getProject(core.id, true) : clientDetail(core.id, true)) : null
   const milestones = data && 'milestones' in data ? data.milestones.map((r) => item(r, 'date')) : core?.kind === 'client'
     ? all<Record<string, unknown>>('SELECT m.*, p.name AS project_name FROM project_milestones m JOIN projects p ON p.id = m.project_id WHERE p.client_id = :cid ORDER BY m.date, m.sort', { cid: core.id }).map((r) => ({ ...item(r, 'date'), note: `所属项目：${str(r.project_name)}` })) : []
   const risks = data && 'project' in data ? data.project.risks.map((r) => r.text) : core?.risk ? [core.risk] : []
@@ -115,13 +115,13 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
   const lastContact = knowledge?.timeline.filter((t) => !t.source.startsWith('AI ·') && /^\d{4}-\d{2}-\d{2}$/.test(t.at)).map((t) => t.at).sort().at(-1)
   if (core?.kind === 'client' && lastContact && lastContact > core.lastContact) core.lastContact = lastContact
   const type = knowledge?.type ?? typeOf(core!.kind)
-  const layout = layoutFor(type, profileText, extensions)
+  const layout = layoutFor(type, profileText, detailExtensions({ kind, id: core?.id, path: knowledge?.path }))
   let sections: Record<string, string> = {}
   if (knowledge) try { sections = detailSections(knowledge.path, type, knowledge.fields, profileText, layout) } catch { warnings.push('扩展小节暂时读不到。') }
   return {
     layout, sections, risks,
     name: knowledge?.name ?? core!.name, type: knowledge?.type ?? typeOf(core!.kind), core, knowledge, warnings,
-    todos: (data?.todos ?? []).map((r) => item(r, 'due')), events: (data?.events ?? []).map((r) => item(r, 'start')),
+    todos: (data?.todos ?? []).map((r) => item(r, 'due')), events: (data?.events ?? []).map((r) => ({ ...item(r, 'start'), allDay: !!r.all_day })),
     milestones, promises: promises.map((r) => item(r, 'due')),
     receivables: (data?.receivables ?? []) as UnifiedObject['receivables'], timeline,
   }

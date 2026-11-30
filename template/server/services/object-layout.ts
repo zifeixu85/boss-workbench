@@ -44,7 +44,7 @@ export function layoutFor(type: string, text = '', extensions: DetailExtension[]
     const configId = tab?.id ?? sectionTabId(label)
     if (seen.has(configId)) { warnings.push(`“${label}”登记了两次，采用第一行。`); continue }
     seen.add(configId)
-    if (tab) tab.sections = split(content)
+    if (tab) { tab.sections = split(content); delete tab.count }
     else tabs.push({ id: sectionTabId(label), label, sections: split(content) })
   }
   // 只有额外登记的正文小节自动生成页签。boss-kb 的“更新（字段）”等元信息、
@@ -59,8 +59,8 @@ export function layoutFor(type: string, text = '', extensions: DetailExtension[]
   if (customCards.length) cards = customCards.slice(0, 4)
   return { type, base, tabs, cards, warnings }
 }
-export function detailExtensions(): DetailExtension[] {
-  return moduleHooks().filter((m) => isOn(m.module)).flatMap((m) => { try { return m.hooks.objectDetails?.() ?? [] } catch { return [] } })
+export function detailExtensions(ref?: import('../../shared/object-detail.ts').ObjectRef): DetailExtension[] {
+  return moduleHooks().filter((m) => isOn(m.module)).flatMap((m) => { try { return m.hooks.objectDetails?.(ref) ?? [] } catch { return [] } })
 }
 export function detailLayouts(): ObjectLayout[] {
   let text = '', types = ['项目', '客户']

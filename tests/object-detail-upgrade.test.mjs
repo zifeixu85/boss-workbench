@@ -50,7 +50,7 @@ test('临时旧实例升级：核心 + pa 一起换，业务行和知识库原�
   const unlockedDb = new DatabaseSync(db)
   unlockedDb.prepare("UPDATE settings SET value='open' WHERE key='edit_mode'").run(); unlockedDb.close()
   const preview = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--check')
-  assert.match(preview, /0\.4\.1.*0\.5\.1/)
+  assert.match(preview, /0\.4\.1.*0\.5\.2/)
   const result = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--no-install','--no-restart')
   assert.match(result, /0\.5\.2.*0\.6\.1/)
   assert.match(readFileSync(join(app,'src/features/pa/ObjectSheet.tsx'),'utf8'), /ObjectDetail/)

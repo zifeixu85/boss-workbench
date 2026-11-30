@@ -13,7 +13,7 @@ export type DetailCore = {
   owner: string; due: string; goal: string; waiting: string; risk: string; lastContact: string; nextFollow: string
   budget: number | null; contract: number | null; clientId: string | null
 }
-export type DetailItem = { id: string; title: string; status: string; date: string; note?: string }
+export type DetailItem = { id: string; title: string; status: string; date: string; note?: string; allDay?: boolean }
 export type UnifiedObject = {
   name: string; type: string; core: DetailCore | null; knowledge: KnowledgeObject | null; warnings: string[]
   todos: DetailItem[]; events: DetailItem[]; milestones: DetailItem[]; promises: DetailItem[]

@@ -160,7 +160,7 @@ export function buildCapabilities(input: CapabilityInput): Capabilities {
   const ids = new Set([...input.nav.map((n) => n.module), ...input.modules.map((m) => m.id)].filter((x): x is string => !!x))
   return {
     usage: USAGE,
-    object_details: input.objectDetails ?? [],
+    object_details: (input.objectDetails ?? []).map((layout) => ({ ...layout, tabs: layout.tabs.map(({ count: _count, ...tab }) => tab) })),
     terms: pages.filter((p) => on(p.module)).map((p) => ({ word: p.title, page: p.key, ...(p.module ? { module: p.module } : {}) })),
     pages: pages.filter((p) => on(p.module)),
     objects: objects.filter((o) => on(o.module)).map(({ to: _to, ...o }) => o),

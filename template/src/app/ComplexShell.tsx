@@ -1,3 +1,4 @@
+import { RecentChangesButton } from '@/components/recent-changes'
 // 复杂导航（2026-10-17 改成侧栏三级，参照 A梦 自己的工作台）：侧栏列出全部分区（小标题）→ 二级分组（可收起）→ 页面。
 // 二级分组就是有子页面的模块（客户与跟进、小红书）或写了 sub 的一组（经营里的“渠道”）；当前页所在的组锁定展开，其余的收起状态存本机。
 // 侧栏可收起成图标栏（A梦 2026-10-17 定，和他自己的工作台一样）：只显示一级菜单——不分组的页面一个图标，分组（客户与跟进、渠道、小红书）一个图标；
@@ -199,7 +200,7 @@ export function ComplexShell({ live }: { live: LiveState }) {
           <span className="xl:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
           <LiveDot state={live} compact />
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" asChild><Link to="/todos" aria-label="今天要做"><Bell />{todayCount > 0 && <span className="num absolute -mt-4 ml-4 rounded-full bg-warn px-1 text-[12px] leading-4 text-white">{todayCount}</span>}</Link></Button></TooltipTrigger><TooltipContent>今天要做 {todayCount} 件</TooltipContent></Tooltip>
-          <span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
+          <RecentChangesButton changes={overview?.changes} /><span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
           <span className="hidden md:inline-flex"><SettingsButton /></span>
           <span className="hidden md:inline-flex"><UserMenu settings={settings} compact /></span>
         </div>

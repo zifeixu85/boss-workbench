@@ -1,5 +1,5 @@
 /** 对象详情布局协议：四个基础页签一直保留，空内容显示说明；扩展页签遵守相同规则。 */
-export type DetailTab = { id: string; label: string; sections: string[] }
+export type DetailTab = { id: string; label: string; sections: string[]; count?: number }
 export type DetailCard = { label: string; value: string }
 export type ObjectLayout = { type: string; base: 'project' | 'client' | 'object'; tabs: DetailTab[]; cards: DetailCard[]; warnings: string[] }
 export type DetailExtension = { type: string; tabs?: DetailTab[]; cards?: DetailCard[] }

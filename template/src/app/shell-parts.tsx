@@ -141,7 +141,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             const xs = hits.filter((h) => h.type === t)
             return xs.length ? (
               <CommandGroup key={t} heading={LABEL[t]}>
-                {xs.map((h) => <CommandItem key={h.id} value={`${h.title} ${h.id}`} keywords={[q]} onSelect={() => go(() => ov.openDetail(t, h.id))}>{h.title}<span className="ml-auto text-xs text-muted-foreground">{h.sub}</span></CommandItem>)}
+                {xs.map((h) => <CommandItem key={h.id} value={`${h.title} ${h.id}`} keywords={[q]} onSelect={() => go(() => ov.openDetail(t, h.id))}><span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{h.title}</span><span className="ml-auto shrink-0 text-xs text-muted-foreground">{h.sub}</span></CommandItem>)}
               </CommandGroup>
             ) : null
           })}
@@ -149,7 +149,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             <CommandGroup heading={kb}>
               {kbHits.map((h) => (
                 <CommandItem key={h.id} value={`${kb} ${h.title} ${h.id}`} keywords={[q]} onSelect={() => go(() => nav(`/kb?path=${encodeURIComponent(h.id)}`))}>
-                  <BookOpen /><span className="shrink-0">{h.title}</span><span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">{h.sub}</span>
+                  <BookOpen /><span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{h.title}</span><span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">{h.sub}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -157,7 +157,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           <CommandGroup heading="页面">
             {sections.flatMap((s) => s.groups.flatMap((g) => g.pages.map((p) => (
               <CommandItem key={p.id} value={`页面 ${pageTrail(p)} ${g.label ?? ''} ${p.id}`} onSelect={() => go(() => nav(p.to))}>
-                <p.icon />{pageTrail(p)}{g.label && <span className="ml-auto text-xs text-muted-foreground">{g.label}</span>}
+                <p.icon /><span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{pageTrail(p)}</span>{g.label && <span className="ml-auto text-xs text-muted-foreground">{g.label}</span>}
               </CommandItem>
             ))))}
           </CommandGroup>

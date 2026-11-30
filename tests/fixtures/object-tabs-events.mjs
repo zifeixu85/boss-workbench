@@ -7,7 +7,7 @@ for (const k of ['window', 'document', 'HTMLElement', 'Element', 'Node', 'Event'
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const scrolled = []
-HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.textContent) }
+HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.getAttribute("aria-label").split("，")[0]) }
 // 必须在 DOM 初始化后 import Radix；SSR import 会让它选用另一套 effect。
 const React = await import('react')
 const { createRoot } = await import('react-dom/client')
@@ -15,14 +15,15 @@ const { MemoryRouter, useLocation } = await import('react-router')
 const { ObjectDetailTabs } = await import('./src/components/object-detail-tabs.tsx')
 const { DEFAULT_TABS } = await import('./shared/object-layout.ts')
 const root = createRoot(document.getElementById('root'))
-const tabs = [...DEFAULT_TABS, { id: 'section-课程安排', label: '课程安排', sections: [] }]
+const tabs = [...DEFAULT_TABS.map(t=>({...t,count:t.id==='timeline'?3:t.id==='agenda'?7:t.id==='files'?2:undefined})), { id: 'section-课程安排', label: '课程安排', sections: [] }]
 function App() {
   const location = useLocation()
   return React.createElement(React.Fragment, null, React.createElement('output', null, location.search), React.createElement(ObjectDetailTabs, { cards: [], tabs, renderSection: k => k }))
 }
 try {
   await React.act(async () => root.render(React.createElement(MemoryRouter, { initialEntries: ['/?embed=1&client=virtual'] }, React.createElement(App))))
-  const tab = name => [...document.querySelectorAll('[role=tab]')].find(e => e.textContent === name)
+  assert.equal(document.querySelector('[role=tab][aria-label="时间线，3 条"]').querySelector('span').getAttribute('aria-hidden'), 'true')
+  const tab = name => [...document.querySelectorAll('[role=tab]')].find(e => e.getAttribute("aria-label").split("，")[0] === name)
   await React.act(async () => { tab('待办与日程').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); tab('待办与日程').click() })
   const check = (label, id) => {
     assert.equal(document.activeElement, tab(label))

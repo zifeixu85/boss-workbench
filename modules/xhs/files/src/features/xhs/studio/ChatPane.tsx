@@ -167,7 +167,7 @@ export function ChatPane({ data, ensureSaved, onShowDraft, onCover, className }:
           <div className="xhs-compose-actions flex flex-wrap items-center gap-1 px-2 pb-2">
             <Popover>
               <PopoverTrigger asChild><Button size="xs" variant="ghost"><Paperclip />引用资料</Button></PopoverTrigger>
-              <PopoverContent align="start" className="max-h-72 w-72 gap-0 overflow-y-auto p-1.5">
+              <PopoverContent align="start" className="max-h-[min(18rem,calc(100dvh-2rem),var(--radix-popover-content-available-height))] w-72 gap-0 overflow-y-auto p-1.5">
                 <div className="shrink-0 px-2 py-1 text-xs text-muted-foreground">下一条一定带上这份</div>
                 {allFiles.map((f) => <button key={f} type="button" title={kbName(f)} onClick={() => setPin(f)} className="block w-full shrink-0 truncate rounded px-2 py-1.5 text-left text-[13px] leading-5 hover:bg-muted">{kbName(f)}</button>)}
               </PopoverContent>
