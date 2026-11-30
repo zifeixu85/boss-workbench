@@ -1,8 +1,8 @@
 // 升级老工作台（scripts/upgrade.mjs）的测试：临时文件夹里一个“老程序”（只有认得出是工作台的那两份文件，加几份旧文件和老板自己的文件），
 // 用这份模板去升级它。不装依赖、不构建、没有数据库（有数据库的整套升级在进阶模块包自己的测试里测）。运行：npm test
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 
 const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), '..')
 const tmp = mkdtempSync(join(os.tmpdir(), 'wb-upgrade-'))
+after(() => rmSync(tmp, { recursive: true, force: true }))
 const U = await import('./upgrade.mjs')
 const RETIRED = JSON.parse(readFileSync(join(TEMPLATE, 'scripts', 'retired-files.json'), 'utf8')).files
 
@@ -41,6 +42,26 @@ test('不是工作台的文件夹、指到模板自己：不动，说清楚', ()
   assert.throws(() => U.plan(join(tmp, 'nowhere')), /不是老板工作台的程序文件夹/)
   assert.throws(() => U.plan(TEMPLATE), /就是这份新模板自己/)
 })
+
+test('只改内容时升级与 --check 都整体停下：程序、模块登记、知识库和数据库逐字节不变', () => withEnv(makeOld('content-lock'), (app) => {
+  const db = join(app, '..', '数据', 'workbench.db')
+  mkdirSync(dirname(db), { recursive: true })
+  const d = new DatabaseSync(db)
+  d.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); INSERT INTO settings VALUES ('edit_mode', 'content')")
+  d.close()
+  const knowledge = join(app, '..', '..', '测试笔记.md')
+  put(knowledge, '原始笔记，不改。\n')
+  const files = [db, knowledge, join(app, 'package.json'), join(app, 'server/cli.ts'), join(app, 'modules.lock.json')]
+  const original = files.map((f) => readFileSync(f))
+  for (const check of [true, false]) {
+    assert.throws(() => U.upgrade(app, { check, noInstall: true, noBuild: true }), /只改内容[\s\S]*整体停下[\s\S]*什么都没改[\s\S]*工作台放开改页面/)
+    const r = spawnSync(process.execPath, [join(TEMPLATE, 'scripts/upgrade.mjs'), '--app', app, ...(check ? ['--check'] : []), '--no-install', '--no-build', '--no-restart'], { encoding: 'utf8' })
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /整体停下[\s\S]*工作台放开改页面/)
+    files.forEach((f, i) => assert.deepEqual(readFileSync(f), original[i], f))
+    assert.ok(!existsSync(join(dirname(db), '备份')), '检查在备份和程序替换之前')
+  }
+}))
 
 test('升级：先备份；不再带的旧文件拿掉、新版盖上去；老板自己的文件和模块登记不动', () => withEnv(makeOld('kb1'), (app) => {
   const seen = U.upgrade(app, { check: true })

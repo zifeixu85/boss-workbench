@@ -9,6 +9,11 @@ import { parseReport, periodOf, reportSummary } from '../files/server/modules/pa
 import { front, unlink } from '../files/server/modules/pa/text.ts'
 import { cardLines, memoryStats, CARD_MAX_LINES, MEMORY_MAX_LINES } from '../files/server/modules/pa/role-parse.ts'
 
+test('个人助理下一步：仅 Markdown 待办有方框，普通正文和列表没有', () => {
+  const o = parseObject('## 下一步\n一段正文\n- 普通条目\n- [ ] 待做\n- [X] 已做\n', '项目/虚构.md')
+  assert.deepEqual(o.next.map((n) => [n.text, n.checkbox, n.done]), [['一段正文', false, false], ['普通条目', false, false], ['待做', true, false], ['已做', true, true]])
+})
+
 test('类型库：九种类型都出页面（渠道、门店、伙伴、主题 2026-11-26 起用通用的列表和详情）；每种有状态、列表字段、常关联', () => {
   assert.deepEqual(TYPE_LIBRARY.map((t) => t.name), ['项目', '客户', '产品', '案例', '作品', '渠道', '门店', '伙伴', '主题'])
   assert.deepEqual(PAGE_TYPES, ['项目', '客户', '产品', '案例', '作品', '渠道', '门店', '伙伴', '主题'])

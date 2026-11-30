@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { KbInline } from '@/components/kb-inline'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -13,6 +13,16 @@ export function ObjectDetailTabs({ cards, tabs, renderSection }: {
   const raw = sp.get('tab') ?? sp.get('ctab')
   const value = selectedDetailTab(raw, tabs)
   const select = (tab: string) => setSp((prev) => { const next = new URLSearchParams(prev); next.set('tab', tab); next.delete('ctab'); return next }, { replace: true, preventScrollReset: true })
+  // 同步移动，避免 Radix 的 setTimeout 焦点调度在后台嵌入面板被降速。
+  const navigate = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)'))
+    const at = buttons.indexOf(e.target as HTMLButtonElement)
+    if (at < 0) return
+    const index = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length
+    e.preventDefault()
+    buttons[index].focus({ preventScroll: true })
+  }
   // 过期直达地址回到概览；改配置、刷新、浏览器前进后退均跟地址一致。
   useEffect(() => {
     if (raw && (raw !== value || sp.has('ctab'))) setSp((prev) => { const next = new URLSearchParams(prev); next.set('tab', value); next.delete('ctab'); return next }, { replace: true, preventScrollReset: true })
@@ -25,9 +35,9 @@ export function ObjectDetailTabs({ cards, tabs, renderSection }: {
         {c.hint && <div className="mt-1 text-xs text-muted-foreground">{c.hint}</div>}
       </div>)}
     </div>
-    <Tabs value={value} onValueChange={select} className="min-w-0 max-w-full gap-4">
+    <Tabs value={value} onValueChange={select} activationMode="automatic" dir="ltr" className="min-w-0 max-w-full gap-4">
       <div className="sticky top-0 z-10 -mx-1 max-w-full overflow-x-auto bg-card px-1 py-2">
-        <TabsList aria-label="对象详情" className="w-max min-w-full flex-nowrap justify-start">
+        <TabsList aria-label="对象详情" onKeyDownCapture={navigate} className="w-max min-w-full flex-nowrap justify-start">
           {tabs.map((t) => <TabsTrigger key={t.id} value={t.id} className="shrink-0 px-3" onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>{t.label}</TabsTrigger>)}
         </TabsList>
       </div>

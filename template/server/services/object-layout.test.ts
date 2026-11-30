@@ -1,6 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 const dir = mkdtempSync(join(tmpdir(), 'wb-detail-layout-'))
@@ -52,6 +52,34 @@ test('默认四个页签、小卡按对象类型变化；没有数据仍保留�
   assert.deepEqual(layoutFor('项目').tabs.map((t) => t.id), ['overview', 'timeline', 'agenda', 'files'])
   assert.deepEqual(layoutFor('客户').cards.map((c) => c.value), ['阶段', '上次联系', '下次跟进', '未兑现数'])
   assert.equal(layoutFor('案件').cards.length, 3)
+})
+test('boss-kb 逐字生成的档案：基础小节、五种字段、可写和去日期开关都不生成额外页签', async () => {
+  const { buildCapabilities } = await import('../assistant/capabilities.ts')
+  for (const fixture of ['boss-kb-standard-profile.md', 'boss-kb-all-names-profile.md']) {
+    const profile = readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url), 'utf8')
+    write(profile)
+    for (const type of ['项目', '客户']) {
+      assert.deepEqual(layoutFor(type, profile).tabs.map((t) => t.id), ['overview', 'timeline', 'agenda', 'files'])
+      const caps = buildCapabilities({ nav: [], modules: [], objectDetails: detailLayouts() })
+      assert.equal(caps.object_details.find((d) => d.type === type)?.tabs.length, 4)
+    }
+  }
+})
+test('自定义字段只能明确进页签或小卡，额外正文小节才自动生成页签；半角字段写法也识别', () => {
+  const profile = readFileSync(new URL('./fixtures/boss-kb-all-names-profile.md', import.meta.url), 'utf8').replaceAll('（字段）', '(字段)')
+    + '\n## 叫法：学员\n| 标准 | 我的叫法 |\n|---|---|\n| 字段:开课日 | 开课日期 |\n| 课程安排 | 上课计划 |\n'
+  assert.equal(layoutFor('客户', profile).tabs.length, 4)
+  assert.deepEqual(layoutFor('学员', profile).tabs.slice(4).map((t) => t.id), ['section-课程安排'])
+})
+test('boss-kb 合并小节的叫法传到合并详情，供显示层按实际小节去重', () => {
+  write(readFileSync(new URL('./fixtures/boss-kb-all-names-profile.md', import.meta.url), 'utf8'))
+  mkdirSync(join(process.env.WORKBENCH_ROOT!, '客户'), { recursive: true })
+  writeFileSync(join(process.env.WORKBENCH_ROOT!, '客户/晨光文具.md'), '---\n类型: 客户\n名称: 晨光文具\n---\n## 当前判断与下一步\n下周看样品\n')
+  const d = unifiedObject({ path: '客户/晨光文具.md' })
+  assert.equal(d.knowledge?.sectionNames?.现在, '当前判断与下一步')
+  assert.equal(d.knowledge?.sectionNames?.下一步, '当前判断与下一步')
+  assert.equal(d.knowledge?.now, d.knowledge?.next[0].text)
+  assert.equal(d.knowledge?.next[0].checkbox, false)
 })
 test('自定义学员继承客户，小节按叫法读；额外课程安排自动成为第五个页签，字段可进概览和小卡', () => {
   write()

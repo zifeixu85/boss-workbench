@@ -11,6 +11,7 @@ import { findClientNote } from '../../services/kb.ts'
 import { inboxFor } from './materials.ts'
 import { authorKind } from './authors.ts'
 import { clashes, storeClosure } from './closure.ts'
+import { clientContactSummaries } from '../../services/object-detail.ts'
 
 /** 门店包间费：不是商品，不算消费（经营模块也不算） */
 export const isRoomFee = (item: string) => item.includes('包间')
@@ -95,7 +96,9 @@ export function clientList() {
   const birthdays = all<{ client_id: string; date: string; label: string }>("SELECT client_id, date, label FROM client_dates WHERE kind = '生日'")
   const inbox = inboxFor()
   const clash = clashes()
-  return rows.map((r) => {
+  const contacts = clientContactSummaries(rows)
+  return rows.map((row) => {
+    const r = { ...row, ...contacts.get(row.id) }
     const silent = r.last_contact ? daysBetween(r.last_contact, t) : null
     const active = r.kind === '客户' && !['暂停', '流失'].includes(r.stage)
     const bday = birthdays.filter((b) => b.client_id === r.id).map((b) => ({ ...b, next: nextOccurrence(b.date, t) })).find((b) => daysBetween(t, b.next) <= 30)

@@ -4,6 +4,7 @@
 //   有单在做、还没做完的看“在做 / 收款 / 卡在哪 / 多久没联系”；还没成交的看“在谈 / 预计哪天定 / 卡在哪 / 多久没联系”，不再三格都是“—”。
 //   大客户却是 B、C 级的，名字下面一句小字说为什么。
 // 第四轮：在做的、还没成交的只放三个数，“卡在哪”另起一整行写全（原来挤在第 3 格只剩“觉得我…”）；顾虑表里没有就用最近一次往来里听到的。
+import { KbInline } from '@/components/kb-inline'
 import type { ReactNode } from 'react'
 import { useOverlay } from '@/app/overlay'
 import { daysFromToday, md, relDay, shortDate, wan } from '@/lib/format'
@@ -34,7 +35,7 @@ function perUnit(title: string | null, amountWan: number | null) {
 function quietCell(c: ClientRow) {
   const quiet = c.days_silent !== null && c.days_silent > quietDays(c.key_account === 1)
   if (c.days_silent !== null && c.days_silent <= 0) return <Num label="上次联系" value="今天" sub={c.last_contact ? md(c.last_contact) : undefined} />
-  return <Num label="多久没联系" value={silentText(c.days_silent)} tone={quiet ? 'warn' : undefined} sub={c.last_contact ? `上次 ${md(c.last_contact)}` : '没联系过'} />
+  return <Num label="多久没联系" value={silentText(c.days_silent)} tone={quiet ? 'warn' : undefined} sub={c.last_contact ? `上次 ${md(c.last_contact)}` : c.last_summary ? '往来未记日期' : '未记录联系'} />
 }
 
 /** 卡在哪：一整行写全（第四轮：原来塞在第 3 格，只剩“觉得我…”三个字） */
@@ -110,7 +111,7 @@ export function ClientCards({ rows, showKeyMark = true }: { rows: ClientRow[]; s
             </div>
             <Numbers c={c} />
             <p className="mx-4 mt-3 line-clamp-2 min-h-[2.6rem] text-[13px] leading-relaxed text-muted-foreground">
-              {c.next_step ? <><span className="text-foreground/80">下一步：</span>{c.next_step}</> : c.last_summary ?? '还没有往来记录'}
+              {c.next_step ? <><span className="text-foreground/80">下一步：</span><KbInline text={c.next_step} links={false} /></> : <KbInline text={c.last_summary ?? '还没有往来记录'} links={false} />}
             </p>
             <MetaRow className="mt-auto border-t px-4 py-2.5">
               <span className={late ? 'font-medium text-danger' : ''}>下次跟进 {c.next_follow ? relDay(c.next_follow) : '未定'}</span>

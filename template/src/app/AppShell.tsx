@@ -11,6 +11,7 @@ import { DualShell } from './DualShell'
 import { TopShell } from './TopShell'
 import { Overlays } from './Overlays'
 import { PanelShell } from './PanelShell'
+import { EmbedContext } from '@/lib/embed'
 
 const THEME_KEY = 'wb.theme'
 
@@ -47,7 +48,7 @@ export function AppShell() {
   const data = useSettingsEffects()
   const embed = useEmbed()
   const mode = data?.nav_mode ?? 'dual'
-  if (embed) return <NavModeContext.Provider value={mode}><PanelShell><Outlet /></PanelShell><Overlays /></NavModeContext.Provider>
+  if (embed) return <NavModeContext.Provider value={mode}><EmbedContext.Provider value><PanelShell><Outlet /></PanelShell><Overlays /></EmbedContext.Provider></NavModeContext.Provider>
   return (
     <NavModeContext.Provider value={mode}>
       {mode === 'simple' ? <SimpleShell live={live} /> : mode === 'top' ? <TopShell live={live} /> : mode === 'dual' ? <DualShell live={live} /> : <ComplexShell live={live} />}

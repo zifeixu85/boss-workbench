@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { useApi } from '@/lib/api'
 import { PageHeader, PageBody, Panel } from '@/components/page'
 import { ViewTabs } from '@/components/view-tabs'
+import { KbInline } from '@/components/kb-inline'
 import { Markdown } from '@/components/markdown'
 import { StatusBadge } from '@/components/status'
 import { EmptyNote, Failed } from '@/components/chart-kit'
@@ -30,6 +31,8 @@ export default function AssistantPage() {
   if (error && !a) return <><PageHeader eyebrow="我的助理" title="助理" actions={back} /><PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
   if (!a) return <><PageHeader eyebrow="我的助理" title="助理" actions={back} /><PageBody className="grid gap-4"><Skeleton className="h-36" /><Skeleton className="h-96" /></PageBody></>
   const open = a.dispatch.filter((x) => x.open)
+  const identityPath = a.files.find((f) => f.name === 'IDENTITY')?.path
+  const text = (value: string) => value ? <KbInline text={value} basePath={identityPath} /> : ''
   return (
     <>
       <PageHeader eyebrow="我的助理" title={a.name} actions={back}>
@@ -37,7 +40,7 @@ export default function AssistantPage() {
           <Avatar a={a} size="lg" />
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">{a.duty || '还没写职责'}</span>
+              <span className="font-medium">{text(a.duty || '还没写职责')}</span>
               {a.chief && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"><Crown className="size-3" />总协调</span>}
               {a.legacy && <StatusBadge value="待补齐" tone="warn" />}
               {a.retired && <StatusBadge value={a.stopped?.day ? `${a.stopped.day} 起不用了` : '不用了'} tone="neutral" />}
@@ -56,10 +59,10 @@ export default function AssistantPage() {
           <aside className="grid min-h-0 min-w-0 content-start gap-5 lg:overflow-y-auto lg:overscroll-contain lg:pr-1" aria-label="定位、用量和做过的事">
             <Panel title="定位">
               <dl className="grid gap-3 text-sm">
-                {a.motto && <Field label="信条"><span className="font-heading text-[15px] leading-6">“{a.motto}”</span></Field>}
+                {a.motto && <Field label="信条"><span className="font-heading text-[15px] leading-6">“{text(a.motto)}”</span></Field>}
                 {a.skills.length > 0 && <Field label="方法"><span className="flex flex-wrap gap-1.5">{a.skills.slice(0, 3).map((k) => <span key={k} className="rounded-md bg-primary/8 px-1.5 py-0.5 text-xs font-medium text-primary">{k}</span>)}{a.skills.length > 3 && <span className="self-center text-xs text-muted-foreground">等 {a.skills.length} 项，全文见“能力 › 方法”</span>}</span></Field>}
-                <Field label="职责范围">{a.owns}</Field>
-                <Field label="不负责">{a.notOwns}</Field>
+                <Field label="职责范围">{text(a.owns)}</Field>
+                <Field label="不负责">{text(a.notOwns)}</Field>
                 <Field label="唤起方式">{a.call}</Field>
                 <Field label="权限">{a.can.length ? <span className="flex flex-wrap gap-1.5">{a.can.map((c) => <span key={c} className="rounded-md border bg-muted/40 px-1.5 py-0.5 text-xs">{c}</span>)}</span> : ''}</Field>
               </dl>
@@ -118,8 +121,8 @@ export default function AssistantPage() {
                   <ul className="grid gap-2.5 text-sm">
                     {open.map((x, i) => (
                       <li key={i} className="grid gap-0.5 border-b pb-2.5 last:border-0 last:pb-0">
-                        <span className="flex flex-wrap items-center gap-2"><span className="font-medium">{x.what}</span><StatusBadge value={x.stage || '没写到哪一档'} tone={x.stage === '卡住了' ? 'danger' : x.stage === '对方说做完了' ? 'primary' : 'neutral'} /></span>
-                        <span className="text-xs text-muted-foreground">{x.day} 交给 {x.to || '—'}{x.done ? ` · 做完怎么算：${x.done}` : ''}{x.note ? ` · ${x.note}` : ''}</span>
+                        <span className="flex flex-wrap items-center gap-2"><span className="font-medium"><KbInline text={x.what} basePath={x.basePath} /></span><StatusBadge value={x.stage || '没写到哪一档'} tone={x.stage === '卡住了' ? 'danger' : x.stage === '对方说做完了' ? 'primary' : 'neutral'} /></span>
+                        <span className="text-xs text-muted-foreground">{x.day} 交给 <KbInline text={x.to || '—'} basePath={x.basePath} />{x.done && <> · 做完怎么算：<KbInline text={x.done} basePath={x.basePath} /></>}{x.note && <> · <KbInline text={x.note} basePath={x.basePath} /></>}</span>
                       </li>
                     ))}
                   </ul>

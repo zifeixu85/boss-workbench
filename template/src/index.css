@@ -194,6 +194,16 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  [data-slot="sheet-content"], [data-slot="sheet-overlay"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 嵌入面板可能在后台被降速，抽屉直接就位，正文始终不透明。 */
+[data-slot="sheet-content"][data-instant], [data-slot="sheet-overlay"][data-instant] {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* AI 助手对话栏开着时，右下角的提示（sonner）让开：宽屏挪到对话栏左边，窄屏挪到输入框上面 */

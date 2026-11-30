@@ -22,7 +22,7 @@ import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readd
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from './is-main.mjs'
-import { catalog, findNewestPack, findPack, ModuleError } from './module.mjs'
+import { catalog, findNewestPack, findPack, ModuleError, editLocked } from './module.mjs'
 import { findMacAgents, makeContext } from './autostart.mjs'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -140,6 +140,9 @@ function sh(app, args, what) {
 
 export function upgrade(app, o = {}) {
   const p = plan(app, o)
+  // 升级也遵守老板的页面权限。必须在备份、删旧文件、覆盖程序之前检查；
+  // --check 与真正执行同样报阻塞，不能预演说可升级、执行却只升了一半。
+  if (editLocked(app)) fail('现在是“只改内容”：升级会同时更换程序和模块，已整体停下，现在什么都没改。请先说“工作台放开改页面”（在程序文件夹里运行 node server/cli.ts settings-set --edit open），再升级；升级后可说“工作台回到只改内容”。')
   const blocked = p.need.filter((x) => !x.pack && !x.skip)
   if (blocked.length) {
     fail(`这个工作台在用${blocked.map((x) => `“${x.name}”`).join('、')}：新版把它从基础模板里拿出来，做成了模块包，这台电脑上还没找到模块包。现在什么都没改。\n${blocked.map((x) => `- ${x.name}（${x.id}）：${x.get || '模块包应该在老板工作台 Skill 的 modules/ 里，先把 Skill 更新到新版'}`).join('\n')}\n拿到以后把文件夹或压缩包放进 ${join(p.root, '工作台', '模块包')}，再升级一次（或用 --modules 指过去）。\n实在要先升级：加 --without ${blocked.map((x) => x.id).join(',')}，它的页面先没有，数据都留着，以后装上模块包接着用。`)

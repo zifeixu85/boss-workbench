@@ -16,6 +16,43 @@ put('知识库档案.md', '## 我关注的\n| 类型 | 文件夹 | 确认 |\n|--
 after(() => { db.open().close(); rmSync(dir, { recursive: true, force: true }) })
 const note = (type: string, name: string) => `---\n类型: ${type}\n名称: ${name}\n状态: 进行中\n---\n## 现在\n看[客户档案](../客户/远山.md)\n## 下一步\n- [ ] 知识库里的下一步\n## 往来记录\n- 2026-11-30｜电话｜聊了交付\n`
 
+test('下一步保留真正待办的标记；普通正文、普通列表不伪造成待办', () => {
+  put('项目/晨光.md', '---\n类型: 项目\n名称: 晨光\n---\n## 下一步\n普通正文\n- 普通列表\n- [ ] 未做\n- [x] 做完\n[ ] 只是文字\n')
+  const d = unifiedObject({ path: '项目/晨光.md' })
+  assert.deepEqual(d.knowledge?.next.map((n) => [n.text, n.done, n.checkbox]), [
+    ['普通正文', false, false], ['普通列表', false, false], ['未做', false, true], ['做完', true, true], ['[ ] 只是文字', false, false],
+  ])
+})
+
+test('客户列表合并知识库往来日期与摘要：不修改数据库、不猜同名、不覆盖较新的工作台往来', async () => {
+  const { clientList } = await import('../modules/crm/service.ts')
+  put('客户/青松.md', '---\n类型: 客户\n名称: 青松\n---\n## 往来记录\n- 2026-11-29｜通话｜约好再看样品\n')
+  const c = createClient({ name: '青松' }, 'Codex')
+  const before = db.get('SELECT * FROM clients WHERE id=:id', { id: c.id })
+  let listed = clientList().find((r) => r.id === c.id)!
+  assert.equal(listed.last_contact, '2026-11-29')
+  assert.equal(listed.last_summary, '约好再看样品')
+  assert.equal(unifiedObject({ kind: 'client', id: c.id }).core?.lastContact, listed.last_contact)
+  assert.deepEqual(db.get('SELECT * FROM clients WHERE id=:id', { id: c.id }), before)
+  const { logInteraction } = await import('./clients.ts')
+  logInteraction({ client_id: c.id, date: '2026-11-30', channel: '微信', summary: '工作台的新往来' }, 'Codex')
+  listed = clientList().find((r) => r.id === c.id)!
+  assert.equal(listed.last_summary, '工作台的新往来')
+  const duplicate = createClient({ name: '青松' }, 'Codex')
+  assert.equal(clientList().find((r) => r.id === duplicate.id)?.last_contact, null)
+  // 同目录独立往来的日期小标题也能供列表使用；不能把文件标题误当最新摘要。
+  const profile = '## 我关注的\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 项目 | 项目 | 已确认 |\n| 客户 | 客户 | 已确认 |\n'
+  put('知识库档案.md', profile + '\n## 叫法：客户\n| 标准 | 我的叫法 |\n|---|---|\n| 往来记录 | 动态.md |\n')
+  put('客户/云杉/README.md', '---\n类型: 客户\n名称: 云杉\n---\n')
+  put('客户/云杉/动态.md', '# 往来\n\n## 2026-11-28 通话\n多行正文\n第二行\n')
+  const external = createClient({ name: '云杉', kb_path: '客户/云杉/README.md' }, 'Codex')
+  const card = clientList().find((r) => r.id === external.id)!
+  assert.equal(card.last_contact, '2026-11-28')
+  assert.match(card.last_summary!, /通话\n多行正文\n第二行/)
+  assert.equal(unifiedObject({ kind: 'client', id: external.id }).timeline.length, 1)
+  put('知识库档案.md', profile)
+})
+
 test('路径关联：数据库和知识库入口拿到同一对象，下一步保留两份，业务数据不丢', () => {
   put('项目/远山.md', note('项目', '远山'))
   const p = createProject({ name: '数据库旧名', kb_path: '项目/远山.md', next_step: '工作台里的下一步' }, 'Codex').project

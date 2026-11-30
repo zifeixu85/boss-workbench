@@ -38,7 +38,7 @@ export type ObjectDetail = {
   class: FocusClass
   object: {
     name: string; path: string; type: string; status: string; updated: string; confirm: string; privacy: string; aliases: string[]; workdirs: string[]
-    now: string; next: { text: string; done: boolean }[]; missing: string[]; warnings: string[]; fields_shown: Field[]
+    now: string; next: { text: string; done: boolean; checkbox?: boolean }[]; missing: string[]; warnings: string[]; fields_shown: Field[]
     /** 老板自己的写法：读不到的“现在”“下一步”不显示 */
     own?: boolean
     /** 开头里其余的字段（作品的“工作台: xhs-piece:<编号>”从这里取） */
@@ -121,7 +121,7 @@ export type AssistantList = { base: string; exists: boolean; assistants: Assista
   roster: { path: string | null; count: number; old: boolean }
   /** 不用了的助理（文件夹留着）：收在页面最下面 */
   retired: { key: string; name: string; avatar: string; duty: string; day: string; why: string }[] }
-export type Dispatch = { day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
+export type Dispatch = { basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
 export type AssistantDetail = AssistantBase & {
   retired: boolean; stopped: { name: string; day: string; why: string } | null
   files: { name: string; path: string; call: string; problems: string[] }[]; folder_problems: string[]

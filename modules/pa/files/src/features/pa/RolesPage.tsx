@@ -1,3 +1,4 @@
+import { KbInline } from '@/components/kb-inline'
 // 助理（约定 11.11，2026-11-27 A梦 定：“全部就要助理，都是我们的助理”）：一张助理清单，不分种类，建多少个都放得下。
 // 每个助理一张卡：头像、名字、职责、管什么、最近在忙什么、这周用了多少；总协调（总助）排最前、带标记。点进去是它自己的页（/roles/<文件夹名>）。
 // 只读：要建、要改助理，在对话里说。
@@ -65,7 +66,7 @@ function Card({ a }: { a: AssistantCard }) {
             <span className="font-heading text-[17px] leading-tight font-semibold">{a.name}</span>
             {a.chief && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"><Crown className="size-3" />总协调</span>}
           </div>
-          <div className="mt-0.5 text-[13px] text-muted-foreground">{a.duty || '还没写职责'}</div>
+          <div className="mt-0.5 text-[13px] text-muted-foreground"><KbInline links={false} text={a.duty || '还没写职责'} basePath={`${a.folder}/IDENTITY.md`} /></div>
         </div>
         {(a.legacy || a.file_problems > 0) && <StatusBadge value={a.legacy ? '待补齐' : `${a.file_problems} 处要改`} tone="warn" />}
       </div>
@@ -75,7 +76,7 @@ function Card({ a }: { a: AssistantCard }) {
           {a.skills.length > 3 && <span className="text-xs text-muted-foreground">等 {a.skills.length} 项方法</span>}
         </div>
       )}
-      <p className="line-clamp-2 min-h-10 text-[13.5px] leading-5">{a.owns ? <><span className="text-muted-foreground">管：</span>{a.owns}</> : <span className="text-muted-foreground">还没写管什么</span>}</p>
+      <p className="line-clamp-2 min-h-10 text-[13.5px] leading-5">{a.owns ? <><span className="text-muted-foreground">管：</span><KbInline links={false} text={a.owns} basePath={`${a.folder}/IDENTITY.md`} /></> : <span className="text-muted-foreground">还没写管什么</span>}</p>
       <div className="mt-auto grid gap-2 border-t pt-3 text-xs">
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-muted-foreground">最近</span>

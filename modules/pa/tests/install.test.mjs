@@ -417,7 +417,7 @@ test('对象外置往来：CLI 预演、确认、读详情、拒绝过期预演�
     put(join(KB, logPath), old)
     const obj = json('pa-object', path)
     assert.equal(obj.object.now, '正在寄样')
-    assert.deepEqual(obj.object.next, [{ text: '回访', done: false }])
+    assert.deepEqual(obj.object.next, [{ text: '回访', done: false, checkbox: true }])
     assert.deepEqual(obj.object.sources, ['原始材料/a.md'])
     assert.equal(obj.timeline.filter((t) => t.kind === '往来').length, 2)
     assert.ok(obj.kb_files.includes(logPath))

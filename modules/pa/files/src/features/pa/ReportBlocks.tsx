@@ -25,7 +25,7 @@ function compare(name: string, now: number | null, last: number | null, unit: st
   return `比上一期${d > 0 ? '多' : '少'} ${name === 'token' ? tokens(Math.abs(d)) : Math.abs(d)}${unit === '%' ? ' 个百分点' : name === 'token' ? '' : ` ${unit}`}`
 }
 
-function Cards({ names, data, prev }: { names: string[]; data: PeriodData; prev?: PeriodData }) {
+function Cards({ names, data, prev }: { names: string[]; data: PeriodData; prev?: PeriodData; basePath?: string }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {names.map((n) => {
@@ -98,16 +98,16 @@ function firstTable(text: string): Point[] {
 }
 
 /** 待你点头：编了号的清单，老板回“写 1、3” */
-function Approvals({ text }: { text: string }) {
+function Approvals({ text, basePath }: { text: string; basePath?: string }) {
   const items = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^([-*+]|\d+[.、])\s+/.test(l)).map((l) => l.replace(/^([-*+]|\d+[.、])\s+(\[[ xX]\]\s*)?/, ''))
-  if (!items.length) return <Markdown source={text} />
+  if (!items.length) return <Markdown source={text} basePath={basePath} />
   return (
     <div className="grid gap-2">
       <ol className="grid gap-2">
         {items.map((t, i) => (
           <li key={t} className="flex gap-2.5 rounded-lg border bg-surface-2/50 px-3 py-2 text-sm">
             <span className="num grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{i + 1}</span>
-            <span className="min-w-0"><Markdown source={t} /></span>
+            <span className="min-w-0"><Markdown source={t} basePath={basePath} /></span>
           </li>
         ))}
       </ol>
@@ -117,7 +117,7 @@ function Approvals({ text }: { text: string }) {
 }
 
 /** 一节：按模板的块和来源拼出来；模板里没有这一节（报告里多写的）就当普通文字 */
-export function ReportSection({ title, sec, text, data, prev }: { title: string; sec?: TemplateSection; text: string | null; data?: PeriodData; prev?: PeriodData }) {
+export function ReportSection({ title, sec, text, data, prev, basePath }: { title: string; sec?: TemplateSection; text: string | null; data?: PeriodData; prev?: PeriodData; basePath?: string }) {
   const fromWb = !!data && !!sec && sec.source !== 'AI'
   const fromAi = !data
   const has = (b: string) => !!sec?.blocks.includes(b as never)
@@ -147,7 +147,7 @@ export function ReportSection({ title, sec, text, data, prev }: { title: string;
         ))}
         {aiChart.length > 0 && (has('占比') ? <Share title="（按表里的数画）" points={aiChart} /> : <Chart title="（按表里的数画）" points={aiChart as unknown as Row[]} line={has('线图')} unit="" />)}
         {fromAi && (body
-          ? (has('待你点头') ? <Approvals text={body} /> : <Markdown source={body} />)
+          ? (has('待你点头') ? <Approvals text={body} basePath={basePath} /> : <Markdown source={body} basePath={basePath} />)
           : (!sec || sec.source === 'AI') && <p className="text-sm text-muted-foreground">这一节还没写（总助按模板写进报告文件）。</p>)}
       </div>
     </Panel>

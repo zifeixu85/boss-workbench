@@ -1,3 +1,4 @@
+import { KbInline } from '@/components/kb-inline'
 // “我关注的”里的一页：知识库档案里有几类就出几页，都用这一个页面（/focus/<类名>）。
 // 列表：状态标签 + 知识库档案里“列表上显示”点到的两个字段；点一行在右侧抽屉看详情（地址栏 ?o=<路径>）。只读，不改知识库。
 // /focus/-?o=<路径>：只知道对象、不知道它是哪一类（对话里 workbench_open 打开对象用的），先查出类名再换成 /focus/<类名>?o=<路径>，别的参数（embed=1）照带。
@@ -76,7 +77,7 @@ export default function FocusPage() {
                       </TableCell>
                       <TableCell><ObjectStatus value={o.status} known={o.status_known} />{o.stage && o.stage !== o.status && <span className="ml-1.5 text-xs text-muted-foreground">{o.stage}</span>}</TableCell>
                       {o.fields.map((f) => <TableCell key={f.key} className="hidden text-sm sm:table-cell">{f.value ? (isDate(f.value) ? shortDate(f.value) : f.value) : <span className="text-muted-foreground">—</span>}</TableCell>)}
-                      <TableCell className="hidden max-w-[360px] truncate text-sm text-muted-foreground lg:table-cell">{o.now || '—'}</TableCell>
+                      <TableCell className="hidden max-w-[360px] truncate text-sm text-muted-foreground lg:table-cell"><KbInline text={o.now || '—'} basePath={o.path} /></TableCell>
                       <TableCell className="hidden text-sm md:table-cell">
                         {o.sessions ? <span className="flex items-center gap-1.5">{o.sessions} 个{o.unread > 0 && <StatusBadge value={`${o.unread} 个等你`} tone="warn" />}<span className="text-xs text-muted-foreground">{when(o.last_at)}</span></span> : <span className="text-muted-foreground">—</span>}
                       </TableCell>

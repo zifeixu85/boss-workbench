@@ -55,7 +55,7 @@ export function readObjectParts(rel: string, cls = objectClass(rel)) {
     }
     parts[key] = secs.filter((s) => name === DATED_HEADINGS ? /^\d{4}[-./年]\d{1,2}/.test(s.title) : s.title === name || name.split(/\s+\/\s+/).includes(s.title)).map((s) => s.body).join('\n').trim()
   }
-  return { text, parts, logPath, problems }
+  return { text, parts, logPath, problems, sectionNames: { ...cls?.names.sections } }
 }
 
 /** 写独立记录前的规矩和 find_kb.mjs 一致：自己的结构要登记可写，四处叫法齐；标准骨架可追加。 */

@@ -22,7 +22,7 @@ export type KbObject = {
   /** 开头里其余的字段（“列表上显示”点到的从这里取） */
   fields: Record<string, string>
   now: string
-  next: { text: string; done: boolean }[]
+  next: { text: string; done: boolean; checkbox?: boolean }[]
   log: { date: string; channel: string; text: string; pending: boolean }[]
   sources: string[]
   logPath?: string | null

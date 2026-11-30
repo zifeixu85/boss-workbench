@@ -36,10 +36,23 @@ test('临时旧实例升级：核心 + pa 一起换，业务行和知识库原�
   const old = JSON.parse(readFileSync(manifest,'utf8')); old.version='0.5.2'; put(manifest, JSON.stringify(old))
   put(join(app,'src/features/pa/ObjectSheet.tsx'), '// 模拟旧详情，升级前备份中应保留\n')
   rmSync(join(app,'src/components/object-detail-tabs.tsx'))
+  // 正是验收遇到的组合：旧模板 + 旧 PA + content 模式，必须在覆盖模板前整体停下。
+  const lockedDb = new DatabaseSync(db)
+  lockedDb.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('edit_mode','content')").run(); lockedDb.close()
+  const protectedFiles = [db, join(app,'package.json'), join(app,'modules.lock.json'), join(app,'src/features/pa/ObjectSheet.tsx'), join(kb,'项目/晨光样品.md')]
+  const lockedBytes = protectedFiles.map((p) => readFileSync(p))
+  for (const check of [true, false]) {
+    const r = spawnSync(process.execPath, [join(template,'scripts/upgrade.mjs'),'--app',app,...(check ? ['--check'] : []),'--no-install','--no-restart'], {cwd:app,env,encoding:'utf8'})
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /只改内容[\s\S]*整体停下[\s\S]*工作台放开改页面/)
+    protectedFiles.forEach((p,i) => assert.deepEqual(readFileSync(p), lockedBytes[i], p))
+  }
+  const unlockedDb = new DatabaseSync(db)
+  unlockedDb.prepare("UPDATE settings SET value='open' WHERE key='edit_mode'").run(); unlockedDb.close()
   const preview = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--check')
-  assert.match(preview, /0\.4\.1.*0\.5\.0/)
+  assert.match(preview, /0\.4\.1.*0\.5\.1/)
   const result = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--no-install','--no-restart')
-  assert.match(result, /0\.5\.2.*0\.6\.0/)
+  assert.match(result, /0\.5\.2.*0\.6\.1/)
   assert.match(readFileSync(join(app,'src/features/pa/ObjectSheet.tsx'),'utf8'), /ObjectDetail/)
   assert.match(readFileSync(join(app,'src/components/object-detail-tabs.tsx'),'utf8'), /ObjectDetailTabs/)
   assert.match(readFileSync(join(app,'Codex插件/plugins/boss-workbench/skills/workbench/SKILL.md'),'utf8'), /workbench_open\.target.*?tab/)

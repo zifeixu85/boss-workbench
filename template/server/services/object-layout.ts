@@ -4,7 +4,7 @@ import { ROOT } from '../db.ts'
 import { readKbTextFile } from './kb.ts'
 import { moduleHooks } from '../module-hooks.ts'
 import { isOn } from './modules.ts'
-import { sections } from '../../scripts/kb-mapping.mjs'
+import { sections, SECTION_KEYS, FIELD_KEYS, STRIP_DATE_KEY, WRITABLE_KEY } from '../../scripts/kb-mapping.mjs'
 import { objectMapping, readObjectParts } from './kb-objects.ts'
 import { DEFAULT_TABS, PROJECT_CARDS, CLIENT_CARDS, OBJECT_CARDS, sectionTabId, type DetailExtension, type ObjectLayout } from '../../shared/object-layout.ts'
 
@@ -19,7 +19,7 @@ const rows = (text: string, title: string): string[][] => {
   return body.split('\n').filter((l) => l.trim().startsWith('|') && !/^\|[\s:|-]+\|?$/.test(l.trim())).slice(1)
     .map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((v) => v.trim().replace(/^`|`$/g, '')))
 }
-const standard = new Set(['现在', '下一步', '往来记录', '来源', '更新', '隐私', '工作文件夹', '确认', '名称去掉日期前缀', '可写', '状态', '名称', '负责人', '联系人'])
+const standard = new Set([...SECTION_KEYS, ...FIELD_KEYS, STRIP_DATE_KEY, WRITABLE_KEY, '状态', '名称', '负责人', '联系人'])
 
 export function layoutFor(type: string, text = '', extensions: DetailExtension[] = []): ObjectLayout {
   const config = rows(text, `详情：${type}`)
@@ -47,9 +47,10 @@ export function layoutFor(type: string, text = '', extensions: DetailExtension[]
     if (tab) tab.sections = split(content)
     else tabs.push({ id: sectionTabId(label), label, sections: split(content) })
   }
-  // 叫法表多登记了一个正文小节或字段，没有分配去处就自动生成页签。普通元信息不误当小节。
+  // 只有额外登记的正文小节自动生成页签。boss-kb 的“更新（字段）”等元信息、
+  // 自定义“字段:…”都不是小节；字段要在详情 / 小卡表里明确安排。
   for (const [name] of rows(text, `叫法：${type}`)) {
-    if (!name || standard.has(name) || tabs.some((t) => t.sections.includes(name))) continue
+    if (!name || standard.has(name) || /[（(]字段[）)]$|^字段[:：]/.test(name) || tabs.some((t) => t.sections.includes(name))) continue
     const label = name.replace(/^字段[:：]/, '')
     const id = sectionTabId(name)
     if (!tabs.some((t) => t.id === id)) tabs.push({ id, label, sections: [name] })

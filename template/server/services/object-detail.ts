@@ -29,6 +29,24 @@ export function knowledgeObjects(): KnowledgeObject[] {
   return out
 }
 
+/** 列表也看知识库里的真实往来；AI 工作对话不当作联系过客户，不回写数据库。 */
+export function clientContactSummaries(rows: { id: string; name: string; kb_path: string | null; last_contact: string | null; last_summary: string | null }[]): Map<string, { last_contact: string | null; last_summary: string | null }> {
+  let objects: KnowledgeObject[] = [], profileText = ''
+  try { objects = knowledgeObjects(); profileText = detailProfileText() } catch { return new Map() }
+  const extensions = detailExtensions()
+  return new Map(rows.map((r) => {
+    const hits = r.kb_path ? objects.filter((o) => key(o.path) === key(r.kb_path!))
+      : rows.filter((c) => c.name === r.name && !c.kb_path).length === 1
+        ? objects.filter((o) => o.name === r.name && layoutFor(o.type, profileText, extensions).base === 'client') : []
+    let k = hits.length === 1 ? hits[0] : null
+    if (!k && r.kb_path && !hits.length) try { k = readKnowledge(r.kb_path, '客户') } catch { /* 无权或缺文件，照旧显示工作台记录 */ }
+    const latest = k?.timeline.filter((t) => t.at).sort((a, b) => b.at.localeCompare(a.at))[0]
+    return [r.id, latest && (!r.last_contact || latest.at > r.last_contact)
+      ? { last_contact: latest.at, last_summary: latest.text }
+      : { last_contact: r.last_contact, last_summary: r.last_summary || k?.timeline[0]?.text || null }]
+  }))
+}
+
 function coreRow(kind: 'project' | 'client', id: string) {
   const table = kind === 'project' ? 'projects' : 'clients'
   const rows = all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = :id OR name = :id`, { id })
@@ -94,6 +112,8 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
   const promises = cid ? all<Record<string, unknown>>('SELECT * FROM client_promises WHERE client_id = :cid ORDER BY due', { cid }) : []
   const interactions = core?.kind === 'client' ? all<Record<string, unknown>>('SELECT * FROM interactions WHERE client_id = :cid', { cid: core.id }) : []
   const timeline: ObjectTimeline[] = [...(knowledge?.timeline ?? []), ...interactions.map((r) => ({ id: `db:${r.id}`, at: str(r.date), text: str(r.summary), source: `工作台 · ${str(r.channel)}`, basePath: str(r.source_file) || knowledge?.path }))].sort((a, b) => b.at.localeCompare(a.at))
+  const lastContact = knowledge?.timeline.filter((t) => !t.source.startsWith('AI ·') && /^\d{4}-\d{2}-\d{2}$/.test(t.at)).map((t) => t.at).sort().at(-1)
+  if (core?.kind === 'client' && lastContact && lastContact > core.lastContact) core.lastContact = lastContact
   const type = knowledge?.type ?? typeOf(core!.kind)
   const layout = layoutFor(type, profileText, extensions)
   let sections: Record<string, string> = {}
@@ -111,14 +131,24 @@ function readKnowledge(path: string, type: string): KnowledgeObject {
   const read = readObjectParts(path)
   const { meta } = splitFrontmatter(read.text)
   const fields = Object.fromEntries(meta.map((m) => [m.key, (m.list.length ? m.list.join('、') : m.value).replace(/^["']|["']$/g, '')]))
-  const next = (read.parts.下一步 ?? '').split('\n').map((s) => s.trim().replace(/^[-*]\s+/, '')).filter(Boolean).map((s) => ({ text: s.replace(/^\[[ xX]\]\s*/, ''), done: /^\[[xX]\]/.test(s) }))
-  const timeline = (read.parts.往来记录 ?? '').split('\n').filter((s) => s.trim()).map((s, i) => {
-    const match = s.replace(/^[-*#]+\s*/, '').match(/^(\d{4}-\d{2}-\d{2})\s*[｜|]\s*([^｜|]*)[｜|]\s*(.*)$/)
-    return { id: `kb:${i}`, at: match?.[1] ?? '', text: match?.[3] ?? s, source: match?.[2] || '知识库', basePath: read.logPath ?? path }
+  const next = (read.parts.下一步 ?? '').split('\n').map((s) => s.trim()).filter(Boolean).map((s) => {
+    const m = s.match(/^[-*+]\s+\[([ xX])\]\s*(.*)$/)
+    return { text: m ? m[2] : s.replace(/^[-*+]\s+/, ''), done: !!m && m[1] !== ' ', checkbox: !!m }
   })
+  const timeline: ObjectTimeline[] = []
+  for (const [i, raw] of (read.parts.往来记录 ?? '').split('\n').entries()) {
+    const s = raw.trim()
+    if (!s) continue
+    const match = s.replace(/^[-*#]+\s*/, '').match(/^(\d{4}-\d{2}-\d{2})\s*[｜|]\s*([^｜|]*)[｜|]\s*(.*)$/)
+    const heading = read.logPath ? s.match(/^(?:#{1,6}\s+|[-*]\s+)(\d{4}-\d{2}-\d{2})\b(.*)$/) : null
+    if (match || heading) timeline.push({ id: `kb:${i}`, at: match?.[1] ?? heading![1], text: match?.[3] ?? heading![2].trim(), source: match?.[2] || '知识库', basePath: read.logPath ?? path })
+    else if (read.logPath && /^#\s/.test(s)) continue
+    else if (read.logPath && timeline.length) timeline.at(-1)!.text += `\n${raw}`
+    else timeline.push({ id: `kb:${i}`, at: '', text: raw, source: '知识库', basePath: read.logPath ?? path })
+  }
   const file = path.split('/').pop()?.replace(/\.md$/i, '') ?? ''
   const source = meta.find((m) => m.key === '来源')
   const sources = [...(source?.list.length ? source.list : source?.value ? [source.value.replace(/^["']|["']$/g, '')] : []), ...(read.parts.来源 ?? '').split('\n')]
   return { path, name: fields.名称 || (file.toLowerCase() === 'readme' ? path.split('/').at(-2)! : file), type, status: fields.状态 ?? '', updated: fields.更新 ?? '', fields,
-    now: read.parts.现在 ?? '', next, timeline, files: [{ name: '知识库原文', path }, ...(read.logPath ? [{ name: '往来原文', path: read.logPath }] : []), ...sources.filter(Boolean).map((s) => kbSourceFile(s, path))], warnings: read.problems }
+    sectionNames: read.sectionNames, now: read.parts.现在 ?? '', next, timeline, files: [{ name: '知识库原文', path }, ...(read.logPath ? [{ name: '往来原文', path: read.logPath }] : []), ...sources.filter(Boolean).map((s) => kbSourceFile(s, path))], warnings: read.problems }
 }

@@ -75,7 +75,7 @@ export default function ReportsPage() {
         )}
         {d.report && d.report.problems.length > 0 && <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">这份报告的格式有几处不对：{d.report.problems.join('；')}</p>}
         <div className="grid gap-4 lg:grid-cols-2">
-          {sections.map((s, i) => <ReportSection key={i} title={s.title} sec={d.template.sections.find((t) => t.title === s.title)} text={s.text.trim()} />)}
+          {sections.map((s, i) => <ReportSection key={i} title={s.title} sec={d.template.sections.find((t) => t.title === s.title)} text={s.text.trim()} basePath={d.report?.path} />)}
         </div>
         <div>
           <Button variant="outline" aria-expanded={local} onClick={() => go({ stats: local ? null : 'local' })}>{local ? '收起本机统计' : '查看本机统计'}</Button>

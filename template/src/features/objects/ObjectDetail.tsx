@@ -1,5 +1,6 @@
 import { ObjectDetailTabs } from '@/components/object-detail-tabs'
 import { healthCards } from './health-cards'
+import { KnowledgeSummary } from './knowledge-summary'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { ObjectRef, UnifiedObject, DetailItem } from '@shared/object-detail'
@@ -66,12 +67,8 @@ export function ObjectBody({ d }: { d: UnifiedObject }) {
     {!c && <p className="mb-4 text-sm text-muted-foreground">工作台还没有对应记录，待办、日程和里程碑暂时为空。</p>}
   </>
   const sections: Record<string, React.ReactNode> = {
-    '现在': <>{crm && <ClientContext d={crm} />}<SheetSection title="现在">{k?.now ? renderText(k.now) : <Empty>知识库里还没写现在的情况。</Empty>}</SheetSection></>,
-    '下一步': <><SheetSection title="下一步">
-      {k?.next.length ? <div className="mb-3"><p className="mb-1 text-xs text-muted-foreground">知识库</p><ul className="grid gap-1 text-sm">{k.next.map((n, i) => <li key={i} className={n.done ? 'text-muted-foreground line-through' : ''}>{n.done ? '☑ ' : '□ '}{renderText(n.text)}</li>)}</ul></div> : null}
-      {c?.next && <div><p className="mb-1 text-xs text-muted-foreground">工作台{k?.next.length ? '（两边记录分别保留）' : ''}</p>{renderText(c.next)}</div>}
-      {!k?.next.length && !c?.next && <Empty>还没写下一步。</Empty>}
-    </SheetSection></>,
+    '现在': <>{crm && <ClientContext d={crm} />}<KnowledgeSummary d={d} part="现在" /></>,
+    '下一步': <KnowledgeSummary d={d} part="下一步" />,
     '在等谁': <><SheetSection title="在等谁 / 要留意">{c?.waiting || d.risks.length || d.sections.在等谁 ? <>{c?.waiting && renderText(c.waiting)}{d.sections.在等谁 && renderText(d.sections.在等谁)}{d.risks.map((risk) => <p key={risk} className="mt-2 text-warn">{renderText(risk)}</p>)}</> : <Empty>暂时没有记录。</Empty>}</SheetSection></>,
     '目标': <><SheetSection title="想达到">{c?.goal || d.sections.目标 ? renderText(c?.goal || d.sections.目标) : <Empty>还没写目标。</Empty>}</SheetSection>
     {c?.kind === 'project' && <div className="mb-5 grid grid-cols-2 gap-3"><HeroFact label="关联客户" value={c.clientId ? <button className="text-sm text-primary" onClick={() => ov.openDetail('client', c.clientId!)}>看客户详情</button> : '未关联'} /><HeroFact label={c.contract != null ? '合同' : '预算'} value={wan(c.contract ?? c.budget)} /></div>}</>,

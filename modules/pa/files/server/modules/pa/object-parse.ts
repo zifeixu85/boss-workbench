@@ -58,7 +58,7 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
     links: list(meta['关联']).map(unlink).map((l) => l.replace(/\.md$/i, '')), workdirs: list(meta['工作文件夹']),
     fields,
     now: sec['现在'] ?? '',
-    next: bullets(sec['下一步'] ?? '').map((l) => { const m = l.match(/^\[( |x|X)\]\s*(.*)$/); return m ? { text: m[2], done: m[1] !== ' ' } : { text: l, done: false } }),
+    next: (sec['下一步'] ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^[-*+]\s+\[([ xX])\]\s*(.*)$/); return { text: m ? m[2] : l.replace(/^(?:[-*+]|\d+[.、])\s+/, ''), done: !!m && m[1] !== ' ', checkbox: !!m } }),
     log: externalLog ? fileLog(sec['往来记录'] ?? '') : bullets(sec['往来记录'] ?? '').map(logLine),
     sources: bullets(sec['来源'] ?? '').map(unlink),
     missing: own ? [] : REQUIRED.filter((k) => !str(meta[k])),

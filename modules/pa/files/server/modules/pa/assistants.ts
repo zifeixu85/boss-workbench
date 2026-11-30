@@ -78,7 +78,8 @@ function loadAssistants(): { list: (Assistant & { folder: string; thread: string
 /** 总助派单记录（没有总助或没这份文件就是空的） */
 function dispatchOf(list: { chief: boolean; folder: string }[]): Dispatch[] {
   const chief = list.find((a) => a.chief)
-  return chief ? parseDispatch(read(`${chief.folder}/${DISPATCH}`)) : []
+  const basePath = chief ? `${chief.folder}/${DISPATCH}` : ''
+  return chief ? parseDispatch(read(basePath)).map((d) => ({ ...d, basePath })) : []
 }
 
 /** 工作台对话栏开的对话：Codex 对话编号 → 对话栏里的标题（Codex 那边的标题是第一句前面带的页面说明，不好看） */

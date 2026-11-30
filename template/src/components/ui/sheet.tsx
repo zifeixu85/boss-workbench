@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { keepsSheetOpen } from "@/features/assistant/dock-layout"
 import { useDockPinned } from "@/features/assistant/use-dock"
+import { useEmbedded } from "@/lib/embed"
 
 // AI 对话栏钉在右边时（2026-11-26 照 A梦 自用工作台）：抽屉不是模态的，没有遮罩、不锁焦点，
 // 点对话栏、在对话栏里打字、按 ⌘J 都不关抽屉，两边都能用；浮着、收着时照旧是模态
@@ -36,9 +37,11 @@ function SheetOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+  const embedded = useEmbedded()
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
+      data-instant={embedded || undefined}
       className={cn(
         "fixed inset-0 z-50 bg-black/20 duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
@@ -61,6 +64,7 @@ function SheetContent({
   showCloseButton?: boolean
 }) {
   const own = React.useRef<HTMLDivElement>(null)
+  const embedded = useEmbedded()
   // 点在对话栏、弹出层、提示里不算“点在外面”
   const keep = (e: { target: EventTarget | null; preventDefault: () => void }) => { if (keepsSheetOpen(e.target, own.current)) e.preventDefault() }
   return (
@@ -71,9 +75,10 @@ function SheetContent({
         onInteractOutside={(e) => { keep(e); onInteractOutside?.(e) }}
         onFocusOutside={(e) => { keep(e); onFocusOutside?.(e) }}
         data-slot="sheet-content"
+        data-instant={embedded || undefined}
         data-side={side}
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-left-10 data-[side=right]:data-open:slide-in-from-right-10 data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-left-10 data-[side=right]:data-closed:slide-out-to-right-10 data-[side=top]:data-closed:slide-out-to-top-10",
+          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-left-10 data-[side=right]:data-open:slide-in-from-right-10 data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-left-10 data-[side=right]:data-closed:slide-out-to-right-10 data-[side=top]:data-closed:slide-out-to-top-10",
           className
         )}
         {...props}

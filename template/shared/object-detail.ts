@@ -5,7 +5,8 @@ export type ObjectTimeline = { id: string; at: string; text: string; source: str
 export type ObjectFile = { name: string; path?: string; to?: string; note?: string }
 export type KnowledgeObject = {
   path: string; name: string; type: string; status: string; updated: string; fields: Record<string, string>
-  now: string; next: { text: string; done: boolean }[]; timeline: ObjectTimeline[]; files: ObjectFile[]; warnings: string[]
+  sectionNames?: Record<string, string>
+  now: string; next: { text: string; done: boolean; checkbox?: boolean }[]; timeline: ObjectTimeline[]; files: ObjectFile[]; warnings: string[]
 }
 export type DetailCore = {
   kind: 'project' | 'client'; id: string; name: string; status: string; updated: string; next: string
@@ -20,3 +21,7 @@ export type UnifiedObject = {
   timeline: ObjectTimeline[]
   layout: ObjectLayout; sections: Record<string, string>; risks: string[]
 }
+
+// 只消除空白和等价标点，不抹掉小数点、负号等有含义的标点。
+export const comparableStep = (text: string) => text.normalize('NFKC').replace(/\s/g, '')
+  .replace(/。/g, '.').replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
