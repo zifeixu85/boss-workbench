@@ -2,7 +2,7 @@
 // 读知识库的“地图”和每个文件开头的元信息，输出一份清单（JSON），不读全文。
 // 用法：node kb_scan.mjs <知识库根目录> [--max 3000]
 // 只读，不改任何文件。Mac、Windows 都能用（输出路径一律用 /；认 Windows 换行和 BOM）。
-// 认两种知识库：老板知识库 v2（建库档案写 格式: 老板知识库/2，根目录 AGENTS.md 有维护标记）和旧格式（知识库说明.md）。
+// 优先认根目录 知识库档案.md 的登记表（新版 /3 或原有结构）；兼容 v2 建库档案、维护标记和旧格式 知识库说明.md。
 //
 // 先读建库档案（结构、目录对应、只读 / 不读、示例），再走一遍文件：
 // - 不进：工作台/、node_modules、点开头的文件夹，以及登记为“原有·不读”的文件夹（不计数，也不输出里面的文件名）。
@@ -21,6 +21,8 @@ import { execFileSync } from 'node:child_process'
 import { join, relative, resolve, sep, posix as pathPosix } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { knowledgeBaseIdentity, objectFiles } from '../template/scripts/kb-check.mjs'
+import { readMapping, objectName } from '../template/scripts/kb-mapping.mjs'
 
 const SKIP_DIRS = new Set(['工作台', 'node_modules', '.git', '.obsidian', '.trash', '.claude', '.codex', '.agents'])
 const ENTRY_NAMES = ['AGENTS.md', '知识库说明.md', 'CLAUDE.md', 'README.md']
@@ -66,6 +68,7 @@ async function head(file, bytes = HEAD_BYTES) {
 
 async function exists(p) { try { await stat(p); return true } catch { return false } }
 function isFileAt(root, rel) { try { return statSync(join(root, rel)).isFile() } catch { return false } }
+function isDirAt(root, rel) { try { return statSync(join(root, rel)).isDirectory() } catch { return false } }
 
 // 开头元信息：“键: 值”，以及“键:”下一行起的“  - 值”列表；兼容 Windows 换行、BOM、中文冒号
 function frontmatter(text) {
@@ -245,10 +248,11 @@ function warnSameName(link, same, picked, from, ctx) {
 
 // ───── 建库档案、入口 ─────
 /** 建库档案：格式、结构、示例；“目录对应”表（层 | 实际位置）；“启用的模块”表 */
-async function readArchive(root) {
+async function readArchive(root, registered = false) {
   const out = { exists: false, format: null, structure: '标准', sample: false, editor: 'plain', build: null, layerMap: {}, readonly: [], noread: [], enabled: [], planned: [], workbenchDraft: '' }
   let text
-  try { text = await readFile(join(root, '01-AI协作', '建库档案.md'), 'utf8') } catch { return out } // 旧格式或还没建库档案
+  out.path = registered ? '知识库档案.md' : '01-AI协作/建库档案.md'
+  try { text = await readFile(join(root, out.path), 'utf8') } catch { return out } // 旧格式或还没建库档案
   const meta = frontmatter(text)
   out.exists = true
   out.format = pick(meta, '格式') || (text.match(/格式\s*[:：]\s*(\S+)/) || [])[1] || null
@@ -386,7 +390,7 @@ async function scanFile(f, ctx) {
   if (isInbox(rel, base, ctx)) result.inbox.push(rel)
   if (raw) return
   ctx.normal.push({ rel, type: type || '' })
-  await readObjects(f, rel, base, meta, ctx)
+  if (!ctx.registered) await readObjects(f, rel, base, meta, ctx)
 }
 
 /**
@@ -399,7 +403,7 @@ const isCheckupReport = (rel, type, ctx) => inFolder(rel, ctx.checkupDir) || typ
 function isInbox(rel, base, ctx) {
   if (GUIDE_NAMES.has(base)) return false
   if (inFolder(rel, ctx.inboxDir) && rel !== ctx.inboxDir) return true
-  return !ctx.isV2 && /^原始材料\//.test(rel) && !/采访记录/.test(rel)
+  return !ctx.isV2 && !ctx.registered && /^原始材料\//.test(rel) && !/采访记录/.test(rel)
 }
 
 /** 正常区的文件：按“类型”认客户、达人、项目、作品；作品索引数行；待确认的发现读标题 */
@@ -554,6 +558,23 @@ async function mapLayers(ctx) {
  * 旧格式再找 生意/近期要事.md
  */
 async function todoPlaces(ctx) {
+  if (ctx.registered) {
+    // 登记没有单独的待办位置约定：只在登记的项目文件夹中找近期要事或索引里的待办。
+    const out = []
+    for (const cls of ctx.mapping.classes.filter((c) => c.type === '项目' && c.folder !== '.')) {
+      if (inZone(cls.folder, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw])) continue
+      out.push(`${cls.folder}/近期要事.md`)
+      const guide = await layerGuide(ctx.root, cls.folder)
+      for (const row of guide ? tableObjects(guide.text, '索引', ['名称', '项目']) : []) {
+        if (row['类型'] !== '待办') continue
+        for (const link of linkTargets(row['文件'] || '')) {
+          const hit = resolveTarget(link, cls.folder, ctx, guide.rel)
+          if (hit.found) out.push(hit.file)
+        }
+      }
+    }
+    return [...new Set(out)]
+  }
   const place = ctx.archive.layerMap['06-项目'] || '06-项目'
   const out = [`${place}/近期要事.md`]
   if (!ctx.isV2) return [...out, '生意/近期要事.md']
@@ -568,7 +589,7 @@ async function todoPlaces(ctx) {
 /** 待办只读近期要事一份：[ ] 待办、[/] 进行中都算没做完；[x] 完成、[-] 取消不算 */
 async function readTodos(ctx) {
   for (const rel of await todoPlaces(ctx)) {
-    if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly])) continue
+    if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw]) || isTemplatePath(rel, ctx.zones.templates)) continue
     let body
     try { body = lines(await head(join(ctx.root, rel), 64000)) } catch { continue } // 没有这份，试下一个位置
     const todo = body.filter((l) => /^\s*[-*]\s*\[\s\]/.test(l))
@@ -613,10 +634,12 @@ function readEvents(ctx, rel, body) {
 /** 必读文件的开头。就地建图时 v2 的几份按目录对应换成实际位置；格式是 /2 时旧格式那几份不读 */
 async function readProfiles(ctx) {
   const map = ctx.archive.layerMap
-  const list = V2_PROFILE.map((rel) => { const [layer, ...rest] = rel.split('/'); return [map[layer] || layer, ...rest].join('/') })
-  if (!ctx.isV2) list.push(...LEGACY_PROFILE)
+  const list = ctx.registered
+    ? [ctx.archive.path, ctx.result.positions['你是谁这一页'], `${ctx.result.positions['关于我']}/基本情况.md`, `${ctx.result.positions['关于我']}/关于我.md`, `${ctx.result.positions['关于我']}/协作偏好.md`]
+    : V2_PROFILE.map((rel) => { const [layer, ...rest] = rel.split('/'); return [map[layer] || layer, ...rest].join('/') })
+  if (!ctx.isV2 && !ctx.registered) list.push(...LEGACY_PROFILE)
   for (const rel of [...new Set(list)]) {
-    if (inZone(rel, ctx.zones.noread)) continue
+    if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw])) continue
     try {
       const t = await head(join(ctx.root, rel), 12000)
       ctx.result.profile_files[rel] = lines(t).slice(0, 80).join('\n')
@@ -627,7 +650,7 @@ async function readProfiles(ctx) {
 
 /** 作品索引超过约 200 件时换成 .csv：在 1x 生长模块和“启用的模块”的路径里找 */
 async function readWorkCsv(ctx) {
-  const dirs = new Set([...Object.keys(ctx.layerCount).filter((n) => /^1\d-/.test(n)), ...ctx.archive.enabled.map((m) => m.路径).filter(Boolean)])
+  const dirs = new Set([...(ctx.registered ? [] : Object.keys(ctx.layerCount).filter((n) => /^1\d-/.test(n))), ...ctx.archive.enabled.map((m) => m.路径).filter(Boolean)])
   for (const d of dirs) {
     const rel = `${d}/作品索引.csv`
     if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly])) continue
@@ -642,14 +665,68 @@ async function readWorkCsv(ctx) {
 /** 老板自己的别名：基本情况开头的 别名 / 别的叫法，或正文里“- 别的叫法：…”一行（字段名以 boss-kb 定的为准） */
 async function readOwnerAliases(ctx) {
   const v2 = `${ctx.archive.layerMap['02-关于我'] || '02-关于我'}/基本情况.md`
-  for (const rel of ctx.isV2 ? [v2] : [v2, '关于我/基本情况.md']) {
+  const registeredPlaces = ctx.registered ? [ctx.result.positions['你是谁这一页'], `${ctx.result.positions['关于我']}/基本情况.md`, `${ctx.result.positions['关于我']}/关于我.md`] : []
+  for (const rel of ctx.registered ? registeredPlaces : ctx.isV2 ? [v2] : [v2, '关于我/基本情况.md']) {
+    if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw])) continue
     let text
     try { text = await head(join(ctx.root, rel), 12000) } catch { continue }
     const meta = frontmatter(text)
     const inBody = lines(text).map((l) => l.match(/^\s*(?:[-*]\s*)?(?:\*\*)?(?:别的叫法|别名)(?:\*\*)?\s*[:：]\s*(.+)$/)).filter(Boolean).map((m) => m[1])
-    return aliases(meta['别名'], meta['别的叫法'], meta.aliases, inBody)
+    const found = aliases(meta['别名'], meta['别的叫法'], meta.aliases, inBody)
+    if (found.length) return found
   }
   return []
+}
+
+/** 登记库只认“我关注的”里列出的对象；不把旧层残留文件、事项里的资料/产出当成对象。 */
+async function readRegisteredObjects(ctx) {
+  const eligible = new Set(ctx.normal.map((f) => f.rel))
+  const skip = (rel) => inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw])
+    || isTemplatePath(rel, ctx.zones.templates) || (/\.md$/i.test(rel) && !eligible.has(rel.normalize('NFC')))
+  for (const cls of ctx.mapping.classes) {
+    const files = objectFiles(ctx.root, cls.folder, cls.patterns, cls.type, { skip }).map((p) => p.normalize('NFC'))
+    ctx.result.focus_classes.push({ type: cls.type, folder: cls.folder, patterns: cls.patterns, name_from: cls.nameFrom, status_field: cls.statusField, files })
+    for (const rel of files) {
+      const meta = frontmatter(await head(join(ctx.root, rel)))
+      const name = objectName(rel, meta, cls)
+      const status = pick(meta, cls.statusField)
+      ctx.result.objects.push({ file: rel, 类型: cls.type, 名称: name, 状态: status })
+      await readObjects(join(ctx.root, rel), rel, rel.split('/').pop(), { ...meta, 类型: cls.type, 名称: name, 状态: status, 阶段: status ?? pick(meta, '阶段', 'stage') }, ctx)
+      ctx.known.add(rel)
+    }
+  }
+  for (const { rel } of ctx.normal) {
+    if (rel.endsWith('/作品索引.md') && inZone(rel, ctx.archive.enabled.map((m) => m.路径))) {
+      await readObjects(join(ctx.root, rel), rel, '作品索引.md', {}, ctx)
+    }
+    if (rel === `${ctx.result.positions['报告']}/待确认的发现.md`) {
+      readFindings(lines(await readFile(join(ctx.root, rel), 'utf8')), rel, ctx.result)
+    }
+  }
+}
+
+function finishRegistered(ctx, files) {
+  const { result, mapping, archive } = ctx
+  const rels = files.map((f) => posix(relative(ctx.root, f)))
+  const places = [...Object.entries(result.positions).filter(([key]) => key !== '你是谁这一页').map(([, p]) => p),
+    ...mapping.classes.flatMap((c) => c.folder === '.' ? c.patterns.map((p) => p.split('/')[0]) : [c.folder]),
+    ...Object.values(archive.layerMap), ...archive.enabled.map((m) => m.路径)]
+  result.layers = [...new Set(places)].filter((p) => p && !inZone(p, ctx.zones.noread))
+    .filter((p) => isDirAt(ctx.root, p)).map((name) => ({ name, count: rels.filter((p) => inFolder(p, name)).length }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'))
+  result.growth_modules = archive.enabled.map((m) => m.路径).filter((p) => p && result.layers.some((l) => l.name === p))
+  result.reports = { folder: result.positions['报告'], files: ctx.normal.filter((f) => inFolder(f.rel, result.positions['报告']) && !GUIDE_NAMES.has(f.rel.split('/').pop()) && !f.rel.endsWith('/待确认的发现.md')).map((f) => f.rel) }
+  for (const message of [...mapping.problems, ...mapping.warnings]) result.warnings.push({ kind: '登记提示', message })
+  const missing = []
+  if (!result.layers.length) missing.push('layers')
+  if (!result.growth_modules.length) missing.push('growth_modules')
+  for (const field of ['customers', 'creators', 'projects', 'owner_aliases']) if (!result[field].length) missing.push(field)
+  if (!result.todos.files.length) missing.push('todos')
+  if (!result.events.files.length) missing.push('events')
+  if (!result.works.index && !result.works.cards) missing.push('works')
+  if (!result.workbench_draft) missing.push('workbench_draft')
+  if (!result.reports.files.length) missing.push('reports.files')
+  if (missing.length) result.warnings.push({ kind: '登记库缺项', fields: missing, message: `按登记没有读到这些资料：${missing.join('、')}。对应清单留空、计数为 0；没有套用旧层路径，也不用重新梳理整个知识库。` })
 }
 
 // ───── 云同步 ─────
@@ -694,8 +771,8 @@ async function notKnowledgeBase(root) {
   const agents = names.includes('AGENTS.md')
   let reason
   if (empty) reason = workbench ? '这个文件夹里只有 工作台/，还没有知识库。' : '这个文件夹是空的，还没有知识库。'
-  else if (agents) reason = '有 AGENTS.md，但里面没有“老板知识库”的维护标记，也没找到建库档案（01-AI协作/建库档案.md）和旧版的 知识库说明.md：不是老板知识库。'
-  else reason = '这里不是老板知识库：没找到建库档案（01-AI协作/建库档案.md）、AGENTS.md 里“老板知识库”的维护标记，也没有旧版的 知识库说明.md。'
+  else if (agents) reason = '有 AGENTS.md，但里面没有“老板知识库”的维护标记，也没找到登记过的 知识库档案.md、旧建库档案（01-AI协作/建库档案.md）和旧版的 知识库说明.md：不是老板知识库。'
+  else reason = '这里不是老板知识库：没找到登记过的 知识库档案.md（有“位置”或“我关注的”表）、旧建库档案（01-AI协作/建库档案.md）、AGENTS.md 里“老板知识库”的维护标记，也没有旧版的 知识库说明.md。'
   if (vault) reason += '这是一个 Obsidian 库，还没用 boss-kb 建库或接入。'
   const existing = empty ? null : await existingSummary(root)
   if (existing?.suggest === '梳理') reason += '里面已经有老板自己的资料：先用 boss-kb 梳理已有资料（不搬不改，只写地图），再搭工作台。'
@@ -766,34 +843,39 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
   const root = await realpath(absInput).catch(() => absInput)
   const result = emptyResult(root)
 
-  // 1. 先读建库档案、认版本：v2 看建库档案的“格式”或 AGENTS.md 里的维护标记；旧格式看 知识库说明.md。三样都没有就不是知识库
-  const archive = await readArchive(root)
+  // 1. 与页面检查共用身份判断；根目录登记优先，其次兼容旧档案、维护标记和知识库说明。
+  const identity = knowledgeBaseIdentity(root)
+  if (!identity.kb) return notKnowledgeBase(root)
+  const registered = identity.registered
+  const archive = await readArchive(root, registered)
+  const mapping = registered ? readMapping(root) : null
   const legacyFile = await exists(join(root, '知识库说明.md'))
-  const entry = await readEntry(root, archive.format === FORMAT_V2)
-  if (!archive.exists && !legacyFile && !(entry.name === 'AGENTS.md' && MARK_START.test(entry.excerpt))) return notKnowledgeBase(root)
-  const legacyText = legacyFile && archive.format !== FORMAT_V2 ? await head(join(root, '知识库说明.md'), 12000) : ''
+  const entry = registered ? { name: archive.path, excerpt: entryExcerpt(identity.profile.text) } : await readEntry(root, archive.format === FORMAT_V2)
+  const legacyText = legacyFile && !registered && archive.format !== FORMAT_V2 ? await head(join(root, '知识库说明.md'), 12000) : ''
   result.format = archive.format
+    || (registered ? '按登记读' : null)
     || (/老板知识库 v2/.test(entry.name === 'AGENTS.md' ? entry.excerpt : '') ? FORMAT_V2 : null)
     || (legacyText.match(/格式\s*[:：]\s*(\S+)/) || [])[1]
     || (entry.name ? '未标注' : null)
   const isV2 = result.format === FORMAT_V2
-  Object.assign(result, { entry: entry.name, entry_excerpt: entry.excerpt, legacy_map: legacyFile && !isV2, legacy_ignored: legacyFile && isV2, sample: archive.sample, editor: archive.editor, build: archive.build, short_context: /短期上下文/.test(archive.build || '') })
+  Object.assign(result, { entry: entry.name, entry_excerpt: entry.excerpt, legacy_map: legacyFile && !isV2 && !registered, legacy_ignored: legacyFile && (isV2 || registered), sample: archive.sample, editor: archive.editor, build: archive.build, short_context: /短期上下文/.test(archive.build || '') })
   Object.assign(result, { structure: archive.structure, layer_map: archive.layerMap, readonly_folders: archive.readonly, noread_folders: archive.noread, enabled_modules: archive.enabled, planned_modules: archive.planned, workbench_draft: archive.workbenchDraft })
   result.skipped.noread_folders = archive.noread.length
+  if (registered) Object.assign(result, { registered: true, structure: pick(frontmatter(identity.profile.text), '结构') || '按登记读', positions: Object.fromEntries(Object.entries(mapping.positions).map(([k, v]) => [k, v.path])), focus_classes: [], objects: [] })
 
   // 2. 再走文件：“不读”的文件夹整个不进
   const zones = {
     noread: archive.noread,
     readonly: archive.readonly,
-    raw: [archive.layerMap['99-原始材料'] || '99-原始材料', ...(isV2 ? [] : ['原始材料'])],
+    raw: registered ? [result.positions['原件']] : [archive.layerMap['99-原始材料'] || '99-原始材料', ...(isV2 ? [] : ['原始材料'])],
     templates: await obsidianTemplateFolders(root),
   }
   const files = []
   await walk(root, root, files, max, (rel) => inZone(rel, zones.noread))
   const ctx = {
-    root, result, archive, isV2, zones, layerCount: {}, normal: [], known: new Set(), claimed: new Set(), profileRels: new Set(), byName: new Map(), warned: new Set(),
-    inboxDir: archive.layerMap['00-收件箱'] || '00-收件箱',
-    checkupDir: `${archive.layerMap['90-持续生长'] || '90-持续生长'}/体检`, // boss-kb 定期维护写体检报告的地方
+    root, result, archive, isV2, registered, mapping, zones, layerCount: {}, normal: [], known: new Set(), claimed: new Set(), profileRels: new Set(), byName: new Map(), warned: new Set(),
+    inboxDir: registered ? result.positions['收件箱'] : archive.layerMap['00-收件箱'] || '00-收件箱',
+    checkupDir: `${registered ? result.positions['报告'] : archive.layerMap['90-持续生长'] || '90-持续生长'}/体检`, // boss-kb 定期维护写体检报告的地方
   }
   for (const f of files) {
     const rel = posix(relative(root, f))
@@ -807,13 +889,15 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
   await readProfiles(ctx)
   await readTodos(ctx)
   await readWorkCsv(ctx)
-  await mapLayers(ctx)
+  if (registered) await readRegisteredObjects(ctx)
+  else await mapLayers(ctx)
   result.owner_aliases = await readOwnerAliases(ctx)
 
   result.files = files.length
   result.truncated = files.length >= max
   result.layers = Object.entries(ctx.layerCount).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }))
   result.growth_modules = result.layers.map((l) => l.name).filter((n) => /^1\d-/.test(n)).sort()
+  if (registered) finishRegistered(ctx, files)
   result.workbench_exists = await exists(join(root, '工作台'))
   Object.assign(result, cloudInfo(root))
   return result

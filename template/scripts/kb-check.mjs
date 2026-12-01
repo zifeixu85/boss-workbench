@@ -11,6 +11,7 @@
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { sectionTable } from './kb-mapping.mjs'
 // 对象小节的登记和追加顺序也从这里接入；副本原样来自 boss-kb，见 scripts/sync-kb-rules.mjs。
 export { readMapping, sections as objectSections, SECTION_KEYS, DATED_HEADINGS, writable, safeRel, isNewSkeleton } from './kb-mapping.mjs'
 export { appendLogText, logOrder } from './object-log.mjs'
@@ -78,7 +79,7 @@ function typeOf(abs) {
  * 用 * 认到的 README、索引、汇总（原话集、价格表……）这类不算，写明了文件名的才算；开头写了“类型”、又不是这一类的不算（项目层里“类型: 待办”的近期要事）。
  * 返回从知识库根目录起的路径，排好序。
  */
-export function objectFiles(root, folder, patterns, type) {
+export function objectFiles(root, folder, patterns, type, { skip = () => false } = {}) {
   const pats = patterns && patterns.length ? patterns : DEFAULT_PATTERNS
   const found = new Set()
   const toRe = (seg) => new RegExp(`^${seg.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i')
@@ -91,7 +92,8 @@ export function objectFiles(root, folder, patterns, type) {
       const re = toRe(rest[0])
       for (const e of entries) {
         if (e.name.startsWith('.') || SKIP_DIRS.has(e.name) || !re.test(e.name)) continue
-        const rel = `${dirRel}/${e.name}`
+        const rel = `${dirRel}/${e.name}`.replace(/^\.\//, '')
+        if (skip(rel)) continue
         if (rest.length > 1) { if (e.isDirectory()) walk(rel, rest.slice(1)); continue }
         if (!e.isFile() || !/\.md$/i.test(e.name) || (!literal && (NOT_OBJECT.test(e.name) || isSummaryName(e.name)))) continue
         const t = type ? typeOf(join(root, rel)) : ''
@@ -99,7 +101,7 @@ export function objectFiles(root, folder, patterns, type) {
         found.add(rel)
       }
     }
-    if (segs.length) walk(clean(folder), segs)
+    if (segs.length && !skip(clean(folder))) walk(clean(folder), segs)
   }
   return [...found].sort((a, b) => a.localeCompare(b, 'zh'))
 }
@@ -147,6 +149,18 @@ export function readProfile(root) {
   return found ? { ...found, text: readFileSync(join(root, found.path), 'utf8') } : null
 }
 
+/** 扫描和页面检查共用的身份判断；认出知识库不代表每一页资料都齐。 */
+export function knowledgeBaseIdentity(root) {
+  const profile = readProfile(root)
+  const registered = profile?.path === '知识库档案.md'
+    && ['位置', '我关注的'].some((name) => sectionTable(profile.text, name)?.head.length > 0)
+  const oldProfile = isFile(join(root, '01-AI协作/建库档案.md'))
+  const legacy = isFile(join(root, '知识库说明.md'))
+  let marked = false
+  try { marked = /<!--\s*老板知识库 v\d+/.test(readFileSync(join(root, 'AGENTS.md'), 'utf8')) } catch { /* 没有入口 */ }
+  return { kb: Boolean(registered || oldProfile || legacy || marked), registered: Boolean(registered), profile }
+}
+
 /**
  * 看一个知识库。返回：exists、profile（找到的档案和是哪种）、positions（七个位置，登记的优先）、
  * pages（每页：能用 / 要升级检查 / 还没建助理，缺什么、在哪）、ready（全都对得上）、kbReady（知识库这一半对得上）、
@@ -154,7 +168,7 @@ export function readProfile(root) {
  */
 export function checkKb(rootIn) {
   const root = resolve(String(rootIn ?? ''))
-  if (!isDir(root)) return { root, exists: false, profile: { path: null, kind: null }, positions: { ...DEFAULT_POSITIONS }, pages: [], ready: false, kbReady: false, says: [{ say: NEXT_SAY, for: '知识库' }], next: NEXT_SAY }
+  if (!isDir(root)) return { root, kb: false, exists: false, profile: { path: null, kind: null }, positions: { ...DEFAULT_POSITIONS }, pages: [], ready: false, kbReady: false, says: [{ say: NEXT_SAY, for: '知识库' }], next: NEXT_SAY }
   const found = readProfile(root)
   const text = found?.text ?? ''
   const positions = readPositions(text, root)
@@ -204,7 +218,7 @@ export function checkKb(rootIn) {
   const way = (text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1].match(/^建库方式\s*[:：]\s*(.+?)\s*$/m)?.[1] ?? '').trim()
   const building = BUILDING.test(way) ? way : null
   const says = [...(building ? [{ say: CONTINUE_SAY, for: '知识库' }] : []), ...(kbReady || building ? [] : [{ say: NEXT_SAY, for: '知识库' }]), ...(assistantMissing ? [{ say: ASSISTANT_SAY, for: '助理' }] : [])]
-  return { root, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
+  return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
 }
 
 /** 一屏说清：现在就能用的、要先做升级检查才能用的（各缺什么）、还没建的助理、下一步说哪一句 */

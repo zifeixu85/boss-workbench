@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const template = join(repo, 'template')
+const coreVersion = JSON.parse(readFileSync(join(template, 'package.json'), 'utf8')).version
+const paVersion = JSON.parse(readFileSync(join(repo, 'modules/pa/module.json'), 'utf8')).version
 test('临时旧实例升级：核心 + pa 一起换，业务行和知识库原文不动，新详情能构建和直达', (t) => {
   const tmp = mkdtempSync(join(tmpdir(), 'wb-detail-upgrade-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
@@ -50,9 +52,11 @@ test('临时旧实例升级：核心 + pa 一起换，业务行和知识库原�
   const unlockedDb = new DatabaseSync(db)
   unlockedDb.prepare("UPDATE settings SET value='open' WHERE key='edit_mode'").run(); unlockedDb.close()
   const preview = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--check')
-  assert.match(preview, /0\.4\.1.*0\.5\.4/)
+  assert.ok(preview.includes(`从 0.4.1 换成 ${coreVersion}`), preview)
   const result = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--no-install','--no-restart')
-  assert.match(result, /0\.5\.2.*0\.6\.3/)
+  assert.ok(result.includes(`0.5.2 → ${paVersion}`), result)
+  assert.equal(JSON.parse(readFileSync(join(app, 'package.json'), 'utf8')).version, coreVersion)
+  assert.equal(JSON.parse(readFileSync(join(app, 'modules.lock.json'), 'utf8')).modules.pa.version, paVersion)
   assert.match(readFileSync(join(app,'src/features/pa/ObjectSheet.tsx'),'utf8'), /ObjectDetail/)
   assert.match(readFileSync(join(app,'src/components/object-detail-tabs.tsx'),'utf8'), /ObjectDetailTabs/)
   assert.match(readFileSync(join(app,'Codex插件/plugins/boss-workbench/skills/workbench/SKILL.md'),'utf8'), /workbench_open\.target.*?tab/)
