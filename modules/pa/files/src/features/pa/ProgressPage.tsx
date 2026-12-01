@@ -1,11 +1,11 @@
-import { TokenUsageView } from '@/components/token-usage'
+import { TokenUsageSummary } from '@/components/token-usage'
 // 进展：本机所有 AI 对话做到哪了。只读本机的对话记录；状态是推断的（页面上写明），可以手动改，改动只记在工作台里。
 // 状态页签写进地址栏（?status=）；点一行在右侧抽屉看这次对话（?s=<编号>）。
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 import { RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { api, useApi, useWrite } from '@/lib/api'
-import { PageHeader, PageBody, Panel } from '@/components/page'
+import { PageHeader, PageBody } from '@/components/page'
 import { ViewTabs } from '@/components/view-tabs'
 import { Choice } from '@/components/form'
 import { EmptyNote, Failed } from '@/components/chart-kit'
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SessionSheet } from './SessionSheet'
+import { StickyTable } from '@/components/data-view'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { SESSION_STATUSES, SessionBadge, when } from './parts'
 import { ProgressCharts, ProgressStats } from './Pulse'
 import { UsagePanel } from './UsagePanel'
@@ -77,10 +79,14 @@ export default function ProgressPage() {
           </Popover>
         </div>
 
-        <Panel bodyClass="p-2">
-          {list.map((s) => <Row key={s.id} s={s} onOpen={() => set('s', s.id)} />)}
+        <div className="@container min-w-0">
+          {list.length > 0 && <StickyTable>
+            <TableHeader><TableRow><TableHead>对话</TableHead><TableHead className="hidden @min-[760px]:table-cell">助理</TableHead><TableHead className="hidden @min-[760px]:table-cell">项目</TableHead><TableHead>状态</TableHead><TableHead className="hidden @min-[640px]:table-cell">最后更新</TableHead><TableHead className="text-right">消耗</TableHead></TableRow></TableHeader>
+            <TableBody>{list.map((s) => <Row key={s.id} s={s} onOpen={() => set('s', s.id)} />)}</TableBody>
+          </StickyTable>}
+          <p className="mt-2 text-xs text-muted-foreground @min-[760px]:hidden">点对话查看助理、项目和最后更新时间。</p>
           {!list.length && <div className="p-3"><EmptyNote>{data.sessions.length ? '这个筛选下没有对话。' : data.left ? '还在读本机的对话记录，稍等一下再点“重新扫一遍”。' : `近 30 天这台电脑上没有读到 AI 对话。${missing.length ? `没找到 ${missing.map((m) => m.name).join('、')} 的记录目录。` : ''}`}</EmptyNote></div>}
-        </Panel>
+        </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           状态大多是推断的：看最后一轮结束没有、最后一段话像不像在问你、多久没动（{data.rules.running_min} 分钟内还在动算进行中；做完两天多没动、或超过 {data.rules.stale_days} 天没动，按做完了算；最近一轮没跑完就断了的算没做完）。Codex 桌面版的对话，看没看用的是 Codex 自己记的。会有不准，点开一条可以手动改，改动只记在工作台里。
@@ -95,15 +101,14 @@ export default function ProgressPage() {
   )
 }
 
-function Row({ s, onOpen }: { s: Session; onOpen: () => void }) {
-  return (
-    <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-muted/60">
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-medium">{s.title}</span>
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{s.assistant && <>{s.assistant.avatar ? `${s.assistant.avatar} ` : ''}{s.assistant.name} · </>}<span className={s.object ? 'font-medium text-primary' : ''}>{s.object?.name ?? '未归类'}</span> · {s.tool_name}{s.kind !== '对话' ? ` · ${s.kind}` : ''} · {when(s.last_at)} · {s.folder}{s.outputs ? ` · 产出 ${s.outputs} 个` : ''}</span>
-        {s.token_usage ? <span className="mt-1 block"><TokenUsageView usage={s.token_usage} compact /></span> : <span className="mt-1 block text-xs text-muted-foreground">累计 / 最近 7 天 Token：尚无计数记录</span>}
-      </span>
-      <SessionBadge s={s} />
-    </button>
-  )
+export function SessionRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
+  return <TableRow>
+    <TableCell className="min-w-28 max-w-[300px]"><button onClick={onOpen} className="block max-w-full truncate text-left font-medium hover:text-primary" title={s.title}>{s.title}</button><span className="text-xs text-muted-foreground">{s.tool_name}{s.kind !== '对话' ? ` · ${s.kind}` : ''}</span></TableCell>
+    <TableCell className="hidden max-w-36 truncate @min-[760px]:table-cell">{s.assistant?.name ?? '—'}</TableCell>
+    <TableCell className="hidden max-w-48 truncate @min-[760px]:table-cell">{s.object?.name ?? '未归类'}</TableCell>
+    <TableCell><SessionBadge s={s} /></TableCell>
+    <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground @min-[640px]:table-cell">{when(s.last_at)}</TableCell>
+    <TableCell className="num text-right"><TokenUsageSummary usage={s.token_usage} /></TableCell>
+  </TableRow>
 }
+const Row = SessionRow

@@ -1,4 +1,5 @@
 // 这个模块几页共用的小零件：对话状态的标签、打开对话的按钮、知识库文件的链接、今日页卡片的壳。
+import { toast } from 'sonner'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ExternalLink, FileText } from 'lucide-react'
@@ -25,12 +26,21 @@ export function ObjectStatus({ value, known = true }: { value: string; known?: b
   return <span title={known ? undefined : '这个状态还没对到阶段：在知识库档案“我关注的”表的状态对照里加一条（自己的值=未开始 / 进行中 / 已结束）'}><StatusBadge value={value} tone={known ? undefined : 'danger'} /></span>
 }
 
-/** 打开对话：Codex、Claude 桌面版有链接（点了同时标已看）；命令行开的 Claude Code 没有链接，给一条能复制的命令 */
-export function OpenSession({ s, size = 'sm' }: { s: Pick<Session, 'id' | 'link' | 'resume' | 'tool_name'>; size?: 'sm' | 'default' }) {
+/** 详情头部保留统一入口；演示只提示，Claude CLI 复用接着聊命令。 */
+export function OpenSession({ s, size = 'sm', prominent = false }: { s: Pick<Session, 'id' | 'link' | 'resume' | 'tool_name' | 'demo'>; size?: 'sm' | 'default'; prominent?: boolean }) {
   const read = useWrite(() => api.post(`/m/pa/sessions/${encodeURIComponent(s.id)}/read`, {}))
-  if (s.link) return <Button asChild size={size} variant="outline"><a href={s.link} onClick={() => read.mutate(undefined)}>在 {s.tool_name === 'Claude Code' ? 'Claude' : s.tool_name} 里打开<ExternalLink /></a></Button>
-  if (!s.resume) return null
-  return <Button size={size} variant="outline" onClick={() => { void navigator.clipboard?.writeText(s.resume!); read.mutate(undefined) }} title={s.resume}>复制接着聊的命令</Button>
+  const label = `在 ${s.tool_name} 里打开`
+  const variant = prominent ? 'default' : 'outline'
+  if (s.demo) return <Button size={size} variant={variant} onClick={() => toast.info('演示数据，没有对应的真实对话')}>{label}<ExternalLink /></Button>
+  if (s.link) return <Button asChild size={size} variant={variant}><a href={s.link} onClick={() => read.mutate(undefined)}>{label}<ExternalLink /></a></Button>
+  return <Button size={size} variant={variant} title={s.resume ? '复制接着聊的命令，在终端运行' : '没有可用的对话地址'} onClick={async () => {
+    if (!s.resume) { toast.info('没有可用的对话地址'); return }
+    try {
+      await navigator.clipboard.writeText(s.resume)
+      toast.info('已复制接着聊的命令，请在终端运行以打开 Claude Code')
+      read.mutate(undefined)
+    } catch { toast.error('复制失败，请手动复制：' + s.resume) }
+  }}>{label}<ExternalLink /></Button>
 }
 
 export const kbLink = (path: string) => `/kb?path=${encodeURIComponent(path)}`

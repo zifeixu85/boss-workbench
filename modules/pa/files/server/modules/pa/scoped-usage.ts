@@ -20,7 +20,7 @@ export function summarizeScoped(rows: Row[]): TokenUsage {
       const n = (r: Row) => r.fresh + r.cached + r.output
       return { tool, name: tool === 'codex' ? 'Codex' : 'Claude Code', total: mine.reduce((a, r) => a + n(r), 0), d7: mine.filter((r) => r.day >= from).reduce((a, r) => a + n(r), 0), fresh: sum('fresh'), cached: sum('cached'), output: sum('output'),
         days: Array.from({ length: 7 }, (_, i) => { const date = day(i - 6); return { date, value: mine.filter((r) => r.day === date).reduce((a, r) => a + n(r), 0) } }) }
-    }).filter((s) => s.tool === 'codex' || list.some((r) => r.tool === s.tool)) }
+    }).filter((s) => s.total > 0) }
 }
 export function scopedUsage() {
   // 不使用 listSessions 的近 30 天/500 条上限；包含已归档的用量行。

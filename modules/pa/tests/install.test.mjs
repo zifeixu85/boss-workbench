@@ -476,6 +476,6 @@ test('用量按项目 cwd 和花名册/派单精确归属：含归档，来源�
   const a = json('pa-usage', '--by', 'assistant')
   assert.equal(a.items.find((x) => x.key === '内容-小红').usage.sources[0].total, 12300)
   assert.equal(a.unclassified.sources[0].total, 1700, '未登记的归档对话不硬派给总助')
-  assert.ok(a.items.every((x) => x.usage.sources[0].days.length === 7))
+  assert.ok(a.items.every((x) => x.usage.sources.every((s) => s.days.length === 7 && s.total > 0)))
   assert.ok(json('capabilities').read.some((x) => x.command === 'pa-usage'))
 })

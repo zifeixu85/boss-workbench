@@ -15,6 +15,7 @@ type Row = {
   read_at: string | null; m_status: string | null; status_at: string | null; m_object: string | null
 }
 export type SessionView = {
+  demo: boolean
   id: string; tool: string; tool_name: string; kind: string; title: string; title_from: string; first: string; cwd: string; folder: string
   started_at: string; last_at: string; turns: number
   status: Status; why: string; inferred: boolean
@@ -44,6 +45,7 @@ function view(r: Row, outputs: number, objects = allObjects()): SessionView {
     if (m && o) object = { path: m.path, name: o.object.name, type: o.cls.name, by: m.by }
   }
   return {
+    demo: r.origin === '演示夹具',
     id: r.id, tool: r.tool, tool_name: TOOL_NAMES[r.tool] ?? r.tool, kind: r.kind, title, title_from: r.title ? r.title_from : r.first ? '第一句' : '', first: r.first, cwd: r.cwd, folder: basename(r.cwd) || r.cwd,
     started_at: r.started_at, last_at: r.last_at, turns: r.turns, ...st, manual: !!(r.m_status && r.status_at && r.status_at >= r.last_at), object,
     link: r.origin === '演示夹具' ? null : r.tool === 'codex' ? `codex://threads/${r.sid}` : r.app_sid ? `claude://code/continue?session=${r.app_sid}` : null,

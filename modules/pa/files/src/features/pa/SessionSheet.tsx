@@ -23,7 +23,7 @@ export function SessionSheet({ id, objects, onClose }: { id: string | null; obje
   return (
     <DetailSheet open={!!id} onClose={onClose} eyebrow="对话" title={s?.title}
       meta={s && <><SessionBadge s={s} /><span>{s.tool_name}{s.kind !== '对话' ? ` · ${s.kind}` : ''}</span><span>最后活动 {when(s.last_at)}</span></>}
-      actions={s && <><OpenSession s={s} />{s.status === '做完未读' && <Button size="sm" onClick={() => read.mutate(undefined)}>标成已看</Button>}</>}>
+      actions={s && <><OpenSession s={s} prominent />{s.status === '做完未读' && <Button size="sm" onClick={() => read.mutate(undefined)}>标成已看</Button>}</>}>
       {error && !s && <EmptyNote>没读到这次对话：{error.message}</EmptyNote>}
       {!s && !error && <div className="grid gap-3"><Skeleton className="h-16" /><Skeleton className="h-40" /></div>}
       {s && (
@@ -42,6 +42,7 @@ export function SessionSheet({ id, objects, onClose }: { id: string | null; obje
 
           <SheetSection title="这次对话">
             <dl>
+              <ReadRow label="助理">{s.assistant?.name ?? '未归类'}</ReadRow>
               <ReadRow label="标题来源">{TITLE_FROM[s.title_from] ?? '—'}</ReadRow>
               {s.first && s.first !== s.title && <ReadRow label="第一句">{s.first}</ReadRow>}
               <ReadRow label="所在文件夹"><span className="break-all">{s.cwd || '—'}</span></ReadRow>
@@ -50,7 +51,7 @@ export function SessionSheet({ id, objects, onClose }: { id: string | null; obje
               <ReadRow label="产出">{s.outputs ? <Link className="text-primary hover:underline" to={`/outputs?session=${encodeURIComponent(s.id)}`}>{s.outputs} 个文件或图片</Link> : '没有记到写文件的动作'}</ReadRow>
               {s.resume && <ReadRow label="接着聊"><code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{s.resume}</code></ReadRow>}
             </dl>
-            <p className="mt-3 text-xs text-muted-foreground">{s.link ? `“在 ${s.tool_name} 里打开”用的是 ${s.tool === 'codex' ? 'codex://' : 'claude://'} 链接，要这台电脑装着${s.tool === 'codex' ? ' Codex' : ' Claude'} 桌面版。` : '这个对话不是在桌面版里开的，没有能直接跳回去的链接：到上面那个文件夹里，在终端运行“接着聊”那条命令。'}</p>
+            <p className="mt-3 text-xs text-muted-foreground">{s.demo ? '演示数据，没有对应的真实对话。' : s.link ? `“在 ${s.tool_name} 里打开”用的是 ${s.tool === 'codex' ? 'codex://' : 'claude://'} 链接，要这台电脑装着${s.tool === 'codex' ? ' Codex' : ' Claude'} 桌面版。` : '这个对话不是在桌面版里开的，没有能直接跳回去的链接：到上面那个文件夹里，在终端运行“接着聊”那条命令。'}</p>
           </SheetSection>
         </>
       )}

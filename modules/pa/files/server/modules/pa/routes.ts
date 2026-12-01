@@ -40,7 +40,10 @@ paRoutes.get('/progress', async (c) => {
   }))
 })
 paRoutes.post('/scan', async (c) => c.json(ok(await scan({ budgetMs: 8000, force: (await body(c) as { force?: boolean }).force === true }))))
-paRoutes.get('/sessions/:id', (c) => c.json(ok(getSession(c.req.param('id')))))
+paRoutes.get('/sessions/:id', (c) => {
+  const s = getSession(c.req.param('id'))
+  return c.json(ok({ ...s, assistant: sessionAssistants([s]).get(s.id) ?? null }))
+})
 paRoutes.post('/sessions/:id/read', (c) => c.json(ok(markRead(c.req.param('id'), '网页'))))
 paRoutes.post('/sessions/:id/status', async (c) => c.json(ok(setStatus(c.req.param('id'), ((await body(c)) as { status?: string | null }).status ?? null, '网页'))))
 paRoutes.post('/sessions/:id/object', async (c) => c.json(ok(setObject(c.req.param('id'), ((await body(c)) as { path?: string | null }).path ?? null, '网页'))))
