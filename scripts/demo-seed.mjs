@@ -34,9 +34,9 @@ const safe = (rel) => {
   return p
 }
 const manifest = safe('工作台/演示/manifest.json')
-const VERSION = 'ranjie-v2'
+const VERSION = 'ranjie-v3'
 const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
-if (previous && !['ranjie-v1', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
+if (previous && !['ranjie-v1', 'ranjie-v2', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
 if (previous?.complete && previous.version === VERSION) {
   console.log(readFileSync(manifest, 'utf8')); console.log('已灌过同一版，未重复写入。'); process.exit(0)
 }
@@ -81,16 +81,27 @@ setting('xhs_name', '山野小铺')
 run("UPDATE inbox SET done_at=:at,result='演示包升级：旧待处理条目已收起' WHERE done_at IS NULL", { at: DAY+'T09:00:00+08:00' })
 // 先记未完成状态；中断后可重跑，不能误认为旧 v1 仍然完整。
 put('工作台/演示/manifest.json', JSON.stringify({ demo:true, version:VERSION, complete:false, previous_version:previous?.version ?? null, backup },null,2)+'\n')
-put('知识库档案.md', `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 助理 | 演示资料/助理 |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 演示资料/收件箱 |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=进行中；收尾=进行中；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n| 作品 | 13-作品 | 已确认 | *.md | 名称 | 状态 | |\n| 小红书账号 | 02-关于我/小红书账号 | 已确认 | *.md | 名称 | 状态 | |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`)
+put('知识库档案.md', `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 小红书账号 | 02-关于我/小红书账号 |\n| 小红书稿件 | 13-作品 |\n| 助理 | 演示资料/助理 |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 演示资料/收件箱 |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=进行中；收尾=进行中；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`)
 put('02-关于我/USER.md', `---\n类型: 我的档案\n更新: ${DAY}\n确认: 已确认\n示例: 是\n---\n## 我是谁，做什么生意\n然姐（许然），同时经营山野小铺和麦穗烘焙。\n## 现在最看重的两三件事\n知道哪些事等我决定；让两边团队各有负责人。\n## 我的边界：不做什么、哪些不要碰\n不把待确认需求写成对外承诺。\n## 我的说话习惯\n先说结果和需要我决定的事，语气自然。\n`)
 put('04-客户/远山科技.md', `---\n类型: 客户\n名称: 远山科技\n阶段: 方案中\n联系人: 王姐\n更新: ${DAY}\n确认: 已确认\n示例: 是\n---\n## 当前判断与下一步\n80份年货团购需求已提出，预算与交期待确认，尚未签约。\n## 往来记录\n- 2026-12-08｜电话｜王姐询问少糖曲奇能否搭配。\n`)
 const { createProject, updateProject } = await imp('server/services/projects.ts')
 const { createTodo, createEvent } = await imp('server/services/schedule.ts')
 const sessions = []; const dispatch = []; const ids = []
 const iso = (day, hm = '09:20') => new Date(`${day}T${hm}:00+08:00`).toISOString()
-const usage = (factor) => Array.from({ length: 21 }, (_, i) => { const day = new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0,10); return { day, fresh: (12000 + (i % 4) * 3500) * factor, cached: (60000 + (i % 5) * 13000) * factor, output: (1800 + (i % 3) * 450) * factor } })
+// 稳定的虚构差异：每条对话有独立量级和每日波动，重灌可复现。
+const usage = (factor, seed) => Array.from({ length: 21 }, (_, i) => {
+  const day = new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0,10)
+  return { day, fresh: Math.round((12000 + ((i+seed)%4)*3500)*factor), cached: Math.round((60000 + ((i*seed)%5)*13000)*factor), output: Math.round((1800 + ((i+seed)%3)*450)*factor) }
+})
 const dayAgo = (n) => new Date(Date.parse(DAY+'T12:00:00Z') - n*864e5).toISOString().slice(0,10)
-const session = (id, title, cwd, state, factor, outputs = [], tool = 'codex', day = DAY) => ({ id: `${tool}:${id}`, tool, title, cwd, status: state, started_at: iso('2026-11-19', '08:00'), last_at: iso(day, state === '进行中' ? '09:29' : '09:15'), usage: usage(factor).filter(u => u.day <= day), outputs })
+const session = (id, title, cwd, state, factor, outputs = [], tool = 'codex', explicitDay) => {
+  const seed = sessions.length + 1
+  const day = explicitDay ?? (state === '进行中' ? DAY : dayAgo([0,1,2,4][seed%4]))
+  // 进行中的对话在今天最近 10 分钟；其他对话分散到不同日期和时刻。
+  const time = day === DAY ? state === '进行中' ? `09:${22+seed%8}` : `08:${String(seed*7%60).padStart(2,'0')}` : `${10+seed%9}:${String(seed*11%60).padStart(2,'0')}`
+  const scale = [0.035,0.13,0.42,1.1,2.7,6.4,0.28][seed%7] * (1+seed/53)
+  return { id: `${tool}:${id}`, tool, title, cwd, status: state, started_at: iso('2026-11-19','08:00'), last_at: iso(day,time), usage: usage(factor*scale,seed).filter(u => u.day <= day), outputs }
+}
 for (const [i, p] of projects.entries()) {
   const [team, name, status, owner, due, current, next, logs, out1, out2] = p
   const path = `06-在办的事/${team}/${name}.md`; const workdir = safe(`演示资料/项目工作/${name}`)
