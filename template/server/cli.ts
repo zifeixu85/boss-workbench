@@ -1,3 +1,4 @@
+import { AUTOMATIONS_HELP, isAutomationCommand, runAutomationsCli } from './jobs/registry-cli.ts'
 // 给 Codex 用的命令行：和网页走同一套业务规则，不直接写 SQL。
 // 在知识库根目录运行：node 工作台/程序/server/cli.ts <命令> [参数]
 // 加 --json 输出机器可读结果。所有写入都记在“最近改动”里，操作人记为 Codex。
@@ -94,6 +95,8 @@ ${CALENDAR_HELP}
 
 ${JOBS_HELP}
 
+${AUTOMATIONS_HELP}
+
 ${ASSISTANT_HELP}
 大客户（客户详情加深，E5）
   materials                          知识库收件箱里的新材料：是谁的、提取过没有
@@ -128,6 +131,10 @@ if (isAssistantCommand(process.argv.slice(2))) {
 // 日历来源的命令（calendar- 开头）交给 calendar/cli.ts（公共，2026-10-27）
 if (isCalendarCommand(process.argv.slice(2))) {
   try { process.exit(await runCalendarCli(process.argv.slice(2))) } catch (err) { console.error(`没办成：${(err as Error).message}`); process.exit(1) }
+}
+
+if (isAutomationCommand(process.argv.slice(2))) {
+  try { process.exit(await runAutomationsCli(process.argv.slice(2))) } catch (err) { console.error(`没办成：${(err as Error).message}`); process.exit(1) }
 }
 
 // 定时任务的命令（jobs、job- 开头）交给 jobs/cli.ts（公共，2026-10-18）

@@ -1,3 +1,4 @@
+import { automationList, registerAutomation, recordAutomation } from './jobs/registry.ts'
 // /api 下的接口。统一返回 { ok, data } 或 { ok:false, error }
 // 公共接口写在这里；3 个业务模块各自的接口在 modules/<模块>/routes.ts，挂在 /api/crm、/api/biz、/api/data 下；装进来的模块的接口挂在 /api/m/<模块编号>/ 下（index.ts）。
 import { unifiedObject } from './services/object-detail.ts'
@@ -120,3 +121,7 @@ routes.route('/biz', bizRoutes)
 routes.route('/data', dataRoutes)
 routes.route('/reminders', reminderRoutes) // 提醒（公共，2026-10-12）
 routes.route('/calendar', calendarRoutes) // 日历来源与同步（公共，2026-10-27）
+
+routes.get('/automations', async (c) => c.json(ok(await automationList())))
+routes.post('/automations/register', async (c) => c.json(ok(registerAutomation(await body(c), WEB))))
+routes.post('/automations/:id/runs', async (c) => c.json(ok(recordAutomation(c.req.param('id'), await body(c), WEB))))

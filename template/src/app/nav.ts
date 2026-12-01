@@ -70,6 +70,7 @@ const CORE_NAV: NavItem[] = [
   { key: 'ch-store', to: '/channel/store', label: '门店', icon: Store, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('store'), tone: 'warn', countedIn: 'biz' },
 
   // 数据源与导入：经营的数（和装进来的模块登记的导入目标）都从这里进来，单独一个“数据”分区（2026-10-13 定，不再挂在经营下面）
+  { key: 'automations', to: '/automations', label: '自动任务', icon: History, section: '我的助理', module: 'settings' },
   { key: 'sources', to: '/sources', label: '数据源', icon: Database, section: '数据', module: 'data', badge: (o) => o.alerts?.filter((a) => a.module === 'data').length || undefined, tone: 'warn' },
   {
     key: 'imports', to: '/imports', label: '导入', icon: FileUp, section: '数据', module: 'data',

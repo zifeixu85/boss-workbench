@@ -24,11 +24,14 @@ export const CORE_READ = {
   'biz-report': ['biz', '经营早报（默认最新一份）'],
   'biz-anomalies': ['biz', '现在的经营异常和处理状态'],
   reminders: ['reminders', '提醒：现在有哪些、读没读'],
+  automations: ['settings', '自动任务登记：所有来源的规则、范围、最近运行、异常、下一次及 Token，只读展示，不执行'],
   jobs: ['settings', '定时任务：几点跑、今天跑了没'],
   'calendar-status': ['tasks', '日历来源：接的是哪种、最后同步时间'],
 } as const satisfies CommandTable
 
 export const CORE_WRITE = {
+  'automation-register': ['settings', '登记或替换自动任务规则（--file JSON），不改变外部执行方'],
+  'automation-record': ['settings', '登记一次运行结果（编号 --file JSON），run_key 去重，不执行任务'],
   'todo-add': ['tasks', '加一条待办（谁做、哪天前）'],
   'todo-set': ['tasks', '改待办：状态、截止、谁做'],
   'event-add': ['tasks', '加一条日程'],

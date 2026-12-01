@@ -7,6 +7,7 @@ import { page, gate } from './pages'
 import { MODULE_ROUTES } from './modules.routes.gen'
 
 // 公共
+const Automations = page(() => import('@/features/automations/AutomationsPage'))
 const Today = page(() => import('@/features/today/TodayPage'))
 const Calendar = page(() => import('@/features/calendar/CalendarPage'))
 const Todos = page(() => import('@/features/todos/TodosPage'))
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
       { path: 'clients/:id', element: gate('clients', <ClientPage />) },
       { path: 'biz', element: gate('biz', <BizSummary />) },
       { path: 'channel/:id', element: gate('biz', <Channel />) },
+      { path: 'automations', element: gate('settings', <Automations />) },
       { path: 'sources', element: gate('data', <Sources />) },
       { path: 'imports', element: gate('data', <Imports />) },
       { path: 'imports/history', element: gate('data', <ImportHistory />) },

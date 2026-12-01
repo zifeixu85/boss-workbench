@@ -91,6 +91,8 @@ export type HomeStat = { label: string; value: number; display?: string; unit?: 
 
 /** server.hooks 导出的东西。每一项都可以不写；模块开关收起来时，核心不调它们 */
 export type ModuleHooks = {
+  /** 已登记对话的计数，供自动任务复用；不读取正文。 */
+  sessionTokenUsage?: (ids: string[]) => import('../shared/token-usage.ts').TokenUsage
   /** 模块给已有对象类型加页签 / 小卡；数据内容按知识库登记的小节取。 */
   objectDetails?: (ref?: import('../shared/object-detail.ts').ObjectRef) => import('../shared/object-layout.ts').DetailExtension[]
   /** 补充同一个对象的知识库内容、对话与文件；不读取数据库业务记录。 */
