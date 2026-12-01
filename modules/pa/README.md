@@ -103,4 +103,4 @@ node server/cli.ts pa-scan                                             # 第一�
 - 安装包注册了 workbuddy 协议，但未确认公开的按会话唤起参数；详情不显示“在 WorkBuddy 里打开”，演示同样不显示。
 - 豆包工作 2.38.3 的 `sdk_storage/<账号目录>/messages.db`、`im.db` 等副本无 SQLite 明文头，普通 SQLite 报 `file is not a database`。未确认可可靠读取的会话元信息、官方历史导出 API/CLI 或 Windows 索引位置，暂不接入，也不添加空筛选。调研依据与缺口见 [本机来源调查](../../references/WorkBuddy与豆包工作本机来源.md)。
 
-升级：先停止实例；用新模板 `upgrade.mjs --app <程序目录> --modules <本仓库>/modules --check` 预演，再按原升级流程执行。仅升级 PA 可在程序目录执行 `node scripts/module.mjs update pa --from <本仓库>/modules/pa`，自动迁移添加 source_status；无需清库。配套发行核心 0.5.12、PA 0.8.0、演示包 ranjie-v4。
+升级：先停止实例；用新模板 `upgrade.mjs --app <程序目录> --modules <本仓库>/modules --check` 预演，再按原升级流程执行。仅升级 PA 可在程序目录执行 `node scripts/module.mjs update pa --from <本仓库>/modules/pa`，自动迁移添加 source_status；无需清库。配套发行核心 0.5.13、PA 0.8.0、演示包 ranjie-v4。

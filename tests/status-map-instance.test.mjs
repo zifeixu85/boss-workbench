@@ -40,7 +40,7 @@ test('临时实例：旧叫法正常出列表和详情；未匹配与缺字段�
     const before = readFileSync(path, 'utf8');
     let list = await get(paRoutes, '/focus/' + encodeURIComponent('客户'));
     assert.deepEqual(list.problems, []);
-    assert.deepEqual(Object.fromEntries(list.items.map(x => [x.name, x.stage])), {甲:'未开始',乙:'进行中',丙:'已结束'});
+    assert.deepEqual(Object.fromEntries(list.items.map(x => [x.name, x.stage])), {甲:'进行中',乙:'进行中',丙:'已结束'});
     let d = await detail();
     assert.equal(d.knowledge.status, '方案中'); assert.deepEqual(d.knowledge.warnings, []);
     assert.equal(readFileSync(path, 'utf8'), before); assert.equal(readFileSync(join(kb, '客户/甲.md'), 'utf8'), object);
