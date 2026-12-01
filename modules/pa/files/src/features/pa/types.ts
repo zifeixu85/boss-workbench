@@ -1,3 +1,4 @@
+import type { TokenUsage } from '@shared/token-usage'
 // 接口返回的数据形状（服务端在 server/modules/pa/）
 export type FocusClass = { name: string; folder: string; statuses: string[]; fields: string[]; links: string[]; icon: string; rename: Record<string, string>; confirmed: boolean
   /** 每个叫法归哪个阶段（未开始、进行中、已结束）；空的是不分阶段的类 */
@@ -11,6 +12,7 @@ export type FocusList = { class: FocusClass; items: ObjectRow[]; counts: Record<
 
 export type SessionStatus = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完'
 export type Session = {
+  token_usage?: TokenUsage
   id: string; tool: string; tool_name: string; kind: string; title: string; title_from: string; first: string; cwd: string; folder: string
   started_at: string; last_at: string; turns: number; status: SessionStatus; why: string; inferred: boolean; manual: boolean
   object: { path: string; name: string; type: string; by: string } | null
@@ -115,14 +117,16 @@ export type AssistantBase = {
 }
 export type AssistantUsage = { today: number; d7: number; d30: number }
 export type AssistantWork = { id: string; kind: string; title: string; status: string; by: string[]; at: string; to: string }
-export type AssistantCard = AssistantBase & { works: number; recent: { id: string; title: string; status: SessionStatus; last_at: string } | null; sessions: number; usage: AssistantUsage; file_problems: number }
-export type AssistantList = { base: string; exists: boolean; assistants: AssistantCard[]; unmatched: number; colleagues: boolean; problems: string[]; note: string
+export type AssistantCard = AssistantBase & { token_usage: TokenUsage; works: number; recent: { id: string; title: string; status: SessionStatus; last_at: string } | null; sessions: number; usage: AssistantUsage; file_problems: number }
+export type AssistantList = {
+  unclassified_usage: TokenUsage; base: string; exists: boolean; assistants: AssistantCard[]; unmatched: number; colleagues: boolean; problems: string[]; note: string
   /** 花名册：哪份文件（旧名同事清单也认）、有几位 */
   roster: { path: string | null; count: number; old: boolean }
   /** 不用了的助理（文件夹留着）：收在页面最下面 */
   retired: { key: string; name: string; avatar: string; duty: string; day: string; why: string }[] }
 export type Dispatch = { basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
 export type AssistantDetail = AssistantBase & {
+  token_usage: TokenUsage
   retired: boolean; stopped: { name: string; day: string; why: string } | null
   files: { name: string; path: string; call: string; problems: string[] }[]; folder_problems: string[]
   sessions: { id: string; title: string; status: SessionStatus; why: string; last_at: string; started_at: string; link: string | null; by: string; outputs: number; object: Session['object'] }[]

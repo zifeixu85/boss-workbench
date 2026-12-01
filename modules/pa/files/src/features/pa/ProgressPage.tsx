@@ -1,3 +1,4 @@
+import { TokenUsageView } from '@/components/token-usage'
 // 进展：本机所有 AI 对话做到哪了。只读本机的对话记录；状态是推断的（页面上写明），可以手动改，改动只记在工作台里。
 // 状态页签写进地址栏（?status=）；点一行在右侧抽屉看这次对话（?s=<编号>）。
 import { useEffect } from 'react'
@@ -61,6 +62,7 @@ export default function ProgressPage() {
       {head}
       <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {pulse ? <><ProgressStats p={pulse} waiting={data.sessions.filter((s) => s.status === '在等我').length} /><ProgressCharts p={pulse} /></> : <Skeleton className="h-28" />}
+        <p className="text-xs text-muted-foreground">用量含缓存读取，输出含推理；累计为本机已收录记录，最近 7 天含今天，来源分开计。</p>
         <UsagePanel focus={sp.get('view') === 'usage'} />
         {/* 页签和筛选一行放下（2026-11-26 A梦：“容易换行”）：宽屏三个下拉跟在页签右边；窄了（含 Codex 右边面板）收成一个“筛选”按钮，不半行悬着 */}
         <div className="flex min-w-0 items-center gap-2">
@@ -99,6 +101,7 @@ function Row({ s, onOpen }: { s: Session; onOpen: () => void }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14.5px] font-medium">{s.title}</span>
         <span className="mt-0.5 block truncate text-xs text-muted-foreground">{s.assistant && <>{s.assistant.avatar ? `${s.assistant.avatar} ` : ''}{s.assistant.name} · </>}<span className={s.object ? 'font-medium text-primary' : ''}>{s.object?.name ?? '未归类'}</span> · {s.tool_name}{s.kind !== '对话' ? ` · ${s.kind}` : ''} · {when(s.last_at)} · {s.folder}{s.outputs ? ` · 产出 ${s.outputs} 个` : ''}</span>
+        {s.token_usage ? <span className="mt-1 block"><TokenUsageView usage={s.token_usage} compact /></span> : <span className="mt-1 block text-xs text-muted-foreground">累计 / 最近 7 天 Token：尚无计数记录</span>}
       </span>
       <SessionBadge s={s} />
     </button>

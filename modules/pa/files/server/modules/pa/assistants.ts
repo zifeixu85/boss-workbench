@@ -1,6 +1,8 @@
 // 助理页的数据（约定 11.11，2026-11-27 A梦 定）：一张助理清单，点进去是这个助理自己的页（定位、档案、做了哪些事、用量、常驻对话）。
 // 属性读 IDENTITY 开头的固定项，缺的用花名册（约定 11.12 改的名，旧名“同事清单”也认）那一行补；两处不一致以 IDENTITY 为准，页面上说一句。
 // 对话归到哪个助理见 assistant-parse.ts 的 matchAssistant；用量按归到的对话加总（估的：只算这台电脑上的对话记录）。只读，不改文件。
+import { scopedUsage, USAGE_NOTE } from './scoped-usage.ts'
+import type { TokenUsage } from '../../../shared/token-usage.ts'
 import { archiveFiles } from './archive-files.ts'
 import { join } from 'node:path'
 import { all, ROOT } from '../../db.ts'
@@ -34,7 +36,7 @@ export type AssistantCard = Assistant & {
   works: number
   folder: string; thread: string; mismatch: string[]
   recent: { id: string; title: string; status: string; last_at: string } | null
-  sessions: number; usage: Usage; file_problems: number
+  sessions: number; usage: Usage; token_usage: TokenUsage; file_problems: number
 }
 export type SessionLink = { key: string; name: string; avatar: string; by: MatchBy }
 
@@ -133,6 +135,7 @@ const fileProblems = (r: Role | undefined) => (r ? r.problems.length + r.files.r
 /** 助理清单：每个助理一张卡 */
 export function assistantList() {
   const loaded = loadAssistants()
+  const consumption = scopedUsage()
   const sessions = listSessions({ days: 30 })
   const links = sessionAssistants(sessions, loaded)
   const dock = dockThreads()
@@ -140,7 +143,7 @@ export function assistantList() {
   const cards: AssistantCard[] = loaded.list.filter((a) => !a.retired).map(({ role, retired: _r, stopped: _s, ...a }) => {
     const mine = sessions.filter((s) => links.get(s.id)?.key === a.key)
     const r = mine[0]
-    return { ...a, recent: r ? { id: r.id, title: shown(r, dock), status: r.status, last_at: r.last_at } : null, sessions: mine.length, usage: usageOf(mine.map((s) => s.id)), file_problems: fileProblems(role), works: worksFor(works, a.name).length }
+    return { ...a, recent: r ? { id: r.id, title: shown(r, dock), status: r.status, last_at: r.last_at } : null, sessions: mine.length, usage: usageOf(mine.map((s) => s.id)), token_usage: consumption.assistants.find((x) => x.key === a.key)!.usage, file_problems: fileProblems(role), works: worksFor(works, a.name).length }
   })
   const unmatched = sessions.filter((s) => !links.has(s.id)).length
   const chiefs = cards.filter((c) => c.chief).length
@@ -155,13 +158,15 @@ export function assistantList() {
       ...(chiefs > 1 ? [`总协调只能有一个，现在有 ${chiefs} 个写了“总协调: 是”`] : []),
       ...loaded.colleagues.filter((c) => !cards.some((a) => a.name === c.name)).map((c) => `花名册里的“${c.name}”在助理文件夹里没找到`),
     ],
-    note: '对话按标题、第一句、常驻对话和派单记录认是哪个助理的，认不出的不算；用量是这些对话在这台电脑上的记录加起来，估的。',
+    unclassified_usage: consumption.unclassified.assistant,
+    note: USAGE_NOTE + ' 用量只认花名册常驻对话和派单记录的明确归属；没归类单列。',
   }
 }
 
 /** 一个助理自己的页 */
 export function assistantDetail(key: string) {
   const loaded = loadAssistants()
+  const consumption = scopedUsage()
   const a = loaded.list.find((x) => x.key === key)
   if (!a) throw new NotFound(`没有“${key}”这个助理`)
   const sessions = listSessions({ days: 30 })
@@ -181,8 +186,10 @@ export function assistantDetail(key: string) {
     sessions: mine,
     dispatch: a.chief ? dispatchOf(loaded.list) : [],
     works: worksFor(allWorks(), a.name).slice(0, 50),
-    usage: usageOf(mine.map((s) => s.id)),
+    usage: usageOf(mine.map((s) => s.id)), token_usage: consumption.assistants.find((x) => x.key === a.key)!.usage,
     resident: resident ? { id: resident.id, title: resident.title, link: resident.link } : null,
     note: '这里只看。想改它的设定，在 Codex 里说“改一下<名字>的……”，或打开知识库原文。用量是归到它的对话在这台电脑上的记录加起来，估的。',
   }
 }
+
+export function usageRegistry() { const loaded = loadAssistants(); return { assistants: loaded.list.map((a) => ({ key: a.key, name: a.name, thread: a.thread })), dispatch: dispatchOf(loaded.list) } }

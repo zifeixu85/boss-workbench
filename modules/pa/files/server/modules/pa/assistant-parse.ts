@@ -19,7 +19,7 @@ export type Assistant = {
 }
 export type AssistantKey = { key: string; name: string; avatar: string; thread: string; chief: boolean }
 export type Colleague = { avatar: string; name: string; path: string; duty: string; owns: string; notOwns: string; call: string; thread: string }
-export type Dispatch = { basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
+export type Dispatch = { assistant?: string; thread?: string; project?: string; basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
 export type MatchBy = '常驻对话' | '标题' | '第一句' | '派单记录' | '工作台对话栏'
 
 const FIELDS = ['头像', '职责', '管什么', '不管什么', '怎么叫', '能做什么', '总协调'] as const
@@ -122,7 +122,7 @@ export function parseRetired(md: string): { name: string; day: string; why: stri
 export function parseDispatch(md: string): Dispatch[] {
   return table(md).filter((r) => r['什么事'] || r['交给谁']).map((r) => {
     const stage = r['到哪一档'] ?? ''
-    return { day: r['哪天'] ?? '', what: unlink(r['什么事'] ?? ''), to: titleKey(unlink(r['交给谁'] ?? '')), done: r['做完怎么算'] ?? '', stage, note: r['备注'] ?? '', open: !CLOSED.includes(stage) }
+    return { assistant: r['助理'] ?? '', thread: r['对话编号'] || r['对话'] || '', project: (r['项目'] ?? '').replace(/^\[\[|\]\]$/g, '').split('|')[0], day: r['哪天'] ?? '', what: unlink(r['什么事'] ?? ''), to: titleKey(unlink(r['交给谁'] ?? '')), done: r['做完怎么算'] ?? '', stage, note: r['备注'] ?? '', open: !CLOSED.includes(stage) }
   })
 }
 

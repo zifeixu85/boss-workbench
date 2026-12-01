@@ -1,3 +1,4 @@
+import { TokenUsageView } from '@/components/token-usage'
 import { ObjectDetailTabs } from '@/components/object-detail-tabs'
 import { healthCards } from './health-cards'
 import { agendaItems, countedTabs } from './detail-counts'
@@ -92,5 +93,5 @@ export function ObjectBody({ d }: { d: UnifiedObject }) {
     '客户业务': <>{crm ? <details className="mb-6 rounded-xl border p-3"><summary className="cursor-pointer text-sm">客户业务资料、订单与关怀</summary><div className="mt-4 grid gap-5"><ClientOverview d={crm} /><ClientOrders d={crm} /><ClientCareTab d={crm} /></div></details> : crmQuery.error ? <Failed message={crmQuery.error.message} onRetry={() => crmQuery.refetch()} /> : c?.kind === 'client' ? <Skeleton className="h-20" /> : <Empty>没有客户业务资料。</Empty>}</>,
     '来源': <><SheetSection title="文件">{k?.files.length ? <ul className="grid gap-2 text-sm">{k.files.map((f, i) => <li key={i}>{f.path ? <Link className="text-primary underline" to={embed(`/kb?path=${encodeURIComponent(f.path)}`)}>{f.name}</Link> : f.to ? <Link className="text-primary underline" to={embed(f.to)}>{f.name}</Link> : <KbInline text={f.name} basePath={k.path} />}{f.note && <span className="ml-2 text-xs text-muted-foreground">{f.note}</span>}</li>)}</ul> : <Empty>还没有关联文件。</Empty>}</SheetSection></>,
   }
-  return <div className="@container min-w-0">{notices}<ObjectDetailTabs cards={healthCards(d)} tabs={tabs} renderSection={(key) => sections[key] ?? <SheetSection title={key.replace(/^字段[:：]/, '')}>{d.sections[key] ? <Markdown source={d.sections[key]} basePath={k?.path} /> : <Empty>这一节还没有记录。在知识库里补上后，这里会跟着更新。</Empty>}</SheetSection>} /></div>
+  return <div className="@container min-w-0">{notices}{k?.token_usage && <div className="mb-4 rounded-xl border bg-card p-3"><TokenUsageView usage={k.token_usage} /></div>}<ObjectDetailTabs cards={healthCards(d)} tabs={tabs} renderSection={(key) => sections[key] ?? <SheetSection title={key.replace(/^字段[:：]/, '')}>{d.sections[key] ? <Markdown source={d.sections[key]} basePath={k?.path} /> : <Empty>这一节还没有记录。在知识库里补上后，这里会跟着更新。</Empty>}</SheetSection>} /></div>
 }

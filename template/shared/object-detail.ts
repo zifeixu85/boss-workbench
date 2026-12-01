@@ -1,9 +1,11 @@
+import type { TokenUsage } from './token-usage.ts'
 import type { ObjectLayout } from './object-layout.ts'
 /** 对象详情的跨模块只读协议。模块补充知识库、对话与文件；核心补业务数据。 */
 export type ObjectRef = { kind?: 'project' | 'client'; id?: string; path?: string }
 export type ObjectTimeline = { id: string; at: string; text: string; source: string; basePath?: string; to?: string; pending?: boolean }
 export type ObjectFile = { name: string; path?: string; to?: string; note?: string }
 export type KnowledgeObject = {
+  token_usage?: TokenUsage
   path: string; name: string; type: string; status: string; updated: string; fields: Record<string, string>
   sectionNames?: Record<string, string>
   now: string; next: { text: string; done: boolean; checkbox?: boolean }[]; timeline: ObjectTimeline[]; files: ObjectFile[]; warnings: string[]

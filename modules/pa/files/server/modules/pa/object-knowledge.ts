@@ -12,6 +12,7 @@ export function objectKnowledge(path: string): KnowledgeObject | null {
   const o = d.object
   const read = readObjectParts(o.path)
   return {
+    token_usage: d.token_usage,
     path: o.path, name: o.name, type: d.class.name, status: o.status, updated: o.updated, fields: o.fields,
     sectionNames: read.sectionNames, now: o.now, next: o.next, warnings: [...o.warnings, ...o.missing.map((s) => `文件开头没写${s}`)],
     timeline: d.timeline.map((t, i) => ({ id: `${t.kind}:${i}`, at: t.at, text: t.title, source: t.kind === 'AI' ? `AI · ${t.sub}` : t.sub || '知识库往来', basePath: t.kind === 'AI' ? o.path : o.logPath ?? o.path, pending: t.pending, ...(t.session ? { to: `/progress?s=${encodeURIComponent(t.session)}` } : {}) })),

@@ -1,5 +1,6 @@
 // “我关注的”：知识库档案里有几类就出几页；每页一个列表，点开是这个对象的详情——现在、下一步、时间线（人做的和 AI 做的放一起）、相关文件、相关对话。
 // 都从知识库文件现读，不存进数据库；工作台不改这些文件。
+import { scopedUsage } from './scoped-usage.ts'
 import { NotFound } from '../../services/common.ts'
 import { allObjects, findObject, focusClasses, objectsOf } from './kb.ts'
 import { listSessions, type SessionView } from './store.ts'
@@ -65,6 +66,7 @@ export function focusObject(path: string) {
     .map((x) => ({ path: x.object.path, name: x.object.name, type: x.cls.name, to: `/focus/${encodeURIComponent(x.cls.name)}?o=${encodeURIComponent(x.object.path)}` }))
   return {
     class: cls, object: { ...o, status: shown(cls, o.status), fields_shown: cls.fields.map((k) => ({ key: k, value: fieldOf(o, k) })) },
+    token_usage: scopedUsage().projects.find((p) => p.key === o.path)?.usage,
     timeline, sessions, files: files.items, files_total: files.total, links, backlinks,
     kb_files: kbFiles([o.path, ...(o.logPath ? [o.logPath] : []), ...o.source, ...o.sources]),
   }

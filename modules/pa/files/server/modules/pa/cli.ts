@@ -10,6 +10,7 @@ import { listOutputs } from './outputs.ts'
 import { initReportTemplate, registerReport, reportTemplate, reportView, templateHelp, weekData } from './reports.ts'
 import { periodOf, REPORT_KINDS, type ReportKind as Kind } from './report-parse.ts'
 import { scan, scannedAt, sources } from './scan.ts'
+import { scopedUsage } from './scoped-usage.ts'
 import { usage } from './usage.ts'
 import { tokenText, USAGE_RANGES, type UsageRange } from './usage-calc.ts'
 import type { ReportKind } from './report-parse.ts'
@@ -26,7 +27,7 @@ const HELP = `  pa [--json]                           个人助理一览：我�
   pa-reports [--kind 周报] [--period 2026-W48] [--json]   读这期报告原文。另看本机已收录的所有项目，加 --stats local
   pa-roles [--json]                     总助、内容助理、分身、合伙人的角色文件齐不齐、哪天更新的
   pa-check [--json]                     知识库检测：现在能用的页面、要先做升级检查才能用的页面（各缺什么）、下一步说哪一句
-  pa-usage [--range today|7d|30d] [--json]   AI 用量：这台电脑上 Codex 对话用了多少 token（新算的、缓存、输出分开），Codex 自己记的额度；Claude Code 的单独一行
+  pa-usage [--by assistant|project|session --key 编号] [--range today|7d|30d] [--json]   AI 用量：这台电脑上 Codex 对话用了多少 token（新算的、缓存、输出分开），Codex 自己记的额度；Claude Code 的单独一行
   pa-week [--kind 周报] [--period 2026-W48] [--json]   本机已收录的所有项目在这一期的数：对话、做完、在等你、产出、token、连续天数、占比，按天、按小时、按对象
   pa-report-template [--kind 周报] [--json]   报告模板：每种报告有哪几节、每节用哪种块和数据、写错的地方（还会列出能用的块和数据名）
   pa-report-template-init               把默认报告模板写进知识库的报告文件夹，让老板在对话里改（已经有了不覆盖）
@@ -42,7 +43,7 @@ const local = (iso: string) => { const d = new Date(iso); const p = (n: number) 
 async function runCli(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv
   const { values: o, positionals: a } = parseArgs({ args: rest, allowPositionals: true, options: {
-    json: { type: 'boolean' }, status: { type: 'string' }, days: { type: 'string' }, all: { type: 'boolean' }, kind: { type: 'string' }, period: { type: 'string' },
+    by: { type: 'string' }, key: { type: 'string' }, json: { type: 'boolean' }, status: { type: 'string' }, days: { type: 'string' }, all: { type: 'boolean' }, kind: { type: 'string' }, period: { type: 'string' },
     force: { type: 'boolean' }, read: { type: 'boolean' }, object: { type: 'string' },
     now: { type: 'string' }, next: { type: 'string', multiple: true }, done: { type: 'string', multiple: true }, log: { type: 'string' }, channel: { type: 'string' },
     confirm: { type: 'string' }, stats: { type: 'string' }, range: { type: 'string' }, init: { type: 'boolean' },
@@ -128,6 +129,16 @@ async function runCli(argv: string[]): Promise<number> {
     case 'pa-usage': {
       const range = (USAGE_RANGES.some((r) => r.key === o.range) ? o.range : '7d') as UsageRange
       if (o.range && range !== o.range) throw new Error(`--range 只能是 ${USAGE_RANGES.map((r) => r.key).join("、")}`)
+      if (o.by) {
+        if (!['assistant', 'project', 'session'].includes(o.by)) throw new Error('--by 只能是 assistant、project、session')
+        const u = scopedUsage()
+        const items = o.by === 'assistant' ? u.assistants : o.by === 'project' ? u.projects : u.sessions.map((s) => ({ key: s.id, name: s.title || s.id, usage: s.usage }))
+        const selected = o.key ? items.filter((x) => x.key === o.key) : items
+        if (o.key && !selected.length) throw new Error('没有这个归属编号')
+        const missing = o.by === 'assistant' ? u.unclassified.assistant : o.by === 'project' ? u.unclassified.project : null
+        const line = (x: { name: string; usage: typeof u.total }) => `${x.name}：${x.usage.sources.map((s) => `${s.name} 累计 ${s.total} / 最近 7 天 ${s.d7} Token`).join('；')}`
+        return print({ by: o.by, items: selected, unclassified: missing, note: u.note }, [...selected.map(line), ...(missing ? [line({ name: '没归类', usage: missing })] : []), u.note].join('\n'))
+      }
       const u = usage(range)
       const w = (n: number) => { const t = tokenText(n); return `${t.value}${t.unit}` }
       return print(u, [`${u.label}（${u.from === u.to ? u.to : `${u.from} — ${u.to}`}）Codex 一共 ${w(u.total.all)} token：新算的输入 ${w(u.total.fresh)}，缓存命中 ${w(u.total.cached)}${u.cachedShare !== null ? `（占输入 ${u.cachedShare}%）` : ''}，输出 ${w(u.total.output)}`,

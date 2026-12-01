@@ -1,3 +1,4 @@
+import { TokenUsageView } from '@/components/token-usage'
 // 一个助理自己的页（约定 11.11，2026-11-27 A梦：“点他的 SOUL 文件就不应该跳转了，而是在这里直接能看到，包括他消耗了多少 token，
 // 大概做了哪些事情，他的定位是什么”）。都在页内看：定位、档案（IDENTITY、SOUL、MEMORY 和文件夹里别的文件）、做了哪些事、用量、常驻对话。
 // 页面上不改：想改的给“在 Codex 里改”（复制一句话）和“看知识库原文”。
@@ -15,7 +16,7 @@ import { EmptyNote, Failed } from '@/components/chart-kit'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { kbLink, SessionBadge, when } from './parts'
-import { Avatar, tokens, useFillHeight } from './assistant-parts'
+import { Avatar, useFillHeight } from './assistant-parts'
 import { archiveGroups } from './archive-groups'
 import type { AssistantDetail } from './types'
 
@@ -69,13 +70,7 @@ export default function AssistantPage() {
               {a.legacy && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">它的 IDENTITY 开头还没写：{a.missing.join('、')}。跟总助说“把助理的头像、职责补齐”就行。</p>}
               {a.mismatch.length > 0 && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">和花名册对不上（以 IDENTITY 为准）：{a.mismatch.join('；')}</p>}
             </Panel>
-            <Panel title="用量" desc="按归属对话估算">
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {([['今日', a.usage.today], ['近 7 日', a.usage.d7], ['近 30 日', a.usage.d30]] as const).map(([l, n]) => { const t = tokens(n); return (
-                  <div key={l} className="rounded-lg bg-muted/50 px-2 py-2.5"><div className="num font-heading text-[20px] leading-none font-semibold">{t.value}<span className="ml-0.5 text-xs font-normal text-muted-foreground">{t.unit}</span></div><div className="mt-1 text-[11px] text-muted-foreground">{l} token</div></div>
-                ) })}
-              </div>
-            </Panel>
+            <Panel title="用量"><TokenUsageView usage={a.token_usage} /></Panel>
             <Panel title="常驻对话">
               {a.resident?.link ? <Button asChild variant="outline" className="w-full justify-between"><a href={a.resident.link}><span className="truncate">{a.resident.title}</span><ExternalLink /></a></Button>
                 : a.thread ? <EmptyNote>花名册里登记的是“{a.thread}”，这台电脑近 30 天没读到这个对话。</EmptyNote>

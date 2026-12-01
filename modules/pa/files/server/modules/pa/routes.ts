@@ -14,6 +14,7 @@ import { allObjects } from './kb.ts'
 import { DONE_HOURS, RUNNING_MIN, STALE_DAYS } from './status.ts'
 import type { ReportKind } from './report-parse.ts'
 import { kbCheck, kbCheckText } from './check.ts'
+import { scopedUsage } from './scoped-usage.ts'
 import { usage } from './usage.ts'
 import { assistantDetail, assistantList, sessionAssistants } from './assistants.ts'
 import type { UsageRange } from './usage-calc.ts'
@@ -32,8 +33,9 @@ paRoutes.get('/progress', async (c) => {
   const list = listSessions({ days: Number(c.req.query('days')) || 30, all: c.req.query('all') === '1' })
   // 每个对话归哪个助理（进展页的“按助理”筛选）
   const links = sessionAssistants(list)
+  const consumption = new Map(scopedUsage().sessions.map((s) => [s.id, s.usage]))
   return c.json(ok({
-    sessions: list.map((s) => ({ ...s, assistant: links.get(s.id) ?? null })), counts: statusCounts(list), scanned_at: scannedAt(), scanning, left: 0, errors: [], sources: sources(),
+    sessions: list.map((s) => ({ ...s, assistant: links.get(s.id) ?? null, token_usage: consumption.get(s.id) })), counts: statusCounts(list), scanned_at: scannedAt(), scanning, left: 0, errors: [], sources: sources(),
     rules: { running_min: RUNNING_MIN, stale_days: STALE_DAYS, done_hours: DONE_HOURS, scan_days: SCAN_DAYS },
     objects: allObjects().map((x) => ({ path: x.object.path, name: x.object.name, type: x.cls.name })),
   }))
@@ -71,6 +73,7 @@ paRoutes.get('/pulse', async (c) => {
 })
 
 // AI 用量：今日 / 近 7 日 / 近 30 日（只有数字）
+paRoutes.get('/usage/scopes', (c) => c.json(ok(scopedUsage())))
 paRoutes.get('/usage', async (c) => {
   scanSoon()
   const range = c.req.query('range')

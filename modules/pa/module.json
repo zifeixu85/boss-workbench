@@ -1,64 +1,208 @@
 {
   "id": "pa",
   "name": "个人助理",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
   "summary": "使用个人助理的工作台：一半按你关心的对象看（知识库“我关注的”有几类出几页），一半按 AI 做了什么看（进展、产出、报告、助理）。只读本机 Codex、Claude Code 的对话记录，只取标题、文件夹、时间和写文件的路径",
   "needs": [],
   "nav": [
-    { "key": "pa-roles", "to": "/roles", "label": "助理", "icon": "Bot", "section": "我的助理" },
-    { "key": "pa-progress", "to": "/progress", "label": "进展", "icon": "Activity", "section": "我的助理" },
-    { "key": "pa-outputs", "to": "/outputs", "label": "产出", "icon": "Images", "section": "我的助理" },
-    { "key": "pa-reports", "to": "/reports", "label": "报告", "icon": "FileBarChart", "section": "我的助理" }
+    {
+      "key": "pa-roles",
+      "to": "/roles",
+      "label": "助理",
+      "icon": "Bot",
+      "section": "我的助理"
+    },
+    {
+      "key": "pa-progress",
+      "to": "/progress",
+      "label": "进展",
+      "icon": "Activity",
+      "section": "我的助理"
+    },
+    {
+      "key": "pa-outputs",
+      "to": "/outputs",
+      "label": "产出",
+      "icon": "Images",
+      "section": "我的助理"
+    },
+    {
+      "key": "pa-reports",
+      "to": "/reports",
+      "label": "报告",
+      "icon": "FileBarChart",
+      "section": "我的助理"
+    }
   ],
   "pages": [
-    { "path": "focus/:name", "file": "src/features/pa/FocusPage.tsx" },
-    { "path": "progress", "file": "src/features/pa/ProgressPage.tsx" },
-    { "path": "outputs", "file": "src/features/pa/OutputsPage.tsx" },
-    { "path": "reports", "file": "src/features/pa/ReportsPage.tsx" },
-    { "path": "roles", "file": "src/features/pa/RolesPage.tsx" },
-    { "path": "roles/:key", "file": "src/features/pa/AssistantPage.tsx" },
-    { "path": "kb-check", "file": "src/features/pa/KbCheckPage.tsx" }
+    {
+      "path": "focus/:name",
+      "file": "src/features/pa/FocusPage.tsx"
+    },
+    {
+      "path": "progress",
+      "file": "src/features/pa/ProgressPage.tsx"
+    },
+    {
+      "path": "outputs",
+      "file": "src/features/pa/OutputsPage.tsx"
+    },
+    {
+      "path": "reports",
+      "file": "src/features/pa/ReportsPage.tsx"
+    },
+    {
+      "path": "roles",
+      "file": "src/features/pa/RolesPage.tsx"
+    },
+    {
+      "path": "roles/:key",
+      "file": "src/features/pa/AssistantPage.tsx"
+    },
+    {
+      "path": "kb-check",
+      "file": "src/features/pa/KbCheckPage.tsx"
+    }
   ],
   "home": [
-    { "id": "pa-done", "name": "AI 做完了等你看的", "file": "src/features/pa/DoneCard.tsx" },
-    { "id": "pa-waiting", "name": "AI 在等你回话的", "file": "src/features/pa/WaitingCard.tsx" },
-    { "id": "pa-confirm", "name": "知识库里要你确认的资料", "file": "src/features/pa/ConfirmCard.tsx" }
+    {
+      "id": "pa-done",
+      "name": "AI 做完了等你看的",
+      "file": "src/features/pa/DoneCard.tsx"
+    },
+    {
+      "id": "pa-waiting",
+      "name": "AI 在等你回话的",
+      "file": "src/features/pa/WaitingCard.tsx"
+    },
+    {
+      "id": "pa-confirm",
+      "name": "知识库里要你确认的资料",
+      "file": "src/features/pa/ConfirmCard.tsx"
+    }
   ],
   "open": [
-    { "key": "pa-object", "detail": true, "label": "“我关注的”里的一个对象（项目、客户……）的详情", "to": "/focus/-?o={id}", "id": "对象在知识库里的路径，如 02-项目/春节茶礼.md（pa-find 给的 path）" },
-    { "key": "pa-focus", "label": "“我关注的”里的一类（列表）", "to": "/focus/{id}", "id": "类名，如 客户（pa-focus 命令列出有哪几类）" },
-    { "key": "pa-session", "label": "一次 AI 对话的详情", "to": "/progress?s={id}", "id": "对话编号，如 codex:01a2…（pa-progress 每行最后那一段）" },
-    { "key": "pa-report", "label": "某一种报告（最新一期）", "to": "/reports?kind={id}", "id": "日报、周报或月报" },
-    { "key": "pa-kb-check", "label": "知识库检测结果（现在能用哪些页面、缺什么）", "to": "/kb-check", "id": "不用填，写 - 就行" },
-    { "key": "pa-assistant", "label": "一个助理自己的页（定位、档案、做过的事、用量）", "to": "/roles/{id}", "id": "助理文件夹名，如 总助-小茶（pa-roles 列出来的文件夹）" }
+    {
+      "key": "pa-object",
+      "detail": true,
+      "label": "“我关注的”里的一个对象（项目、客户……）的详情",
+      "to": "/focus/-?o={id}",
+      "id": "对象在知识库里的路径，如 02-项目/春节茶礼.md（pa-find 给的 path）"
+    },
+    {
+      "key": "pa-focus",
+      "label": "“我关注的”里的一类（列表）",
+      "to": "/focus/{id}",
+      "id": "类名，如 客户（pa-focus 命令列出有哪几类）"
+    },
+    {
+      "key": "pa-session",
+      "label": "一次 AI 对话的详情",
+      "to": "/progress?s={id}",
+      "id": "对话编号，如 codex:01a2…（pa-progress 每行最后那一段）"
+    },
+    {
+      "key": "pa-report",
+      "label": "某一种报告（最新一期）",
+      "to": "/reports?kind={id}",
+      "id": "日报、周报或月报"
+    },
+    {
+      "key": "pa-kb-check",
+      "label": "知识库检测结果（现在能用哪些页面、缺什么）",
+      "to": "/kb-check",
+      "id": "不用填，写 - 就行"
+    },
+    {
+      "key": "pa-assistant",
+      "label": "一个助理自己的页（定位、档案、做过的事、用量）",
+      "to": "/roles/{id}",
+      "id": "助理文件夹名，如 总助-小茶（pa-roles 列出来的文件夹）"
+    }
   ],
   "server": {
     "api": "server/modules/pa/routes.ts#paRoutes",
     "hooks": "server/modules/pa/hooks.ts#paHooks",
-    "cli": { "file": "server/modules/pa/cli.ts#paCli", "commands": ["pa"] },
+    "cli": {
+      "file": "server/modules/pa/cli.ts#paCli",
+      "commands": [
+        "pa"
+      ]
+    },
     "read": [
-      { "command": "pa", "what": "个人助理一览：我关注的有哪几类、AI 对话各状态几个、要确认的资料几条" },
-      { "command": "pa-find", "what": "老板说到某个项目、客户等对象时先用它认出是哪一个（args 写名字或别名），返回路径和打开详情用的 open（kind=pa-object）" },
-      { "command": "pa-focus", "what": "“我关注的”有哪几类；args 写类名就列这一类的对象" },
-      { "command": "pa-object", "what": "一个对象的详情（args 写它在知识库里的路径）：现在、下一步、时间线、相关文件和对话" },
-      { "command": "pa-progress", "what": "本机 AI 对话做到哪了：标题、归到哪个对象、工具、时间、状态（状态是推断的）；没有对话内容" },
-      { "command": "pa-outputs", "what": "AI 生成的图片和写出来的文件（只有路径）" },
-      { "command": "pa-reports", "what": "读某期报告原文。另看本机全部项目的统计时加 --stats local" },
-      { "command": "pa-roles", "what": "有哪几位助理，各自的文件齐不齐、哪天更新的" },
-      { "command": "pa-check", "what": "知识库检测：按知识库档案看现在能用哪些页面、哪些要先做升级检查（各缺什么）、下一步对 AI 说哪一句" },
-      { "command": "pa-week", "what": "这一期的数（args 可写 --kind 周报 --period 2026-W48）：对话、做完、在等你、打断、产出、token、连续天数、没挂对象和深夜占比，按天、按小时、按对象，同一件事一天开了三个以上对话的。老板要统计本机所有项目时才跑它" },
-      { "command": "pa-report-template", "what": "报告模板：每种报告有哪几节、每节用哪种块（一段话、要点、数字卡、柱图、线图、占比、表格、待你点头）、数据从哪来；写报告前先读它，老板要加节、去掉、改名时改报告文件夹里的 报告模板.md，改完再跑一次看有没有写错" },
-      { "command": "pa-usage", "what": "AI 用量：这台电脑上 Codex 对话用了多少 token（args 可写 --range today|7d|30d），新算的、缓存、输出分开，加 Codex 自己记的额度；Claude Code 的单独一行" }
+      {
+        "command": "pa",
+        "what": "个人助理一览：我关注的有哪几类、AI 对话各状态几个、要确认的资料几条"
+      },
+      {
+        "command": "pa-find",
+        "what": "老板说到某个项目、客户等对象时先用它认出是哪一个（args 写名字或别名），返回路径和打开详情用的 open（kind=pa-object）"
+      },
+      {
+        "command": "pa-focus",
+        "what": "“我关注的”有哪几类；args 写类名就列这一类的对象"
+      },
+      {
+        "command": "pa-object",
+        "what": "一个对象的详情（args 写它在知识库里的路径）：现在、下一步、时间线、相关文件和对话"
+      },
+      {
+        "command": "pa-progress",
+        "what": "本机 AI 对话做到哪了：标题、归到哪个对象、工具、时间、状态（状态是推断的）；没有对话内容"
+      },
+      {
+        "command": "pa-outputs",
+        "what": "AI 生成的图片和写出来的文件（只有路径）"
+      },
+      {
+        "command": "pa-reports",
+        "what": "读某期报告原文。另看本机全部项目的统计时加 --stats local"
+      },
+      {
+        "command": "pa-roles",
+        "what": "有哪几位助理，各自的文件齐不齐、哪天更新的"
+      },
+      {
+        "command": "pa-check",
+        "what": "知识库检测：按知识库档案看现在能用哪些页面、哪些要先做升级检查（各缺什么）、下一步对 AI 说哪一句"
+      },
+      {
+        "command": "pa-week",
+        "what": "这一期的数（args 可写 --kind 周报 --period 2026-W48）：对话、做完、在等你、打断、产出、token、连续天数、没挂对象和深夜占比，按天、按小时、按对象，同一件事一天开了三个以上对话的。老板要统计本机所有项目时才跑它"
+      },
+      {
+        "command": "pa-report-template",
+        "what": "报告模板：每种报告有哪几节、每节用哪种块（一段话、要点、数字卡、柱图、线图、占比、表格、待你点头）、数据从哪来；写报告前先读它，老板要加节、去掉、改名时改报告文件夹里的 报告模板.md，改完再跑一次看有没有写错"
+      },
+      {
+        "command": "pa-usage",
+        "what": "Token 消耗：--by assistant|project|session 按助理、项目或对话查累计、最近 7 天及趋势；--key 编号筛选。未归类单列，含缓存读取，Codex / Claude Code 分开。不传 --by 保留原本机统计。"
+      }
     ],
     "write": [
-      { "command": "pa-report-template-init", "what": "把默认报告模板写进知识库的报告文件夹（报告模板.md），老板想改报告的节时先跑它；已经有了不覆盖" },
-      { "command": "pa-scan", "what": "现在扫一遍本机 Codex、Claude Code 的对话记录（只读；只存元信息）" },
-      { "command": "pa-report-add", "what": "登记一份已经写进知识库 90-日志与报告/ 的报告（args 写路径）；只检查格式、记下登记时间，不改报告" },
-      { "command": "pa-mark", "what": "给一次对话标已看、手动改状态、手动归到某个对象（只记在工作台里）" },
-      { "command": "pa-update", "what": "在对话里更新一个对象（args 第一个写路径）：只改状态、现在、下一步、往来记录。先不带 --confirm 预演，列给老板核对；他确认后同样的参数加 --confirm \"他的原话\" 再发一次才写。写之前备份；打开着的详情自己刷新" }
+      {
+        "command": "pa-report-template-init",
+        "what": "把默认报告模板写进知识库的报告文件夹（报告模板.md），老板想改报告的节时先跑它；已经有了不覆盖"
+      },
+      {
+        "command": "pa-scan",
+        "what": "现在扫一遍本机 Codex、Claude Code 的对话记录（只读；只存元信息）"
+      },
+      {
+        "command": "pa-report-add",
+        "what": "登记一份已经写进知识库 90-日志与报告/ 的报告（args 写路径）；只检查格式、记下登记时间，不改报告"
+      },
+      {
+        "command": "pa-mark",
+        "what": "给一次对话标已看、手动改状态、手动归到某个对象（只记在工作台里）"
+      },
+      {
+        "command": "pa-update",
+        "what": "在对话里更新一个对象（args 第一个写路径）：只改状态、现在、下一步、往来记录。先不带 --confirm 预演，列给老板核对；他确认后同样的参数加 --confirm \"他的原话\" 再发一次才写。写之前备份；打开着的详情自己刷新"
+      }
     ]
   }
 }

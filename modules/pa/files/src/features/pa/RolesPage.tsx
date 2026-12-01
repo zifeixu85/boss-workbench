@@ -1,3 +1,4 @@
+import { TokenUsageView } from '@/components/token-usage'
 import { KbInline } from '@/components/kb-inline'
 // 助理（约定 11.11，2026-11-27 A梦 定：“全部就要助理，都是我们的助理”）：一张助理清单，不分种类，建多少个都放得下。
 // 每个助理一张卡：头像、名字、职责、管什么、最近在忙什么、这周用了多少；总协调（总助）排最前、带标记。点进去是它自己的页（/roles/<文件夹名>）。
@@ -11,7 +12,7 @@ import { EmptyNote, Failed } from '@/components/chart-kit'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { kbLink, SessionBadge, when } from './parts'
-import { Avatar, tokens } from './assistant-parts'
+import { Avatar } from './assistant-parts'
 import type { AssistantCard, AssistantList } from './types'
 
 export default function RolesPage() {
@@ -33,6 +34,7 @@ export default function RolesPage() {
         {!d.exists || !d.assistants.length
           ? <Panel><EmptyNote>还没有助理（知识库 {d.base}/ 下没有助理的文件夹）。在 Codex 里说“认识一下我的总助”，建好以后这里就会多一张卡；以后想加小红书助理、报价助理，也是说一句。</EmptyNote></Panel>
           : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{d.assistants.map((a) => <Card key={a.key} a={a} />)}</div>}
+        <Panel title="没归类的用量"><TokenUsageView usage={d.unclassified_usage} /></Panel>
         {d.retired.length > 0 && (
           <details className="group rounded-xl border bg-card/60 px-4 py-3 text-sm">
             <summary className="cursor-pointer list-none text-muted-foreground marker:hidden hover:text-foreground">已停用 · {d.retired.length} 位</summary>
@@ -55,7 +57,6 @@ export default function RolesPage() {
 }
 
 function Card({ a }: { a: AssistantCard }) {
-  const week = tokens(a.usage.d7)
   return (
     <Link to={`/roles/${encodeURIComponent(a.key)}`}
       className={`group relative flex min-h-0 min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] gap-3 rounded-xl border bg-card p-4 shadow-paper transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${a.chief ? 'border-primary/30 sm:col-span-2 xl:col-span-1' : ''}`}>
@@ -85,7 +86,7 @@ function Card({ a }: { a: AssistantCard }) {
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
           <span>近 30 天 · {a.sessions} 个对话{a.works ? ` · 产出 ${a.works} 篇` : ''}</span>
-          <span>本周 · <span className="num text-[15px] font-semibold text-foreground">{week.value}</span>{week.unit} token</span>
+          <TokenUsageView usage={a.token_usage} compact />
         </div>
       </div>
     </Link>

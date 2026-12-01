@@ -464,3 +464,18 @@ test('对象外置往来：CLI 预演、确认、读详情、拒绝过期预演�
   assert.match(bad.out, /日期排法不一致/)
   assert.equal(readFileSync(join(KB, path), 'utf8'), original)
 })
+
+test('用量按项目 cwd 和花名册/派单精确归属：含归档，来源单列，无归属单列', { skip: !ready }, () => {
+  const { KB, cli, json, tool } = setup()
+  assert.equal(tool('add', 'pa', '--from', PACK, '--no-build').code, 0)
+  put(join(KB, '01-关于我/助理/花名册.md'), '| 名字 | 常驻对话 |\n|---|---|\n| 小茶 | codex:thread-b |\n| 小红 | codex:resident-content |\n')
+  put(join(KB, '01-关于我/助理/总助-小茶/派单记录.md'), '| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 |\n|---|---|---|---|---|---|\n| 2026-11-24 | 做报价 | 小红 | 内容-小红 | codex:thread-a | 02-项目/春节茶礼.md |\n')
+  assert.equal(cli('pa-scan').code, 0)
+  const project = json('pa-usage', '--by', 'project')
+  assert.equal(project.items[0].usage.sources[0].total, 14000, '归档也按 cwd 归属，不限进展列表')
+  const a = json('pa-usage', '--by', 'assistant')
+  assert.equal(a.items.find((x) => x.key === '内容-小红').usage.sources[0].total, 12300)
+  assert.equal(a.unclassified.sources[0].total, 1700, '未登记的归档对话不硬派给总助')
+  assert.ok(a.items.every((x) => x.usage.sources[0].days.length === 7))
+  assert.ok(json('capabilities').read.some((x) => x.command === 'pa-usage'))
+})
