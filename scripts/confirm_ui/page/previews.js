@@ -21,17 +21,26 @@
 
   var R = {};
 
-  R.today = function (d) {
-    return '<div class="pv-h"><div><small>' + esc(d.date) + '</small><b>' + esc(d.greeting) + '</b></div><span class="pv-btn">写一条跟进</span></div>' +
+  // has(id)：这个模块有没有放进来。没放“待办与日程”时，和工作台一样不画“今天的安排”“今天要做”（2026-12-01 起它是可选的）
+  R.today = function (d, has) {
+    var tasks = !has || has('tasks');
+    var follow = '<div class="pv-card"><h4>该跟进<span>客户</span></h4>' +
+      list(d.contacts, function (c) { return '<div class="pv-row"><div class="tx">' + esc(c.name) + '<div class="mt">' + esc(c.note) + '</div></div>' + (c.when ? '<span class="r pv-tag warn">' + esc(c.when) + '</span>' : '') + '</div>'; }) + '</div>';
+    var head = '<div class="pv-h"><div><small>' + esc(d.date) + '</small><b>' + esc(d.greeting) + '</b></div>' + (has && has('clients') ? '<span class="pv-btn">写一条跟进</span>' : tasks ? '<span class="pv-btn">日程</span>' : '') + '</div>';
+    if (!tasks) {
+      return head + (d.focus ? '<div class="pv-focus"><div><small>现在最该处理的一件事</small><b>' + esc(d.focus.title) + '</b><small>' + esc(d.focus.text) + '</small></div></div>' : '') +
+        '<div class="pv-kpis">' + list(d.kpis, function (k) {
+          return '<div class="pv-kpi' + tone(k.tone) + '"><small>' + esc(k.label) + '</small><b>' + esc(k.value) + '<em>' + esc(k.unit) + '</em></b><i>' + esc(k.note) + '</i></div>';
+        }) + '</div>' + ((d.contacts || []).length ? follow : '');
+    }
+    return head +
       (d.focus ? '<div class="pv-focus"><div><small>现在最该处理的一件事</small><b>' + esc(d.focus.title) + '</b><small>' + esc(d.focus.text) + '</small></div></div>' : '') +
       '<div class="pv-kpis">' + list(d.kpis, function (k) {
         return '<div class="pv-kpi' + tone(k.tone) + '"><small>' + esc(k.label) + '</small><b>' + esc(k.value) + '<em>' + esc(k.unit) + '</em></b><i>' + esc(k.note) + '</i></div>';
       }) + '</div>' +
       '<div class="pv-two"><div class="pv-card"><h4>今天的安排<span>' + (d.agenda || []).length + ' 个</span></h4>' +
       list(d.agenda, function (a) { return '<div class="pv-row"><span class="tm">' + esc(a.time) + '</span><span class="bar"></span><div class="tx">' + esc(a.title) + '<div class="mt">' + esc(a.meta) + '</div></div></div>'; }) +
-      '</div><div class="pv-card"><h4>该跟进<span>客户</span></h4>' +
-      list(d.contacts, function (c) { return '<div class="pv-row"><div class="tx">' + esc(c.name) + '<div class="mt">' + esc(c.note) + '</div></div><span class="r pv-tag warn">' + esc(c.when) + '</span></div>'; }) +
-      '</div></div>' +
+      '</div>' + follow + '</div>' +
       '<div class="pv-card"><h4>今天要做<span>打勾就算完成</span></h4>' +
       list(d.todos, function (t) { return '<div class="pv-row"><span class="pv-chk"></span><div class="tx">' + esc(t.title) + '</div><span class="r pv-tag' + tone(t.tone) + '">' + esc(t.due) + '</span></div>'; }) + '</div>';
   };
@@ -115,11 +124,12 @@
     opts = opts || {};
     var p = theme.palette;
     var render = R[(mod.preview || {}).kind] || R.empty;
+    var has = function (id) { return (navMods || []).some(function (m) { return m.id === id; }); };
     var nav = list(navMods, function (m) { return '<div class="pv-nav' + (m.id === mod.id ? ' on' : '') + '">' + esc(m.name) + '</div>'; });
     return '<div class="pv' + (p.dark ? ' dark' : '') + (opts.compact ? ' compact' : '') + '" style="' + styleVars(p) + '">' +
       (opts.compact ? '' : '<div class="pv-chrome"><i></i><i></i><i></i><span>127.0.0.1 · ' + esc(opts.boss || '') + '的工作台</span></div>') +
       '<div class="pv-app"><div class="pv-side"><div class="pv-logo"><i>' + esc((opts.boss || '工').slice(0, 1)) + '</i><span>' + (opts.compact ? '' : '工作台') + '</span></div>' + nav + '</div>' +
-      '<div class="pv-main k-' + esc((mod.preview || {}).kind || 'empty') + '">' + render(mod.preview || { title: mod.name, text: '' }) + '</div></div></div>';
+      '<div class="pv-main k-' + esc((mod.preview || {}).kind || 'empty') + '">' + render(mod.preview || { title: mod.name, text: '' }, has) + '</div></div></div>';
   }
 
   window.Previews = { render: window_, esc: esc };

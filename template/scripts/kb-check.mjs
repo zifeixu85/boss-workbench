@@ -18,6 +18,8 @@ export { appendLogText, logOrder } from './object-log.mjs'
 
 export const NEXT_SAY = '检查一下我的知识库'
 export const ASSISTANT_SAY = '认识一下我的总助'
+/** 已经登记好的库只差放报告、收件箱的文件夹时，不用再做一遍升级检查：点名建这一处就行（boss-kb 3.1.2 升级检查里的“建报告”“建收件箱”，只建一个空文件夹并登记） */
+export const FOLDER_SAY = { reports: '建报告', confirm: '建收件箱' }
 
 /** 档案按顺序找：根目录 知识库档案.md；老板知识库工具建的 01-AI协作/建库档案.md（约定 9.1） */
 // 叫法中性（2026-11-26）：知识库工具新建的库也用 知识库档案.md，不是个人助理才有
@@ -197,10 +199,12 @@ export function checkKb(rootIn) {
     : !okClasses.length ? `“我关注的”表里登记的类都对不上：${classes.map((c) => c.why).join('；') || '表是空的'}`
     : ''
 
+  // 档案在、“我关注的”也对得上，只差放报告、收件箱的文件夹：下一步是点名建这一处（fix），不是再做一遍升级检查
+  const registeredOk = !!found && !focusNeed
   const folderPage = (id, label, what, does, missing) => {
     const where = positions[what]
     const ok = isDir(at(where))
-    return { id, label, status: ok ? '能用' : missing.status, where, does, ...(ok ? {} : { need: missing.need(where) }) }
+    return { id, label, status: ok ? '能用' : missing.status, where, does, ...(ok ? {} : { need: missing.need(where), ...(registeredOk && FOLDER_SAY[id] ? { fix: FOLDER_SAY[id] } : {}) }) }
   }
   const pages = [
     { id: 'progress', label: '进展', status: '能用', does: '所有 AI 对话做到哪了', kb: false },
@@ -209,7 +213,7 @@ export function checkKb(rootIn) {
       ...(!focusNeed && derived.length ? { note: `按建库档案的“目录对应”推出来的（${okClasses.map((c) => `${c.name}：${c.folder}`).join('，')}），待确认${derived.filter((d) => d.state !== 'ok').map((d) => `；${d.name}没推出来（${lost(d)}）`).join('')}` } : {}) },
     // 助理和知识库分开：还没建助理不是知识库的问题，下一步是建总助，不是升级检查
     folderPage('roles', '助理', '助理', '总助、内容助理、分身的文件齐不齐', { status: '还没建助理', need: (w) => `还没有助理（助理放在 ${w}）。建第一个总助时会自动建好` }),
-    folderPage('reports', '报告', '报告', '日报、周报', { status: '要升级检查', need: (w) => `还没有报告文件夹（${w}）` }),
+    folderPage('reports', '报告', '报告', '日报、周报', { status: '要升级检查', need: (w) => `还没有放报告的文件夹（${w}）` }),
     folderPage('confirm', '驾驶舱里“要你确认的资料”', '收件箱', '收件箱里等你看的材料', { status: '要升级检查', need: (w) => `还没有收件箱文件夹（${w}）` }),
   ]
   const kbReady = pages.every((p) => p.status !== '要升级检查') && classes.every((c) => c.ok && !c.derived)
@@ -217,8 +221,18 @@ export function checkKb(rootIn) {
   // 建库还没做完（梳理、采访做到一半）：先说“继续建库”做完，再谈升级检查和助理
   const way = (text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1].match(/^建库方式\s*[:：]\s*(.+?)\s*$/m)?.[1] ?? '').trim()
   const building = BUILDING.test(way) ? way : null
-  const says = [...(building ? [{ say: CONTINUE_SAY, for: '知识库' }] : []), ...(kbReady || building ? [] : [{ say: NEXT_SAY, for: '知识库' }]), ...(assistantMissing ? [{ say: ASSISTANT_SAY, for: '助理' }] : [])]
+  // 只差文件夹（每一页缺的都有 fix，各类也都登记好了）：说“建报告”“建收件箱”；别的对不上才说“检查一下我的知识库”
+  const folderOnly = !kbReady && pages.every((p) => p.status !== '要升级检查' || p.fix) && classes.every((c) => c.ok && !c.derived)
+  const kbSays = kbReady || building ? [] : folderOnly ? pages.filter((p) => p.fix).map((p) => ({ say: p.fix, for: '知识库', page: p.id })) : [{ say: NEXT_SAY, for: '知识库' }]
+  const says = [...(building ? [{ say: CONTINUE_SAY, for: '知识库' }] : []), ...kbSays, ...(assistantMissing ? [{ say: ASSISTANT_SAY, for: '助理' }] : [])]
   return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
+}
+
+/** 只差文件夹时的那句话：想要哪页就说哪一句；知识库工具只建空文件夹并登记 */
+export function folderLine(says) {
+  if (!says.length) return ''
+  const what = { reports: '报告页', confirm: '驾驶舱里“要你确认的资料”' }
+  return `想要${says.map((x) => `${what[x.page]}，对 AI 说“${x.say}”`).join('；想要')}（知识库工具只建一个空文件夹并登记，别的不动，不用再做升级检查）。`
 }
 
 /** 一屏说清：现在就能用的、要先做升级检查才能用的（各缺什么）、还没建的助理、下一步说哪一句 */
@@ -240,12 +254,13 @@ export function checkText(r) {
     '',
     ...(r.building ? [`建库还没做完（${r.building}）：资料还在整理，整理完客户、项目这些才齐。`, ''] : []),
     `现在就能用：${ok.map((p) => p.label).join('、') || '（没有）'}；待办、日程、收件箱这些不靠知识库，也都能用。`,
-    ...(need.length ? ['', '要先做升级检查才能用：', ...need.map((p) => `- ${p.label}：${p.need}`)] : []),
+    ...(need.some((p) => !p.fix) ? ['', '要先做升级检查才能用：', ...need.filter((p) => !p.fix).map((p) => `- ${p.label}：${p.need}`)] : []),
+    ...(need.some((p) => p.fix) ? ['', '知识库已经登记好了，只差文件夹：', ...need.filter((p) => p.fix).map((p) => `- ${p.label}：${p.need}`)] : []),
     ...(bad.length && !need.some((p) => p.id === 'focus') ? ['', '我关注的里有几类对不上：', ...bad.map((c) => `- ${c.name}：${c.why}`)] : []),
     ...(focus?.note ? ['', `我关注的：${focus.note}；做一次升级检查就能登记下来`] : []),
     ...(helper.length ? ['', ...helper.map((p) => `${p.label}：${p.need}`)] : []),
     '',
-    `下一步：可以先搭能用的部分。${r.says.map(sayLine).join('')}`,
+    `下一步：可以先搭能用的部分。${folderLine(r.says.filter((x) => x.page))}${r.says.filter((x) => !x.page).map(sayLine).join('')}`,
   ].join('\n')
 }
 

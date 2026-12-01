@@ -124,3 +124,30 @@ test('旧 result 按原字节留存；旧推荐仍可打开，新确认不迁移
     assert.equal(readFileSync(join(dir, archive), 'utf8'), legacy)
   }, dir => writeFileSync(join(dir, 'result.json'), legacy))
 })
+
+// ── 2026-12-01：配色只写编号；boss、profile 空着不让开；交上来的配色要认得出；回执里带 result.json 在哪
+test('推荐里不写 themes 也能开；theme 写错、称呼或复述空着：启动时就说清缺什么', () => {
+  const bad = [
+    [(r) => { r.theme = '不存在的配色' }, /不是现有配色/],
+    [(r) => { r.boss.call = '' }, /boss\.call/],
+    [(r) => { r.profile = [] }, /profile/],
+  ]
+  for (const [change, msg] of bad) {
+    const dir = workDir()
+    try {
+      const r = JSON.parse(readFileSync(join(dir, 'recommendations.json'), 'utf8'))
+      change(r)
+      writeFileSync(join(dir, 'recommendations.json'), JSON.stringify(r))
+      const out = run(dir, '--daemon', '--no-open', '--port', '47740')
+      assert.equal(out.status, 1, out.stdout)
+      assert.match(out.stderr, msg)
+    } finally { run(dir, '--shutdown'); rmSync(dir, { recursive: true, force: true }) }
+  }
+})
+test('交上来的配色：现有编号、旧编号能收；认不出的拒收；收下后告诉页面存在哪', async () => withPage(async (dir, url) => {
+  assert.equal((await post(url, { ...manual(), theme: '随便写的' })).status, 400)
+  assert.equal(existsSync(join(dir, 'result.json')), false)
+  const ok = await post(url, { ...manual(), theme: 'cosmic-night' })
+  assert.equal(ok.status, 200)
+  assert.equal(JSON.parse(ok.body).path, join(dir, 'result.json'))
+}))

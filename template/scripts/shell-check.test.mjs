@@ -25,15 +25,16 @@ test('另写一个只有首页的入口：报出来', (t) => {
   assert.ok(p.some((x) => x.includes('AppShell')), p.join('\n'))
 })
 
-test('拿掉收件箱、把待办改成可以关：报出来', (t) => {
+test('拿掉收件箱、把项目改成可以关：报出来；待办与日程可以关（2026-12-01 起可选）', (t) => {
   const dir = copy(t)
   const r = join(dir, 'src/app/router.tsx')
   writeFileSync(r, readFile(r).replace(/\{ path: 'inbox'[^\n]*\n/, ''))
   const m = join(dir, 'shared/modules.ts')
-  writeFileSync(m, readFile(m).replace("{ id: 'tasks', name: '待办与日程', required: true }", "{ id: 'tasks', name: '待办与日程' }"))
+  writeFileSync(m, readFile(m).replace("{ id: 'projects', name: '项目', required: true }", "{ id: 'projects', name: '项目' }"))
   const p = checkShell(dir)
   assert.ok(p.some((x) => x.includes('收件箱')), p.join('\n'))
-  assert.ok(p.some((x) => x.includes('“tasks”')), p.join('\n'))
+  assert.ok(p.some((x) => x.includes('“projects”')), p.join('\n'))
+  assert.ok(!p.some((x) => x.includes('“tasks”')), p.join('\n'))
 })
 
 function readFile(f) { return readFileSync(f, 'utf8') }

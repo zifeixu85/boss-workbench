@@ -1,5 +1,6 @@
 // 前后端共用的字段定义。网页表单、本地接口、Codex 命令行都按这里校验。
 import { z } from 'zod'
+import { THEME_IDS, isThemeId, normalizeTheme } from './theme-presets.ts'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD')
 const dateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/, '时间格式应为 YYYY-MM-DD 或 YYYY-MM-DDTHH:mm')
@@ -147,10 +148,12 @@ export const inboxInput = z.object({
   origin: z.string().trim().max(300).optional().nullable(),
 })
 
-export const THEMES = ['jade', 'wood', 'navy', 'mono', 'night'] as const
+export const THEMES = THEME_IDS
+/** 配色：新编号或以前的旧编号（wood、navy、mono 换成相近的新配色）都收，存进去的一律是新编号 */
+const themeField = z.string().trim().refine(isThemeId, `配色写 ${THEME_IDS.join(' / ')} 之一`).transform(normalizeTheme)
 export const settingsInput = z.object({
   nav_mode: z.enum(['simple', 'complex', 'dual', 'top']).optional(),
-  theme: z.enum(THEMES).optional(),
+  theme: themeField.optional(),
   mobile_nav: z.enum(['tabs', 'drawer']).optional(),
   owner: z.string().trim().max(20).optional(),
   business: z.string().trim().max(40).optional(),

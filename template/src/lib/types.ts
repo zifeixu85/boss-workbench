@@ -40,7 +40,8 @@ export type Receivable = {
 export type Change = { id: number; at: string; actor: string; entity: string; entity_id: string; action: string; summary: string }
 export type ClientDetail = { client: Client; interactions: Interaction[]; deals: Deal[]; projects: Project[]; todos: Todo[]; events: CalEvent[]; receivables: Receivable[] }
 export type NavMode = 'simple' | 'complex' | 'dual' | 'top'
-export type Theme = 'jade' | 'wood' | 'navy' | 'mono' | 'night'
+/** 配色编号：清单在 shared/theme-presets.ts（由 Skill 的 scripts/sync-themes.mjs 生成） */
+export type Theme = import('@shared/theme-presets').ThemeId
 /** 装进来的模块登记的一个设置项（module.json 的 settings）和现在存的值（空 = 没设） */
 export type ModuleSetting = { module: string; key: string; label: string; hint?: string; placeholder?: string; max: number; value: string }
 /** owner 称呼、business 工作台名称（也当店名）；shop 是服务端按设置算好的店名（没设置时是“我的店”）；module_settings 是开着的模块登记的设置项 */

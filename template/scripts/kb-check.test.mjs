@@ -208,3 +208,28 @@ test('建库还没做完（知识库档案开头的“建库方式”是 梳理�
   assert.equal(done.building, null)
   assert.notEqual(done.says[0]?.say, '继续建库')
 })
+
+// ── 2026-12-01：已经做过升级检查、只是当时没建报告和收件箱文件夹
+test('登记好了只差报告、收件箱文件夹：不再让人做升级检查，下一步说“建报告”“建收件箱”', () => {
+  const r = checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/a.md': 'x', '10-客户/b.md': 'x', '01-关于我/助理/': '' }))
+  assert.equal(page(r, 'reports').fix, '建报告')
+  assert.equal(page(r, 'confirm').fix, '建收件箱')
+  assert.deepEqual(r.says.map((s) => s.say), ['建报告', '建收件箱'])
+  const text = checkText(r)
+  assert.match(text, /只差文件夹/)
+  assert.match(text, /“建报告”/)
+  assert.match(text, /“建收件箱”/)
+  assert.doesNotMatch(text, /检查一下我的知识库|要先做升级检查/)
+  // 只差收件箱：只说那一句
+  const one = checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/a.md': 'x', '10-客户/b.md': 'x', '01-关于我/助理/': '', '90-日志与报告/': '' }))
+  assert.deepEqual(one.says.map((s) => s.say), ['建收件箱'])
+})
+
+test('“我关注的”还有对不上的、或者根本没有档案：缺文件夹也照旧说“检查一下我的知识库”', () => {
+  const profile = '## 我关注的\n\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 项目 | 02-项目 | 已确认 |\n| 客户 | 10-客户 | 已确认 |\n'
+  const r = checkKb(kb({ '知识库档案.md': profile, '02-项目/a.md': 'x', '01-关于我/助理/': '' }))
+  assert.deepEqual(r.says.map((s) => s.say), [NEXT_SAY])
+  const none = checkKb(kb({ 'AGENTS.md': '# 库', '01-关于我/助理/': '' }))
+  assert.equal(page(none, 'reports').fix, undefined)
+  assert.deepEqual(none.says.map((s) => s.say), [NEXT_SAY])
+})

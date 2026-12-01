@@ -16,7 +16,8 @@ export const BASE_PAGES = [
   { path: 'kb', key: 'kb', name: '知识库' },
   { path: 'settings', key: 'settings', name: '设置' },
 ]
-const BASE_MODULES = ['today', 'tasks', 'projects', 'inbox', 'kb', 'settings']
+// 待办与日程 2026-12-01 起可选（页面和路由还在，只是能关），不在这里
+const BASE_MODULES = ['today', 'projects', 'inbox', 'kb', 'settings']
 const SETTINGS_PARTS = [['ProfilePanel', '我的资料'], ['ThemePicker', '配色'], ['NavStylePicker', '电脑导航'], ['ModuleSettings', '模块开关'], ['AssistantSettings', 'AI 助手'], ['ReminderSettings', '提醒']]
 
 /** 返回问题清单（空 = 外壳完整）。每条是一句人话，带怎么办 */

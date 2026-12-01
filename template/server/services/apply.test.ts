@@ -81,7 +81,9 @@ test('通用接口改阶段要写原因；阶段没变照常保存别的字段',
 test('模块开关：整组设、打开、收起，关依赖要先关用它的', () => {
   assert.equal(modules.list().all_on, true)
   modules.setModules('kb', 'Codex')
-  assert.deepEqual(modules.enabled(), ['today', 'tasks', 'projects', 'inbox', 'kb', 'settings']) // 基础版自动带上
+  assert.deepEqual(modules.enabled(), ['today', 'projects', 'inbox', 'kb', 'settings']) // 基础版自动带上；待办与日程可选（2026-12-01）
+  modules.setModules('kb,tasks', 'Codex')
+  assert.deepEqual(modules.enabled(), ['today', 'tasks', 'projects', 'inbox', 'kb', 'settings'])
   modules.toggleModules(['biz'], [], 'Codex')
   assert.ok(modules.isOn('data'))
   assert.throws(() => modules.toggleModules([], ['data'], 'Codex'), /还在被经营用着/)

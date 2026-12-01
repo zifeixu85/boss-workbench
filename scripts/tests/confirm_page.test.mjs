@@ -37,12 +37,13 @@ async function openPage(rec, search = '') {
   const ctx = {
     document, console, URLSearchParams, navigator: {},
     location: { protocol: 'http:', search },
-    fetch: (url, opts) => { if (opts?.method === 'POST') posted.push(JSON.parse(opts.body)); return Promise.resolve({ ok: true, json: () => Promise.resolve(copy(rec)) }) },
+    fetch: (url, opts) => { if (opts?.method === 'POST') { posted.push(JSON.parse(opts.body)); return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, path: '/知识库/工作台/搭建确认/result.json' }) }) } return Promise.resolve({ ok: true, json: () => Promise.resolve(copy(rec)) }) },
     setInterval: (fn) => { timers.push(fn); return timers.length }, clearInterval() {},
     setTimeout: () => 0, clearTimeout() {}, scrollTo() {},
   }
   ctx.window = ctx
   vm.createContext(ctx)
+  vm.runInContext(read(join(PAGE, 'themes.js')), ctx, { filename: 'themes.js' })
   vm.runInContext(read(join(PAGE, 'previews.js')), ctx, { filename: 'previews.js' })
   vm.runInContext(read(join(PAGE, 'app.js')), ctx, { filename: 'app.js' })
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)) // 等 fetch → init
@@ -125,7 +126,7 @@ test('旧推荐的时间和自动开关不能授权：新确认默认手动，�
   assert.equal(posted[0].schema, 'boss-workbench-confirm/2')
   assert.deepEqual(posted[0].schedule, { mode: 'manual', notifications_enabled: false, autostart_enabled: false, boot: null, view: null, prepare_at: null, notify_at: null, plan: '手动打开、不提醒、不自启' })
   assert.deepEqual(posted[0].modules.map(m => m.id), r.modules.filter(m => m.selected || m.locked).map(m => m.id))
-  assert.equal(posted[0].theme, r.themes.find(t => t.recommended).id)
+  assert.equal(posted[0].theme, r.theme)
   assert.match(el('doneOpen').textContent, /不需要允许通知/)
 })
 
@@ -134,7 +135,7 @@ test('实际选择开启提醒保留自启关闭，并保留模块、配色和�
   el('extra').value = '周末先不导入数据'
   await click('modList', { toggle: 'clients' })   // 业务模块能取消
   await click('modList', { toggle: 'projects' })  // 基础版点了也不取消
-  await click('themes', { theme: 'wood' })
+  await click('themes', { theme: 'vintage-paper' })
   for (let i = 0; i < 3; i++) await click('next')
   await click('qMode', { mode: 'reminders' })
   await click('qView', { view: '0900' })
@@ -147,7 +148,7 @@ test('实际选择开启提醒保留自启关闭，并保留模块、配色和�
   assert.equal(posted[0].schedule.autostart_enabled, false)
   assert.equal(posted[0].schedule.notify_at, '09:00')
   assert.equal(posted[0].schedule.prepare_at, null)
-  assert.equal(posted[0].theme, 'wood')
+  assert.equal(posted[0].theme, 'vintage-paper')
   assert.equal(posted[0].extra, '周末先不导入数据')
   assert.ok(!posted[0].modules.some(m => m.id === 'clients'))
   assert.ok(posted[0].modules.some(m => m.id === 'projects'), '基础版（项目）一定在')
@@ -198,7 +199,78 @@ test('示例 recommendations.json：kb 一节一个数都不变（示例库对�
       { name: '11-内容与作品', count: 17 }, { name: '00-收件箱（待整理）', count: 4 },
     ],
   })
-  for (const k of ['boss', 'profile', 'modules', 'themes', 'schedule']) assert.ok(EXAMPLE[k], `缺 ${k}`)
-  assert.equal(EXAMPLE.themes.length, 5, '五套配色只在这份例子里有，不能少')
+  for (const k of ['boss', 'profile', 'modules', 'theme', 'schedule']) assert.ok(EXAMPLE[k], `缺 ${k}`)
+  assert.equal(EXAMPLE.themes, undefined, '配色不用写在推荐里：预设在 themes.json，只写推荐哪一套')
   assert.ok(!JSON.stringify(EXAMPLE).includes('课程'), '例子里不该有“课程”')
+})
+
+
+// ── 2026-12-01：必选模块、待办与日程可选、勾选框、配色预设、确认后回 Codex 说一句
+test('今日、项目、收件箱、知识库、我的助理必选：标“必选”、点不掉；待办与日程可选，没勾就不交', async () => {
+  const r = copy(EXAMPLE)
+  Object.assign(r.modules.find((m) => m.id === 'tasks'), { status: 'optional', selected: false, locked: false })
+  const { el, click, posted } = await openPage(r, '?step=1&active=pa')
+  const list = el('modList').innerHTML
+  for (const id of ['today', 'projects', 'inbox', 'pa', 'kb']) assert.match(list, new RegExp(`data-toggle="${id}"[^>]*>|aria-label="[^"]*（必选）" data-toggle="${id}"`), id)
+  assert.match(list, /aria-disabled="true"[^>]*data-toggle="pa"/)
+  assert.match(list, /role="checkbox" aria-checked="false" aria-label="待办与日程" data-toggle="tasks"/)
+  assert.match(el('modDetail').innerHTML, /必选，一定放进来/)
+  assert.match(el('modDetail').innerHTML, /class="md-note"/, '我的助理的那行小字')
+  await click('modList', { toggle: 'pa' })
+  for (let i = 0; i < 3; i++) await click('next')
+  const ids = posted[0].modules.map((m) => m.id)
+  assert.ok(ids.includes('pa'), '我的助理点不掉')
+  assert.ok(!ids.includes('tasks'), '待办与日程没勾就不交')
+})
+
+test('勾选框不用“✓”字符：样式里用画出来的对勾，方块里居中，按钮内边距清零，有键盘焦点样式', () => {
+  const css = read(join(PAGE, 'style.css'))
+  const box = css.match(/\.mrow \.box\{[^}]*\}/)[0]
+  assert.match(box, /padding:0/)
+  assert.match(box, /place-items:center/)
+  assert.doesNotMatch(css, /\.mrow\.on \.box::after\{content:"✓"\}/)
+  assert.match(css, /\.mrow \.box:focus-visible\{outline/)
+})
+
+test('配色：不写颜色也有 12—16 套预设，一行一套四个色点；推荐写编号（旧编号 wood 换成旧纸）；旧推荐自己写的颜色照旧能用', async () => {
+  const { el, ctx } = await openPage(EXAMPLE, '?step=2')
+  const n = ctx.BossThemes.themes.length
+  assert.ok(n >= 12 && n <= 16, `现在 ${n} 套`)
+  const rows = el('themes').innerHTML.match(/class="trow"/g) || []
+  assert.equal(rows.length, n)
+  assert.equal((el('themes').innerHTML.match(/<span class="dots"[^>]*>(<i [^>]*><\/i>){4}<\/span>/g) || []).length, n, '每行四个色点')
+  assert.match(el('themePreview').innerHTML, /class="pv/)
+  const groups = new Set(ctx.BossThemes.themes.map((t) => t.group))
+  for (const g of ['浅色·素净', '暖色', '冷色', '活泼', '深色']) assert.ok(groups.has(g), g)
+  const legacy = copy(EXAMPLE); legacy.theme = 'wood'
+  assert.match((await openPage(legacy, '?step=2')).el('footSum').innerHTML, /旧纸/)
+  const own = copy(EXAMPLE); delete own.theme
+  own.themes = [{ id: 'mine', name: '我的绿', fit: '自己写的', recommended: true, palette: { background: '#fff', sidebar: '#eee', card: '#fff', primary: '#060', primaryFg: '#fff', fg: '#111', muted: '#555', border: '#ddd', accent: '#efe', accentFg: '#030' } }]
+  const o = await openPage(own, '?step=2')
+  assert.equal((o.el('themes').innerHTML.match(/class="trow"/g) || []).length, 1)
+  assert.match(o.el('footSum').innerHTML, /我的绿/)
+})
+
+test('确认后：不说“已经交给 Codex”，请老板回 Codex 发一句能复制的话，并说选择存在哪', async () => {
+  const html = read(join(PAGE, 'index.html'))
+  assert.doesNotMatch(html, /已经交给 Codex|它会接着把工作台搭起来/)
+  assert.match(html, /id="copySay"/)
+  const { el, click, posted } = await openPage(EXAMPLE)
+  for (let i = 0; i < 4; i++) await click('next')
+  assert.equal(posted.length, 1)
+  assert.equal(el('sayText').textContent, '确认好了，接着搭工作台')
+  assert.match(el('savedAt').textContent, /result\.json/)
+  assert.doesNotMatch(read(join(PAGE, 'app.js')), /已经交给 Codex/)
+})
+
+test('今日预览：没放待办与日程时，不画“今天的安排”“今天要做”（和工作台一样）', () => {
+  const ctx = { console }
+  ctx.window = ctx
+  vm.createContext(ctx)
+  vm.runInContext(read(join(PAGE, 'previews.js')), ctx)
+  const today = EXAMPLE.modules.find((m) => m.id === 'today')
+  const pal = { palette: {} }
+  const without = ctx.Previews.render(today, EXAMPLE.modules.filter((m) => m.id !== 'tasks'), pal, { boss: '林总' })
+  assert.doesNotMatch(without, /今天的安排|打勾就算完成/)
+  assert.match(ctx.Previews.render(today, EXAMPLE.modules, pal, { boss: '林总' }), /今天的安排/)
 })

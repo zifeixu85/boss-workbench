@@ -8,8 +8,8 @@ import { StatusBadge } from '@/components/status'
 import { Failed } from '@/components/chart-kit'
 import { Skeleton } from '@/components/ui/skeleton'
 
-type CheckPage = { id: string; label: string; status: '能用' | '要升级检查' | '还没建助理'; does: string; where?: string; need?: string; classes?: { name: string; folder: string; ok: boolean; why?: string; custom?: boolean }[] }
-type Check = { root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理' }[]; next: string }
+type CheckPage = { id: string; label: string; status: '能用' | '要升级检查' | '还没建助理'; does: string; where?: string; need?: string; fix?: string; classes?: { name: string; folder: string; ok: boolean; why?: string; custom?: boolean }[] }
+type Check = { root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理'; page?: 'reports' | 'confirm' }[]; next: string }
 
 const LINK: Record<string, string> = { progress: '/progress', outputs: '/outputs', roles: '/roles', reports: '/reports', confirm: '/' }
 
@@ -39,6 +39,7 @@ export default function KbCheckPage() {
   if (!d) return <>{head}<PageBody><Skeleton className="h-64" /></PageBody></>
   const ok = d.pages.filter((p) => p.status === '能用')
   const need = d.pages.filter((p) => p.status === '要升级检查')
+  const folderOnly = need.length > 0 && need.every((p) => p.fix) // 登记好了，只差放报告、收件箱的文件夹
   const helper = d.pages.filter((p) => p.status === '还没建助理')
   return (
     <>
@@ -47,7 +48,7 @@ export default function KbCheckPage() {
         <Panel title="现在就能用" desc="待办、日程、收件箱这些不靠知识库，也都能用" action={<StatusBadge value={`${ok.length} 页`} tone="ok" />}>
           <ul className="grid gap-2.5">{ok.map((p) => <Row key={p.id} p={p} />)}</ul>
         </Panel>
-        <Panel title="要先做升级检查才能用" desc={d.profile.path ? `档案：${d.profile.path}${d.profile.kind ? `（${d.profile.kind}）` : ''}` : '还没有知识库档案'}
+        <Panel title={folderOnly ? '只差文件夹' : '要先做升级检查才能用'} desc={d.profile.path ? `档案：${d.profile.path}${d.profile.kind ? `（${d.profile.kind}）` : ''}` : '还没有知识库档案'}
           action={<StatusBadge value={need.length ? `${need.length} 页` : '没有'} tone={need.length ? 'warn' : 'ok'} />}>
           {need.length ? <ul className="grid gap-2.5">{need.map((p) => <Row key={p.id} p={p} />)}</ul> : <p className="text-sm text-muted-foreground">知识库这一半都对得上{d.kbReady ? '' : '；“我关注的”里有几类待确认或对不上，见左边'}。</p>}
         </Panel>
@@ -62,9 +63,9 @@ export default function KbCheckPage() {
               {d.building && <p className="text-warn">建库还没做完（{d.building}）：资料还在整理，整理完客户、项目这些才齐。</p>}
               <p>可以先用能用的部分。</p>
               {d.says.map((x) => (
-                <p key={x.say}>{x.say === '继续建库' ? '先把建库做完' : x.for === '知识库' ? '想把知识库这一半也用起来' : '想用助理'}，在 Codex 里对 AI 说：
+                <p key={x.say}>{x.say === '继续建库' ? '先把建库做完' : x.page === 'reports' ? '想要报告页' : x.page === 'confirm' ? '想要驾驶舱里“要你确认的资料”' : x.for === '知识库' ? '想把知识库这一半也用起来' : '想用助理'}，在 Codex 里对 AI 说：
                   <span className="mx-1 rounded-md bg-accent px-2 py-0.5 font-medium text-accent-foreground">{x.say}</span>
-                  {x.say === '继续建库' ? '知识库工具接着上次整理资料。' : x.for === '知识库' ? '知识库工具会读你的结构、列出差异，你确认了才改。' : '会问你几件事，建好第一个总助。'}</p>
+                  {x.say === '继续建库' ? '知识库工具接着上次整理资料。' : x.page ? '知识库工具只建一个空文件夹并登记，别的不动。' : x.for === '知识库' ? '知识库工具会读你的结构、列出差异，你确认了才改。' : '会问你几件事，建好第一个总助。'}</p>
               ))}
               <p className="text-muted-foreground">做完回到这里，刷新就能看到变化。</p>
             </div>

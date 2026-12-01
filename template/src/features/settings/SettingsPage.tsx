@@ -1,4 +1,4 @@
-// 设置：我的资料、风格、导航样式、模块开关、提醒、日历来源、数据放在哪里、快捷键
+// 设置：我的资料、配色、导航样式、模块开关、提醒、日历来源、数据放在哪里、快捷键
 import type { Settings } from '@/lib/types'
 import { useApi } from '@/lib/api'
 import { fullDate } from '@/lib/format'
@@ -17,7 +17,7 @@ export default function SettingsPage() {
   const { data, error } = useApi<Settings>('/settings')
   return (
     <>
-      <PageHeader className="max-w-5xl" eyebrow="系统" title="设置" desc="你的资料、风格、导航、什么时候提醒你，以及数据都放在哪里。" />
+      <PageHeader className="max-w-5xl" eyebrow="系统" title="设置" desc="你的资料、配色、导航、什么时候提醒你，以及数据都放在哪里。" />
       <PageBody className="grid max-w-5xl gap-5">
         {error && <p className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">设置没取到：{error.message}。确认本地服务开着，再刷新一下页面。</p>}
         {data?.demo && (
@@ -31,7 +31,7 @@ export default function SettingsPage() {
         <Panel title="AI 助手" desc="页面里的对话栏，默认关着。平时在 Codex 里说就行，工作台会开在 Codex 右边">
           <AssistantSettings />
         </Panel>
-        <Panel title="风格" desc="颜色、字体一起换。建台时可以按行业推荐一个，之后随时换">
+        <Panel title="配色" desc="16 套，布局一样、只是颜色不同；点一下马上换。和搭建时确认页里的是同一批">
           <ThemePicker value={data?.theme} />
         </Panel>
         <Panel title="电脑上的导航" desc="选一种布局，马上生效。左侧菜单会列出各个子页面。">

@@ -5,7 +5,11 @@
   var $ = function (id) { return document.getElementById(id); };
   var GROUP_ORDER = ['首页', '每天用', '生意', '内容', '资料'];
   var STATUS = { recommended: ['t-rec', '推荐'], optional: ['t-opt', '可选'], lacking: ['t-lack', '资料不够'], later: ['t-later', '稍后接数据'] };
-  var NEXT_LABEL = ['都对，下一步', '下一步：挑配色', '下一步', '确认，开始搭建'];
+  var LOCKED = ['t-req', '必选'];
+  var NEXT_LABEL = ['都对，下一步', '下一步：挑配色', '下一步', '确认，存好我的选择'];
+  // 确认后老板回 Codex 发的那句话；SKILL.md、搭建步骤.md 里 AI 打开确认页时说的是同一句
+  var SAY = '确认好了，接着搭工作台';
+  var PRESETS = window.BossThemes || { default: 'jade', legacy: {}, themes: [] };
 
   var rec = null;
   var state = { step: 0, fixes: {}, wants: {}, mods: {}, active: null, theme: null, boot: null, view: null, mode: 'manual', autostart: false };
@@ -23,7 +27,8 @@
     (rec.modules || []).forEach(function (m) { state.mods[m.id] = !!m.selected || !!m.locked; });
     var firstRec = (rec.modules || [])[0];
     state.active = firstRec ? firstRec.id : null;
-    var t = (rec.themes || []).filter(function (x) { return x.recommended; })[0] || (rec.themes || [])[0];
+    rec._themes = themeList();
+    var t = rec._themes.filter(function (x) { return x.recommended; })[0] || rec._themes[0];
     state.theme = t ? t.id : null;
     // 推荐中的时间、auto 文案和旧结果都不构成自动运行授权；新一轮从手动开始。
     state.view = rec.schedule && rec.schedule.view.default;
@@ -43,8 +48,37 @@
   // 重画一块以后把焦点放回刚才那个按钮，键盘用户不用从页面开头重新按 Tab
   function refocus(sel) { var el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
   function attr(name, value) { return '[' + name + '="' + (window.CSS && CSS.escape ? CSS.escape(value) : value) + '"]'; }
+  // 必选的标“必选”；它要是还要接数据、资料不够，后面再跟一个状态标签
+  function tags(m) {
+    var st = STATUS[m.status] || STATUS.optional;
+    var tag = function (x) { return '<span class="tag ' + x[0] + '">' + x[1] + '</span>'; };
+    if (!m.locked) return tag(st);
+    return tag(LOCKED) + (m.status === 'later' || m.status === 'lacking' ? tag(st) : '');
+  }
   function selectedMods() { return rec.modules.filter(function (m) { return state.mods[m.id]; }); }
-  function themeObj() { return rec.themes.filter(function (t) { return t.id === state.theme; })[0] || rec.themes[0]; }
+  function themeObj() { return rec._themes.filter(function (t) { return t.id === state.theme; })[0] || rec._themes[0]; }
+
+  /* ---------- 配色预设（themes.js，和工作台模板同一份） ---------- */
+  function paletteOf(k, dark) {
+    return { background: k.background, sidebar: k.sidebar, sidebarFg: k['sidebar-foreground'], card: k.card, primary: k.primary, primaryFg: k['primary-foreground'],
+      fg: k.foreground, muted: k['muted-foreground'], border: k.border, accent: k.accent, accentFg: k['accent-foreground'], dark: !!dark };
+  }
+  // 推荐哪一套：rec.theme（新写法，只写一个编号）；旧推荐 themes 里标了 recommended 的；旧编号（wood 这些）换成新的
+  function recommendedTheme() {
+    var marked = (rec.themes || []).filter(function (x) { return x && (x.recommended || typeof x === 'string'); })[0];
+    var id = rec.theme || (marked && (marked.id || marked)) || PRESETS.default;
+    return (PRESETS.legacy || {})[id] || id;
+  }
+  function themeList() {
+    // 以前的推荐自己写了整套颜色（palette）：照旧用它写的那几套
+    var own = (rec.themes || []).filter(function (x) { return x && x.palette; });
+    if (own.length) return own;
+    var pick = recommendedTheme();
+    return PRESETS.themes.map(function (p) {
+      return { id: p.id, name: p.name, en: p.en, group: p.group, fit: p.fit, recommended: p.id === pick, palette: paletteOf(p.tokens, p.dark) };
+    });
+  }
+  function dots(p) { return [p.background, p.primary, p.accent, p.fg].map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join(''); }
   function srcChips(arr) { return (arr && arr.length) ? '<div class="src">' + arr.map(function (s) { return '<code>' + esc(s) + '</code>'; }).join('') + '</div>' : ''; }
 
   function go(n) {
@@ -158,10 +192,10 @@
     var order = GROUP_ORDER.concat(Object.keys(groups).filter(function (g) { return GROUP_ORDER.indexOf(g) < 0; }));
     $('modList').innerHTML = order.filter(function (g) { return groups[g]; }).map(function (g) {
       return '<div class="grp"><h3>' + esc(g) + '</h3><div class="grp-items">' + groups[g].map(function (m) {
-        var st = STATUS[m.status] || STATUS.optional;
-        return '<div class="mrow' + (state.mods[m.id] ? ' on' : '') + (m.locked ? ' locked' : '') + (state.active === m.id ? ' active' : '') + '" role="option" tabindex="0" aria-selected="' + (state.active === m.id) + '" data-mod="' + esc(m.id) + '">' +
-          '<button type="button" class="box" aria-label="' + (state.mods[m.id] ? '不放' : '放进') + esc(m.name) + '" data-toggle="' + esc(m.id) + '"></button>' +
-          '<div><div class="mt">' + esc(m.name) + '<span class="tag ' + st[0] + '">' + st[1] + '</span></div><div class="mw">' + esc(m.why) + '</div></div></div>';
+        var on = !!state.mods[m.id];
+        return '<div class="mrow' + (on ? ' on' : '') + (m.locked ? ' locked' : '') + (state.active === m.id ? ' active' : '') + '" role="option" tabindex="0" aria-selected="' + (state.active === m.id) + '" data-mod="' + esc(m.id) + '">' +
+          '<button type="button" class="box" role="checkbox" aria-checked="' + on + '"' + (m.locked ? ' aria-disabled="true" title="必选，不能取消"' : '') + ' aria-label="' + esc(m.name) + (m.locked ? '（必选）' : '') + '" data-toggle="' + esc(m.id) + '"></button>' +
+          '<div><div class="mt">' + esc(m.name) + tags(m) + '</div><div class="mw">' + esc(m.why) + '</div></div></div>';
       }).join('') + '</div></div>';
     }).join('') + '<label class="custom"><span>还想要别的？用一句话说</span><input id="customReq" type="text" placeholder="例如：门店会员生日提醒" value="' + esc(state.custom || '') + '"></label>';
     $('customReq').addEventListener('input', function (e) { state.custom = e.target.value; });
@@ -193,13 +227,12 @@
   function renderDetail() {
     var m = rec.modules.filter(function (x) { return x.id === state.active; })[0];
     if (!m) { $('modDetail').innerHTML = ''; return; }
-    var st = STATUS[m.status] || STATUS.optional;
     var on = !!state.mods[m.id];
     var ribbon = m.status === 'later' ? '<div class="ribbon">这个模块要接数据，下面是接上以后的样子；先把框架搭好，稍后接上。' + (m.needs ? '要用到：' + esc(m.needs) + '。' : '') + '</div>' :
       m.status === 'lacking' ? '<div class="ribbon lack">现在资料不够，搭出来会是空的。' + (m.needs ? '需要：' + esc(m.needs) + '。' : '') + '</div>' : '';
-    $('modDetail').innerHTML = '<div class="md-head"><h2>' + esc(m.name) + '</h2><span class="tag ' + st[0] + '">' + st[1] + '</span>' +
-      (m.locked ? '<span class="quiet toggle">基础版自带</span>' : '<button type="button" class="btn ' + (on ? '' : 'pri') + ' toggle" data-toggle="' + esc(m.id) + '">' + (on ? '不放这个' : '放进工作台') + '</button>') + '</div>' +
-      '<p class="md-why">' + esc(m.why) + '</p>' +
+    $('modDetail').innerHTML = '<div class="md-head"><h2>' + esc(m.name) + '</h2>' + tags(m) +
+      (m.locked ? '<span class="quiet toggle">必选，一定放进来</span>' : '<button type="button" class="btn ' + (on ? '' : 'pri') + ' toggle" data-toggle="' + esc(m.id) + '">' + (on ? '不放这个' : '放进工作台') + '</button>') + '</div>' +
+      '<p class="md-why">' + esc(m.why) + '</p>' + (m.note ? '<p class="md-note">' + esc(m.note) + '</p>' : '') +
       (m.uses && m.uses.length ? '<div class="md-uses">' + m.uses.map(function (u) { return '<span>用到你的 ' + esc(u) + '</span>'; }).join('') + '</div>' : '') + ribbon +
       window.Previews.render(m, selectedMods().concat(on ? [] : [m]), themeObj(), { boss: rec.boss.call });
   }
@@ -244,19 +277,37 @@
   });
 
   /* ---------- 第三步：配色 ---------- */
+  // 像 tweakcn 那样：左边一列（四个色点 + 名字 + 适合谁，按分组），点一下右边马上换成那套的样子
   function renderThemes() {
     var home = rec.modules.filter(function (m) { return m.id === 'today'; })[0] || rec.modules[0];
-    $('themes').innerHTML = rec.themes.map(function (t) {
-      var p = t.palette;
-      return '<button type="button" class="theme" role="radio" aria-checked="' + (state.theme === t.id) + '" data-theme="' + esc(t.id) + '">' +
-        window.Previews.render(home, selectedMods(), t, { compact: true, boss: rec.boss.call }) +
-        '<div class="tn"><div><b>' + esc(t.name) + (t.recommended ? ' <span class="tag t-rec">推荐</span>' : '') + '</b><small>' + esc(t.fit) + '</small></div>' +
-        '<span class="sw"><i style="background:' + esc(p.primary) + '"></i><i style="background:' + esc(p.sidebar) + '"></i><i style="background:' + esc(p.background) + '"></i></span></div></button>';
+    var list = rec._themes, groups = [];
+    list.forEach(function (t) { var g = t.group || '配色'; if (groups.indexOf(g) < 0) groups.push(g); });
+    $('themeCount').textContent = String(list.length);
+    $('themes').innerHTML = groups.map(function (g) {
+      return '<div class="tgrp"><h3>' + esc(g) + '</h3>' + list.filter(function (t) { return (t.group || '配色') === g; }).map(function (t) {
+        var on = state.theme === t.id;
+        return '<button type="button" class="trow" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-theme="' + esc(t.id) + '">' +
+          '<span class="dots" aria-hidden="true">' + dots(t.palette) + '</span>' +
+          '<span class="tn"><b>' + esc(t.name) + (t.en ? ' <small class="en">' + esc(t.en) + '</small>' : '') + (t.recommended ? ' <span class="tag t-rec">推荐</span>' : '') + '</b><small>' + esc(t.fit) + '</small></span></button>';
+      }).join('') + '</div>';
     }).join('');
+    var t = themeObj();
+    $('themePreview').innerHTML = '<div class="tp-head"><b>' + esc(t.name) + '</b><span class="quiet">' + esc(t.fit) + '</span></div>' +
+      window.Previews.render(home, selectedMods(), t, { boss: rec.boss.call });
   }
+  function pickTheme(id) { state.theme = id; renderThemes(); updateSum(); refocus('#themes ' + attr('data-theme', id)); }
   $('themes').addEventListener('click', function (e) {
     var b = e.target.closest('[data-theme]'); if (!b) return;
-    state.theme = b.dataset.theme; renderThemes(); updateSum(); refocus('#themes ' + attr('data-theme', state.theme));
+    pickTheme(b.dataset.theme);
+  });
+  // 上下方向键换一套（单选组的习惯用法）
+  $('themes').addEventListener('keydown', function (e) {
+    var keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (!keys[e.key]) return;
+    e.preventDefault();
+    var ids = rec._themes.map(function (t) { return t.id; });
+    var i = (ids.indexOf(state.theme) + keys[e.key] + ids.length) % ids.length;
+    pickTheme(ids[i]);
   });
 
   /* ---------- 第四步：使用方式与确认 ---------- */
@@ -295,11 +346,13 @@
     var p = plan();
     $('plan').innerHTML = '<span>按你的选择</span><b>' + esc(p.title) + '</b><p>' + esc(p.text) + '</p>';
     $('auto').innerHTML = displayAuto().map(function (a) { return '<li><span><b>' + esc(a.label) + '</b>：' + esc(a.value) + '</span></li>'; }).join('');
-    $('doneOpen').textContent = state.mode === 'manual' ? '搭好后按说明手动启动并打开；不需要允许通知。' : '搭好后按说明打开工作台；需要浏览器通知时，点“开启提醒”并允许。';
+    $('doneOpen').textContent = state.mode === 'manual'
+      ? '装好以后，双击“启动工作台”就能打开，在 Codex 里说一句也行；你选了不提醒，不需要允许通知。'
+      : '装好以后第一次打开工作台，点今日页顶上的“开启提醒”，浏览器问的时候点“允许”。';
     var t = themeObj();
     $('summary').innerHTML = selectedMods().map(function (m) { return '<span>' + esc(m.name) + '</span>'; }).join('') +
       (state.custom ? '<span>另外想要：' + esc(state.custom) + '</span>' : '') +
-      '<span class="sw"><i style="background:' + esc(t.palette.primary) + '"></i>配色：' + esc(t.name) + '</span>';
+      '<span class="sw">' + dots(t.palette) + '配色：' + esc(t.name) + '</span>';
   }
   $('qMode').addEventListener('click', function (e) { var b = e.target.closest('[data-mode]'); if (b) { state.mode = b.dataset.mode; if (state.mode === 'manual') state.autostart = false; renderFinal(); updateSum(); refocus('#qMode ' + attr('data-mode', state.mode)); } });
   $('qAutostart').addEventListener('click', function (e) { var b = e.target.closest('[data-autostart]'); if (b && state.mode === 'reminders') { state.autostart = b.dataset.autostart === 'on'; renderFinal(); updateSum(); refocus('#qAutostart ' + attr('data-autostart', b.dataset.autostart)); } });
@@ -328,17 +381,39 @@
   }
 
   function submit() {
-    var btn = $('next'); btn.disabled = true; btn.textContent = '正在交给 Codex…';
+    var btn = $('next'); btn.disabled = true; btn.textContent = '正在保存…';
     $('sendFail').hidden = true;
     var body = JSON.stringify(result());
     fetch('/api/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-      .then(function () { $('doneLead').textContent = '你的选择已经交给 Codex，它会接着把工作台搭起来。'; go(4); })
+      .then(function (r) { showDone(r && r.path); })
       .catch(function () {
-        if (location.protocol === 'file:') { $('doneLead').textContent = '（演示页面：没有连着 Codex，选择没有真正提交。）'; go(4); return; }
+        if (location.protocol === 'file:') { showDone(null, '（演示页面：没有连着 Codex，选择没有真正保存。）'); return; }
         showSendFail(JSON.stringify(result(), null, 2));
       })
       .then(function () { btn.disabled = false; btn.textContent = NEXT_LABEL[state.step] || '下一步'; });
+  }
+
+  // 存好了：Codex 不会自己接着做，请老板回 Codex 发一句话。给一句能一键复制的
+  function showDone(path, demo) {
+    $('sayText').textContent = SAY;
+    $('savedAt').textContent = demo || ('你的选择已经存好' + (path ? '：' + path : '（工作台/搭建确认/result.json）') + '。');
+    go(4);
+    $('copySay').focus({ preventScroll: true });
+  }
+  $('copySay').addEventListener('click', function () { copyText(SAY, $('sayText'), '复制好了，回 Codex 粘贴发出去'); });
+
+  function copyText(text, node, msg) {
+    var done = function () { toast(msg); };
+    var fallback = function () {
+      try {
+        if (node && node.select) node.select();
+        else if (node && window.getSelection && document.createRange) { var r = document.createRange(); r.selectNodeContents(node); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+        document.execCommand('copy'); done();
+      } catch (e) { toast('没复制上，手动选中这句话复制'); }
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   }
 
   // 交不上去（确认页服务已经关了）：选择不丢，给老板一段文字复制回 Codex
@@ -348,12 +423,7 @@
       '<textarea readonly rows="5" aria-label="你的选择"></textarea><div><button type="button" class="btn sm pri" id="copyResult">复制</button></div>';
     box.querySelector('textarea').value = text;
     box.hidden = false;
-    $('copyResult').addEventListener('click', function () {
-      var ta = box.querySelector('textarea');
-      var done = function () { toast('复制好了，去 Codex 里粘贴'); };
-      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { ta.select(); document.execCommand('copy'); done(); });
-      else { ta.select(); document.execCommand('copy'); done(); }
-    });
+    $('copyResult').addEventListener('click', function () { copyText(text, box.querySelector('textarea'), '复制好了，去 Codex 里粘贴'); });
     $('copyResult').focus();
   }
 
@@ -377,7 +447,7 @@
     var wait = setInterval(function () {
       if (!rec) return; clearInterval(wait);
       if (q.get('active')) state.active = q.get('active');
-      if (q.get('theme')) state.theme = q.get('theme');
+      if (q.get('theme')) state.theme = (PRESETS.legacy || {})[q.get('theme')] || q.get('theme');
       if (q.get('edit')) {
         // 演示“改一下”：用 profile 里的 demo_fix 当老板改后的文字（只给演示截图用，正式流程不读这个字段）
         var demo = rec.profile.filter(function (p) { return p.id === q.get('edit'); })[0];

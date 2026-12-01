@@ -53,8 +53,11 @@
   <!-- 第三步：配色 -->
   <section class="step" data-step="2" aria-labelledby="h2" hidden>
     <h1 id="h2">挑一个你看着舒服的配色</h1>
-    <p class="lead">五种配色，只是颜色不同，看着顺眼就选。下面是你的首页换上不同配色的样子，以后在“设置”里随时能换。</p>
-    <div class="themes" id="themes" role="radiogroup" aria-label="配色"></div>
+    <p class="lead"><span id="themeCount">16</span> 套配色，布局一样、只是颜色不同。左边点一下，右边马上换成那套的样子；以后在“设置”里随时能换。</p>
+    <div class="theme-pick">
+      <div class="themes" id="themes" role="radiogroup" aria-label="配色"></div>
+      <div class="theme-preview" id="themePreview" aria-live="polite"></div>
+    </div>
   </section>
 
   <!-- 第四步：使用方式与确认 -->
@@ -81,14 +84,16 @@
   <section class="step finish" data-step="4" aria-labelledby="h4" hidden>
     <div class="done-card">
       <div class="done-mark" aria-hidden="true">✓</div>
-      <h1 id="h4">好了，回到 Codex 吧</h1>
-      <p class="lead" id="doneLead"></p>
+      <h1 id="h4">选好了，回 Codex 说一声</h1>
+      <p class="lead">Codex 不会自己接着做。回到 Codex 的对话框，把下面这句话发给它，它就读你的选择开始装：</p>
+      <div class="say"><code id="sayText">确认好了，接着搭工作台</code><button type="button" class="btn pri" id="copySay">复制这句话</button></div>
+      <p class="quiet" id="savedAt"></p>
       <ol class="next-steps">
-        <li>Codex 按你的选择搭工作台，过程中会告诉你做到哪了。</li>
+        <li>Codex 按你的选择装工作台，过程中会告诉你做到哪了。</li>
         <li id="doneOpen"></li>
         <li>哪里不满意，直接在 Codex 里说一句就能改。</li>
       </ol>
-      <p class="quiet">这个页面可以关了。</p>
+      <p class="quiet">发完这句话，这个页面就可以关了。</p>
     </div>
   </section>
 </main>
@@ -101,6 +106,7 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="themes.js"></script>
 <script src="previews.js"></script>
 <script src="app.js"></script>
 </body>

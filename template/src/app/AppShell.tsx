@@ -12,20 +12,21 @@ import { TopShell } from './TopShell'
 import { Overlays } from './Overlays'
 import { PanelShell } from './PanelShell'
 import { EmbedContext } from '@/lib/embed'
+import { THEME_PRESETS, normalizeTheme } from '@shared/theme-presets'
 
 function DemoBadge({ demo }: { demo?: boolean }) { return demo ? <div role="note" className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md border border-warn/30 bg-card/95 px-2 py-1 text-[11px] text-warn shadow-sm">演示数据 · 全部虚构</div> : null }
 
 const THEME_KEY = 'wb.theme'
 
-/** 把风格写到 <html data-theme>；先用上次的缓存，避免刷新时闪一下 */
-export function applyTheme(theme: Theme) {
+/** 把配色写到 <html data-theme>（深色配色另加 .dark）；先用上次的缓存，避免刷新时闪一下。旧编号（wood 这些）换成新的 */
+export function applyTheme(theme: Theme | string) {
+  const id = normalizeTheme(theme)
   const el = document.documentElement
-  if (theme === 'jade') delete el.dataset.theme
-  else el.dataset.theme = theme
-  el.classList.toggle('dark', theme === 'night')
-  try { localStorage.setItem(THEME_KEY, theme) } catch { /* 隐私模式 */ }
+  el.dataset.theme = id
+  el.classList.toggle('dark', THEME_PRESETS.find((t) => t.id === id)?.dark ?? false)
+  try { localStorage.setItem(THEME_KEY, id) } catch { /* 隐私模式 */ }
 }
-try { const t = localStorage.getItem(THEME_KEY) as Theme | null; if (t) applyTheme(t) } catch { /* 隐私模式 */ }
+try { const t = localStorage.getItem(THEME_KEY); if (t) applyTheme(t) } catch { /* 隐私模式 */ }
 
 function useSettingsEffects() {
   const { data } = useApi<Settings>('/settings')

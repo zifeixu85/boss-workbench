@@ -76,11 +76,11 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
       { "do": "milestone", "project", "date", "title" }                                 项目里程碑
       { "do": "event", "title", "start", "end"?, "kind"?, "location"?, "client"?, "project"? }   日程（start 写 2026-11-04 或 2026-11-04T10:00）
       { "do": "inbox-done", "id", "result" }                                            收件箱某条处理完了
-  settings-set [--owner 称呼] [--business 店名或工作台名称] [--theme jade|wood|navy|mono|night] [--nav simple|complex|dual|top]
+  settings-set [--owner 称呼] [--business 店名或工作台名称] [--theme 配色编号，见 settings 或设置页（jade 松石、vintage-paper 旧纸、starry-night 藏青、night 夜墨……）] [--nav simple|complex|dual|top]
                [--kb-name 资料]                 “知识库”这一页在菜单和页面上叫什么；--kb-name "" 改回“知识库”
                [--modules clients,biz|all] [--home projects,inbox,clients] [--set 设置项=值 …] [--edit content|open]
                                      改设置（搭建时按知识库写老板的称呼、店名、配色、导航）
-                                     --modules 只打开这几个模块（基础版：今日、待办与日程、项目、收件箱、知识库、设置一定开着；打开经营会自动带上数据源与导入）；all = 全部打开
+                                     --modules 只打开这几个模块（基础版：今日、项目、收件箱、知识库、设置一定开着；待办与日程要写 tasks 才开；打开经营会自动带上数据源与导入）；all = 全部打开
                                      --home 今日页顶上的重点卡，按老板“最想先看到”排，最多 3 张：projects 项目、inbox 收件箱、clients 客户、sales 经营，加上装进来的模块登记的卡
                                      --set 装进来的模块登记的设置项（module.json 的 settings），可以写几次；值写空 = 清掉。有哪些：settings-set --set help
                                      --edit content 只改内容（搭建时默认写上：只更新内容，不装模块、不开关模块、不改页面和功能）；

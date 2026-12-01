@@ -249,7 +249,7 @@ function warnSameName(link, same, picked, from, ctx) {
 // ───── 建库档案、入口 ─────
 /** 建库档案：格式、结构、示例；“目录对应”表（层 | 实际位置）；“启用的模块”表 */
 async function readArchive(root, registered = false) {
-  const out = { exists: false, format: null, structure: '标准', sample: false, editor: 'plain', build: null, layerMap: {}, readonly: [], noread: [], enabled: [], planned: [], workbenchDraft: '' }
+  const out = { exists: false, format: null, structure: '标准', sample: false, demoDate: null, editor: 'plain', build: null, layerMap: {}, readonly: [], noread: [], enabled: [], planned: [], workbenchDraft: '' }
   let text
   out.path = registered ? '知识库档案.md' : '01-AI协作/建库档案.md'
   try { text = await readFile(join(root, out.path), 'utf8') } catch { return out } // 旧格式或还没建库档案
@@ -258,6 +258,7 @@ async function readArchive(root, registered = false) {
   out.format = pick(meta, '格式') || (text.match(/格式\s*[:：]\s*(\S+)/) || [])[1] || null
   out.structure = pick(meta, '结构') || (text.match(/^\s*结构\s*[:：]\s*(\S+)/m) || [])[1] || '标准'
   out.sample = /^(是|yes|true)(?![A-Za-z0-9])/i.test((pick(meta, '示例', 'sample') || '').trim()) // 和 boss-kb 的库外读写一致：开头是“是”就算，例如“是（示例库）”
+  out.demoDate = demoDateIn(String(pick(meta, '演示日期') || ''), true) || demoDateIn(text)
   // 编辑器：开头写着“编辑器: Obsidian”的库，文件之间的链接用双链 [[从库根写起的路径]]；没写就是普通写法（和 boss-kb 的 find_kb 一样认）
   out.editor = /^["'“]?obsidian(?![A-Za-z0-9])/i.test((pick(meta, '编辑器', 'editor') || '').trim()) ? 'obsidian' : 'plain'
   // 建库方式：boss-kb 写的（快速版进行中、完整版……）。写着“短期上下文”的，是先放了这一周的日程、项目、待办起步的，还没跟老板讲到知识库
@@ -266,6 +267,23 @@ async function readArchive(root, registered = false) {
   readModules(text, out)
   out.workbenchDraft = sectionText(text, '工作台结构草案')
   return out
+}
+
+/** “演示日期: 2026-12-09”“演示日期：2026-12-9”这样写的日期，统一成 YYYY-MM-DD；没有就是 null */
+export function demoDateIn(text, bare = false) {
+  const m = String(text || '').match(bare ? /^\s*["'“]?(\d{4})-(\d{1,2})-(\d{1,2})/ : /演示日期\s*[:：]?\s*["'“]?(\d{4})-(\d{1,2})-(\d{1,2})/)
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null
+}
+
+/** 示例库：档案开头写“示例: 是”的（boss-kb 的标准写法）；手册写法升级登记过的库档案里没有这一行，
+ *  就看根目录 AGENTS.md、README.md 有没有写“演示日期”（2026-12-01 加）。返回 { sample, demo_date, from } */
+async function sampleInfo(root, archive) {
+  if (archive.sample || archive.demoDate) return { sample: archive.sample || !!archive.demoDate, demo_date: archive.demoDate, from: archive.path }
+  for (const name of ['AGENTS.md', 'README.md']) {
+    const d = demoDateIn(await head(join(root, name), 8000).catch(() => ''))
+    if (d) return { sample: true, demo_date: d, from: name }
+  }
+  return { sample: false, demo_date: null, from: null }
 }
 
 /** 某个 ## 标题下面的正文（到下一个同级或更高的标题为止），最多 3000 字；没有就是空串 */
@@ -825,7 +843,7 @@ async function existingSummary(root, limit = 5000) {
 // ───── 主流程 ─────
 function emptyResult(root) {
   return {
-    kb: true, root, entry: null, build: null, short_context: false, entry_excerpt: '', legacy_map: false, legacy_ignored: false, format: null, sample: false, editor: 'plain', warnings: [],
+    kb: true, root, entry: null, build: null, short_context: false, entry_excerpt: '', legacy_map: false, legacy_ignored: false, format: null, sample: false, demo_date: null, sample_from: null, editor: 'plain', warnings: [],
     files: 0, truncated: false, layers: [], growth_modules: [], folder_guides: [], by_type: {},
     customers: [], creators: [], projects: [], todos: { files: [], open: 0, doing: 0, samples: [] },
     events: { files: [], items: [], skipped: [] },
@@ -858,7 +876,8 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
     || (legacyText.match(/格式\s*[:：]\s*(\S+)/) || [])[1]
     || (entry.name ? '未标注' : null)
   const isV2 = result.format === FORMAT_V2
-  Object.assign(result, { entry: entry.name, entry_excerpt: entry.excerpt, legacy_map: legacyFile && !isV2 && !registered, legacy_ignored: legacyFile && (isV2 || registered), sample: archive.sample, editor: archive.editor, build: archive.build, short_context: /短期上下文/.test(archive.build || '') })
+  const sample = await sampleInfo(root, archive)
+  Object.assign(result, { entry: entry.name, entry_excerpt: entry.excerpt, legacy_map: legacyFile && !isV2 && !registered, legacy_ignored: legacyFile && (isV2 || registered), sample: sample.sample, demo_date: sample.demo_date, sample_from: sample.from, editor: archive.editor, build: archive.build, short_context: /短期上下文/.test(archive.build || '') })
   Object.assign(result, { structure: archive.structure, layer_map: archive.layerMap, readonly_folders: archive.readonly, noread_folders: archive.noread, enabled_modules: archive.enabled, planned_modules: archive.planned, workbench_draft: archive.workbenchDraft })
   result.skipped.noread_folders = archive.noread.length
   if (registered) Object.assign(result, { registered: true, structure: pick(frontmatter(identity.profile.text), '结构') || '按登记读', positions: Object.fromEntries(Object.entries(mapping.positions).map(([k, v]) => [k, v.path])), focus_classes: [], objects: [] })

@@ -1,18 +1,15 @@
-// 风格与手机导航：点一下马上保存、马上生效。建台时可以让老板选，或按行业推荐一个
+// 配色与手机导航：点一下马上保存、马上生效。建台时可以让老板选，或按行业推荐一个
 import { Check } from 'lucide-react'
 import type { Settings, Theme } from '@/lib/types'
 import { api, useWrite } from '@/lib/api'
 import { applyTheme } from '@/app/AppShell'
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
+import { THEME_PRESETS } from '@shared/theme-presets'
 
-export const THEMES: { value: Theme; name: string; fit: string; swatch: string[] }[] = [
-  { value: 'jade', name: '松石', fit: '默认。安静耐看，什么行业都合适', swatch: ['#f6f5f0', '#fffefa', '#2e6b55', '#a8661a', '#1f2d27'] },
-  { value: 'wood', name: '原木', fit: '家居、餐饮、手作、民宿', swatch: ['#f8f4ec', '#fffdf8', '#8a5a2b', '#b4432f', '#33291f'] },
-  { value: 'navy', name: '墨蓝', fit: '咨询、贸易、制造、财务', swatch: ['#f3f5f9', '#1d2738', '#2f5bd3', '#a8661a', '#1b2433'] },
-  { value: 'mono', name: '素白', fit: '设计、内容创作、看重留白', swatch: ['#fafafa', '#ffffff', '#171717', '#a8661a', '#6b6b6b'] },
-  { value: 'night', name: '夜墨', fit: '晚上用、长时间看屏幕', swatch: ['#131a17', '#1b2420', '#5fae8c', '#e2b04f', '#e3ebe4'] },
-]
+/** 配色清单（shared/theme-presets.ts，和搭建确认页同一份）；value 沿用以前的字段名 */
+export const THEMES: { value: Theme; name: string; en: string; group: string; fit: string; swatch: string[] }[] = THEME_PRESETS.map((t) => ({ value: t.id, name: t.name, en: t.en, group: t.group, fit: t.fit, swatch: t.swatch }))
+const GROUPS = [...new Set(THEMES.map((t) => t.group))]
 
 function Option({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
   return (
@@ -25,23 +22,34 @@ function Option({ on, onClick, children, disabled }: { on: boolean; onClick: () 
 
 const Using = () => <span className="inline-flex items-center gap-1 rounded-md bg-primary px-1.5 py-0.5 text-[12px] font-medium text-primary-foreground"><Check className="size-3" />正在用</span>
 
+/** 配色：像 tweakcn 那样一行一套（四个色点 + 名字 + 适合谁），按分组排；点一下马上换、马上保存 */
 export function ThemePicker({ value }: { value?: Theme }) {
-  const save = useWrite((theme: Theme) => api.patch<Settings>('/settings', { theme }), (o) => `已换成「${THEMES.find((t) => t.value === o.theme)?.name}」风格`)
+  const save = useWrite((theme: Theme) => api.patch<Settings>('/settings', { theme }), (o) => `已换成「${THEMES.find((t) => t.value === o.theme)?.name}」配色`)
   if (!value) return <Skeleton className="h-36" />
+  const current = save.isPending ? save.variables : value
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="风格">
-      {THEMES.map((t) => {
-        const on = (save.isPending ? save.variables : value) === t.value
-        return (
-          <Option key={t.value} on={on} disabled={save.isPending} onClick={() => { applyTheme(t.value); save.mutate(t.value) }}>
-            <div className="flex h-14 overflow-hidden rounded-lg border">
-              {t.swatch.map((c, i) => <span key={i} className="flex-1" style={{ background: c }} />)}
-            </div>
-            <div className="mt-2.5 flex items-center gap-2"><span className="font-semibold">{t.name}</span>{on && <Using />}</div>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t.fit}</p>
-          </Option>
-        )
-      })}
+    <div className="grid gap-4" role="radiogroup" aria-label="配色">
+      {GROUPS.map((g) => (
+        <div key={g} className="grid gap-1.5">
+          <div className="px-1 text-xs font-medium text-muted-foreground">{g}</div>
+          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {THEMES.filter((t) => t.group === g).map((t) => {
+              const on = current === t.value
+              return (
+                <button key={t.value} type="button" role="radio" aria-checked={on} disabled={save.isPending}
+                  onClick={() => { applyTheme(t.value); save.mutate(t.value) }}
+                  className={cn('flex min-w-0 items-center gap-3 rounded-lg border bg-background/50 px-3 py-2 text-left transition-[border-color,box-shadow] hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-80', on && 'border-primary ring-2 ring-primary/25')}>
+                  <span aria-hidden className="flex shrink-0 gap-1">{t.swatch.map((c, i) => <span key={i} className="size-3.5 rounded-full border border-black/10" style={{ background: c }} />)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2"><span className="font-semibold">{t.name}</span><span className="truncate text-xs text-muted-foreground">{t.en}</span>{on && <Using />}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t.fit}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

@@ -4,12 +4,14 @@
 // 用法（<工作目录> 里要先有 recommendations.json，由 Skill 写好）：
 //   node server.mjs <工作目录> --daemon            后台启动并打开浏览器，打印网址后立即返回
 //   node server.mjs <工作目录> --wait [--wait-timeout 590]
-//        等老板在页面上点“确认”。返回 0：result.json 写好了；返回 2：还没确认（页面还开着，可以再等）；
-//        返回 1：确认页没在运行，也没有结果（先 --daemon）
+//        可选的加速：等老板在页面上点“确认”。返回 0：result.json 写好了；返回 2：还没确认（页面还开着，可以再等）；
+//        返回 1：确认页没在运行，也没有结果（先 --daemon）。
+//        正常流程不靠它：页面最后一屏请老板回 Codex 发一句“确认好了，接着搭工作台”，AI 收到这句话再读 result.json（2026-12-01）
 //   node server.mjs <工作目录> --shutdown           关掉这个工作目录的确认页
 //   node server.mjs <工作目录> [--port 5062] [--no-open]   前台运行（调试用）
 //
 // 页面读 GET /api/recommendations，确认时 POST /api/result 写 result.json，然后服务自动退出。
+// 配色不用写在 recommendations.json 里：预设在 themes.json（和工作台模板同一份），推荐写 "theme": "<编号>" 就行。
 // 每次新启动时，上一次留下的 result.json 会改名成 result-上次-<时间>.json，免得把旧结果当成新确认。
 import { createServer, request } from 'node:http'
 import { readFile, writeFile, stat, rm, rename } from 'node:fs/promises'
@@ -24,6 +26,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const IDLE_MS = 30 * 60 * 1000 // 页面关了 30 分钟没动静就自动退出；页面开着时每分钟会打一次招呼
 const PORT_TRIES = 20
 const START_WAIT_MS = 10_000 // Windows 杀毒软件、慢电脑上启动可能要好几秒
+// 配色预设（和工作台模板同一份，scripts/sync-themes.mjs 生成模板里的副本）
+const THEMES = JSON.parse(readFileSync(join(HERE, 'themes.json'), 'utf8'))
+const THEME_IDS = THEMES.themes.map((t) => t.id)
 // 浏览器（Chrome、Edge、Safari、Firefox）一律拒绝打开的端口，1024 以上的这些。开在上面老板会看到“无法访问”，所以找端口时跳过
 const BROWSER_BLOCKED_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080])
 
@@ -94,9 +99,13 @@ async function checkRecommendations(dir) {
   if (!existsSync(recPath)) fail(`没找到 ${recPath}。先按 references/确认页数据格式.md 写好推荐，再启动确认页。`)
   let rec
   try { rec = JSON.parse(await readFile(recPath, 'utf8')) } catch (e) { fail(`recommendations.json 不是合格的 JSON：${e.message}`) }
-  const missing = ['boss', 'profile', 'modules', 'themes', 'schedule'].filter((k) => !rec[k])
+  const missing = ['boss', 'profile', 'modules', 'schedule'].filter((k) => !rec[k])
   if (missing.length) fail(`recommendations.json 缺少：${missing.join('、')}。格式见 references/确认页数据格式.md`)
   if (!rec.schedule.view) fail('recommendations.json 的 schedule 里要有 view（开了提醒以后几点看汇总）')
+  if (!String(rec.boss.call || '').trim()) fail('recommendations.json 的 boss.call（怎么称呼老板）还空着：按知识库填上再启动')
+  if (!Array.isArray(rec.profile) || !rec.profile.length) fail('recommendations.json 的 profile（六块复述）还空着：按 references/复述规则.md 写好再启动')
+  const theme = rec.theme == null ? null : String(rec.theme)
+  if (theme && !THEME_IDS.includes(theme) && !Object.hasOwn(THEMES.legacy, theme)) fail(`recommendations.json 的 theme 写的“${theme}”不是现有配色。能用的：${THEME_IDS.join('、')}`)
   return recPath
 }
 
@@ -118,6 +127,12 @@ function scheduleError(body) {
     if (!s.notifications_enabled || !Object.hasOwn(times, s.view) || s.notify_at !== times[s.view]) return '提醒时间对不上'
   }
   return null
+}
+
+/** 交上来的配色：现有预设、以前的旧编号，或旧推荐自己写了颜色的那几套 */
+async function knownTheme(recPath, id) {
+  if (THEME_IDS.includes(id) || Object.hasOwn(THEMES.legacy, id)) return true
+  try { return (JSON.parse(await readFile(recPath, 'utf8')).themes || []).some((t) => t && t.id === id) } catch { return false }
 }
 
 async function readBody(req, limit = 1_000_000) {
@@ -162,13 +177,14 @@ async function serve(opts) {
         const body = JSON.parse(await readBody(req))
         if (!body || body.status !== 'confirmed') return sendJson(res, 400, { error: '结果格式不对：缺少 status: confirmed' })
         if (!Array.isArray(body.modules) || typeof body.theme !== 'string') return sendJson(res, 400, { error: '结果格式不对：缺少 modules 或 theme' })
+        if (!(await knownTheme(recPath, body.theme))) return sendJson(res, 400, { error: `配色“${body.theme}”认不出来` })
         const scheduleProblem = scheduleError(body)
         if (scheduleProblem) return sendJson(res, 400, { error: scheduleProblem })
         const out = { ...body, saved_at: new Date().toISOString() }
         const tmp = resultPath + '.tmp'
         await writeFile(tmp, JSON.stringify(out, null, 2) + '\n', 'utf8')
         await rename(tmp, resultPath) // 先写临时文件再改名，--wait 不会读到写了一半的结果
-        sendJson(res, 200, { ok: true })
+        sendJson(res, 200, { ok: true, path: resultPath })
         setTimeout(() => shutdown('老板已确认，结果写入 result.json'), 800)
         return
       }

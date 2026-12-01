@@ -104,3 +104,9 @@ node server/cli.ts pa-scan                                             # 第一�
 - 豆包工作 2.38.3 的 `sdk_storage/<账号目录>/messages.db`、`im.db` 等副本无 SQLite 明文头，普通 SQLite 报 `file is not a database`。未确认可可靠读取的会话元信息、官方历史导出 API/CLI 或 Windows 索引位置，暂不接入，也不添加空筛选。调研依据与缺口见 [本机来源调查](../../references/WorkBuddy与豆包工作本机来源.md)。
 
 升级：先停止实例；用新模板 `upgrade.mjs --app <程序目录> --modules <本仓库>/modules --check` 预演，再按原升级流程执行。仅升级 PA 可在程序目录执行 `node scripts/module.mjs update pa --from <本仓库>/modules/pa`，自动迁移添加 source_status；无需清库。配套发行核心 0.5.13、PA 0.8.0、演示包 ranjie-v4。
+
+## 0.8.1 · 只差文件夹时说“建报告”“建收件箱”（2026-12-01）
+
+知识库已经登记好（有知识库档案、“我关注的”对得上），只是当时没建放报告、收件箱的文件夹时，检测页和驾驶舱不再让人“再做一次升级检查”，改成点名建这一处：想要报告页说“建报告”，想要驾驶舱里“要你确认的资料”说“建收件箱”（boss-kb 3.1.2 升级检查里的说法，只建一个空文件夹并登记）。检测本身在模板的 `scripts/kb-check.mjs`（`fix`、`says[].page`）；这里只改检测页的标题和那一句说明。配套核心 0.5.14。
+
+升级：`node scripts/module.mjs update pa --from <本仓库>/modules/pa`，或随核心 `upgrade.mjs` 一起换；不动数据库。

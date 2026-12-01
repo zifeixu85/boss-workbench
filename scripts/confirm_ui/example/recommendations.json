@@ -365,7 +365,7 @@
           }
         ]
       },
-      "locked": true
+      "locked": false
     },
     {
       "id": "clients",
@@ -563,6 +563,38 @@
       "locked": true
     },
     {
+      "id": "pa",
+      "name": "我的助理",
+      "group": "每天用",
+      "status": "recommended",
+      "selected": true,
+      "locked": true,
+      "why": "看项目、客户，和你的助理在做什么、做完了什么、在等你回什么。",
+      "note": "会在本机读 Codex、Claude Code、WorkBuddy 的对话记录，只记标题、文件夹、时间、写过哪些文件和用量数字（Codex、Claude Code 另取第一句话的前 80 个字当摘要）；不存对话正文，不上传。",
+      "uses": [
+        "项目 3 个",
+        "客户 10 位"
+      ],
+      "preview": {
+        "kind": "list",
+        "title": "我的助理 · AI 做了什么",
+        "items": [
+          {
+            "title": "做完了等你看",
+            "meta": "进展页：每次 AI 对话做到哪了，做完的先给你看"
+          },
+          {
+            "title": "在等你回话",
+            "meta": "AI 问了你问题还没回的，排在最前面"
+          },
+          {
+            "title": "产出",
+            "meta": "AI 写出来的文件和生成的图，点开就是原文件"
+          }
+        ]
+      }
+    },
+    {
       "id": "kb",
       "name": "知识库",
       "group": "资料",
@@ -691,100 +723,7 @@
       }
     }
   ],
-  "themes": [
-    {
-      "id": "jade",
-      "name": "松石",
-      "fit": "米白底、墨绿主色，大多数生意都合适",
-      "recommended": true,
-      "palette": {
-        "background": "#f6f5f0",
-        "sidebar": "#efede4",
-        "sidebarFg": "#33413a",
-        "card": "#fffefa",
-        "primary": "#2e6b55",
-        "primaryFg": "#fbfdfb",
-        "fg": "#1f2d27",
-        "muted": "#67706a",
-        "border": "#e3e0d5",
-        "accent": "#e6efe9",
-        "accentFg": "#1f4a3b"
-      }
-    },
-    {
-      "id": "wood",
-      "name": "原木",
-      "fit": "暖底色、赭色主色，茶空间、餐饮、手作很搭",
-      "palette": {
-        "background": "#f8f4ec",
-        "sidebar": "#f1e9dc",
-        "sidebarFg": "#463a2d",
-        "card": "#fffdf8",
-        "primary": "#8a5a2b",
-        "primaryFg": "#fffaf2",
-        "fg": "#33291f",
-        "muted": "#7a6c5d",
-        "border": "#e6dccb",
-        "accent": "#f3e7d5",
-        "accentFg": "#6b431c"
-      }
-    },
-    {
-      "id": "navy",
-      "name": "墨蓝",
-      "fit": "冷静理性，深色侧栏，适合看数据多的人",
-      "palette": {
-        "background": "#f3f5f9",
-        "sidebar": "#1d2738",
-        "sidebarFg": "#d7deea",
-        "card": "#ffffff",
-        "primary": "#2f5bd3",
-        "primaryFg": "#ffffff",
-        "fg": "#1b2433",
-        "muted": "#5f6b7e",
-        "border": "#dfe4ed",
-        "accent": "#e8eefc",
-        "accentFg": "#1f43a6"
-      }
-    },
-    {
-      "id": "mono",
-      "name": "素白",
-      "fit": "黑白灰，内容优先，做内容的人喜欢",
-      "palette": {
-        "background": "#fafafa",
-        "sidebar": "#f5f5f5",
-        "sidebarFg": "#333333",
-        "card": "#ffffff",
-        "primary": "#171717",
-        "primaryFg": "#fafafa",
-        "fg": "#171717",
-        "muted": "#6b6b6b",
-        "border": "#e5e5e5",
-        "accent": "#efefef",
-        "accentFg": "#171717"
-      }
-    },
-    {
-      "id": "night",
-      "name": "夜墨",
-      "fit": "深色，晚上看不刺眼",
-      "palette": {
-        "background": "#131a17",
-        "sidebar": "#161f1b",
-        "sidebarFg": "#c9d4cc",
-        "card": "#1b2420",
-        "primary": "#5fae8c",
-        "primaryFg": "#0f1714",
-        "fg": "#e3ebe4",
-        "muted": "#9faea3",
-        "border": "#2c3832",
-        "accent": "#23362d",
-        "accentFg": "#bfe3cf",
-        "dark": true
-      }
-    }
-  ],
+  "theme": "jade",
   "schedule": {
     "view": {
       "question": "开了提醒以后，想几点看到今天的汇总？",

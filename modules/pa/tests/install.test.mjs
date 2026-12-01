@@ -328,7 +328,7 @@ test('知识库检测：pa-check 说清现在能用的、要升级检查的和�
   assert.equal(r.profile.path, '知识库档案.md')
   const st = Object.fromEntries(r.pages.map((p) => [p.id, p.status]))
   assert.deepEqual(st, { progress: '能用', outputs: '能用', focus: '能用', roles: '能用', reports: '能用', confirm: '要升级检查' }, '示例库没有 00-收件箱')
-  assert.match(cli('pa-check').out, /检查一下我的知识库/)
+  assert.match(cli('pa-check').out, /建收件箱/, '登记好了只差收件箱文件夹：说“建收件箱”，不再让人做升级检查')
   assert.ok(json('capabilities').read.some((x) => x.command === 'pa-check'))
   assert.doesNotMatch(JSON.stringify(json('today')), /你的知识库还差几步/, '只差收件箱：驾驶舱不提，“总助的话”照常')
 })

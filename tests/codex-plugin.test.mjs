@@ -56,7 +56,7 @@ test('在别的文件夹里说一句进展：看能力 → 拆成清单预演 �
   const env = { ...process.env, WORKBENCH_ROOT: KB, WORKBENCH_DB: join(KB, '工作台', '数据', 'workbench.db'), PORT: String(port), DEMO_TODAY: '2030-03-05', NO_COLOR: '1' }
   delete env.WORKBENCH_NO_START
   const cli = (...args) => { const r = spawnSync(process.execPath, ['server/cli.ts', ...args], { cwd: APP, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` } }
-  assert.equal(cli('settings-set', '--owner', '林总', '--business', 'ABC茶社', '--modules', 'clients').code, 0)
+  assert.equal(cli('settings-set', '--owner', '林总', '--business', 'ABC茶社', '--modules', 'clients,tasks').code, 0) // 待办与日程 2026-12-01 起可选：这位老板要记待办，搭建时选上了
   assert.equal(cli('client-add', '锦川置业', '--label', '企业茶礼 · 对接人孙蕾').code, 0)
   assert.equal(cli('project-add', '春节茶礼', '--stage', '筹备', '--client', '锦川置业').code, 0)
 

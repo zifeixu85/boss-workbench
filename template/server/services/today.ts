@@ -5,6 +5,7 @@
 import { all, get, run, uid, nowIso, logChange, params } from '../db.ts'
 import { demoDate } from '../clock.ts'
 import { inboxInput, settingsInput } from '../../shared/schema.ts'
+import { normalizeTheme } from '../../shared/theme-presets.ts'
 import { type Actor, NotFound, today, addDays, daysBetween, dayOf } from './common.ts'
 import { listClients, escapeLike } from './clients.ts'
 import { identity } from './identity.ts'
@@ -110,7 +111,8 @@ export function overview() {
   return {
     date: t,
     sales, alerts, key_clients: keyClients, key_clients_count: allKeyClients.length, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges, module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
-    headline: top ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
+    // 待办与日程收起来时（2026-12-01 起可选）不放“现在最该处理的一件事”：它是一条待办，点开要去待办页
+    headline: top && on.has('tasks') ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
     events, upcoming,
     todos: { today: todayTodos, week: weekTodos, open: todos.length },
     follow: { due: fu.due.slice(0, 6), dueCount: fu.due.length, otherDueCount: fu.due.filter((c) => !shownKeyIds.has(c.id)).length, waitingOn: fu.waitingOn.slice(0, 5), waitingCount: fu.waitingOn.length },
@@ -162,7 +164,7 @@ export function getSettings() {
   const id = identity()
   return {
     nav_mode: (s.nav_mode as 'simple' | 'complex' | 'dual' | 'top') ?? 'dual',
-    theme: s.theme ?? 'jade',
+    theme: normalizeTheme(s.theme), // 以前存的旧编号（wood、navy、mono）照样能用
     mobile_nav: (s.mobile_nav as 'tabs' | 'drawer') ?? 'tabs',
     owner: id.owner, business: s.business || '我的工作台',
     // 店名（没设置时是中性说法，见 services/identity.ts）
@@ -208,7 +210,7 @@ export function saveSettings(input: unknown, actor: Actor) {
     run('INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = :value', { key, value })
   }
   const NAMES: Record<string, string> = {
-    nav_mode: '电脑导航', theme: '风格', mobile_nav: '手机导航', owner: '称呼', business: '工作台名称（店名）', kb_name: '“知识库”页的名字', home: '首页重点卡', assistant_on: 'AI 助手开关', assistant_engine: 'AI 助手的方式（一问一答 / 常驻对话）', edit_mode: '只改内容 / 放开改',
+    nav_mode: '电脑导航', theme: '配色', mobile_nav: '手机导航', owner: '称呼', business: '工作台名称（店名）', kb_name: '“知识库”页的名字', home: '首页重点卡', assistant_on: 'AI 助手开关', assistant_engine: 'AI 助手的方式（一问一答 / 常驻对话）', edit_mode: '只改内容 / 放开改',
     remind_on: '提醒开关', notify_at: '每天看汇总的时间', quiet_start: '免打扰时段', quiet_end: '免打扰时段', remind_demo_system: '演示时弹不弹系统通知',
   }
   const changed = [...new Set([...Object.entries(data).filter(([, v]) => v !== undefined).filter(([k]) => k !== 'edit_mode').map(([k]) => NAMES[k] ?? k), ...extraNames])]

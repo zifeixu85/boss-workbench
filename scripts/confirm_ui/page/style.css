@@ -99,14 +99,19 @@ h1{font-size:28px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 .mrow{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;text-align:left;width:100%;padding:11px 12px;border-radius:11px;border:1px solid transparent;background:transparent;transition:background .15s,border-color .15s}
 .mrow:hover{background:var(--card);border-color:var(--border)}
 .mrow.active{background:var(--card);border-color:var(--primary);box-shadow:var(--shadow-paper)}
-.mrow .box{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--input);display:grid;place-items:center;margin-top:2px;background:var(--card);font-size:12px;color:var(--primary-fg)}
+/* 勾选框：按钮自带的内边距和字形基线会把“✓”字符挤到右下角（Chrome、Safari 都是），所以不用字符，
+   用一个转了 45° 的直角边画对勾，方块里用 grid 居中；外框、底色、对勾都不受字体影响 */
+.mrow .box{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:20px;height:20px;min-width:20px;padding:0;margin:2px 0 0;border-radius:6px;border:1.5px solid var(--input);display:grid;place-items:center;background:var(--card);color:var(--primary-fg);line-height:0;font-size:0;transition:background .15s,border-color .15s}
+.mrow .box::after{content:"";display:block;width:5px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);opacity:0}
+.mrow .box:hover{border-color:var(--primary)}
+.mrow .box:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .mrow.on .box{background:var(--primary);border-color:var(--primary)}
-.mrow.on .box::after{content:"✓"}
-.mrow.locked .box{opacity:.6}
+.mrow.on .box::after{opacity:1}
+.mrow.locked .box{opacity:.55;cursor:not-allowed}
 .mrow .mt{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px}
 .mrow .mw{font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:1px}
 .tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
-.t-rec{background:var(--accent);color:var(--accent-fg)} .t-opt{background:var(--surface-2);color:var(--muted)} .t-lack{background:var(--warn-soft);color:var(--warn)} .t-later{background:var(--info-soft);color:var(--info)}
+.t-rec{background:var(--accent);color:var(--accent-fg)} .t-req{background:var(--primary);color:var(--primary-fg)} .t-opt{background:var(--surface-2);color:var(--muted)} .t-lack{background:var(--warn-soft);color:var(--warn)} .t-later{background:var(--info-soft);color:var(--info)}
 .custom{display:grid;gap:6px;padding:0 4px}
 .custom span{font-size:12.5px;color:var(--muted)}
 .custom input{height:36px;border:1px solid var(--input);border-radius:9px;padding:0 12px;font:inherit;background:var(--card)}
@@ -115,21 +120,29 @@ h1{font-size:28px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 .md-head h2{font-size:22px;font-weight:650}
 .md-head .toggle{margin-left:auto}
 .md-why{font-size:15px;max-width:72ch}
+.md-note{font-size:12.5px;line-height:1.6;color:var(--muted);max-width:72ch;margin-top:-8px}
 .md-uses{display:flex;flex-wrap:wrap;gap:6px}
 .md-uses span{font-size:12px;color:var(--accent-fg);background:var(--accent);border-radius:6px;padding:2px 8px}
 .ribbon{font-size:13px;border-radius:10px;padding:8px 12px;background:var(--info-soft);color:var(--info)}
 .ribbon.lack{background:var(--warn-soft);color:var(--warn)}
 
-/* 第三步 */
-.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-top:22px}
-.theme{text-align:left;padding:10px;border-radius:16px;border:1px solid var(--border);background:var(--card);display:grid;gap:10px;transition:border-color .15s,box-shadow .2s,transform .2s}
-.theme:hover{transform:translateY(-2px);box-shadow:var(--shadow-float)}
-.theme[aria-checked="true"]{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary),var(--shadow-paper)}
-.theme .tn{display:flex;align-items:center;gap:8px;padding:0 4px 4px}
-.theme .tn b{font-size:15px}
-.theme .tn small{display:block;font-size:12.5px;color:var(--muted)}
-.theme .sw{display:flex;gap:4px;margin-left:auto}
-.theme .sw i{width:14px;height:14px;border-radius:4px;border:1px solid rgb(0 0 0 / .08)}
+/* 第三步：像 tweakcn 的配色下拉，一行一套（四个色点 + 名字），右边即时预览 */
+.theme-pick{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start;margin-top:22px}
+.themes{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 200px);overflow:auto;padding:2px 4px 2px 2px}
+.tgrp{display:grid;gap:4px}
+.tgrp h3{font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:500;margin:0 0 2px 6px}
+.trow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:transparent;transition:background .15s,border-color .15s}
+.trow:hover{background:var(--card);border-color:var(--border)}
+.trow[aria-checked="true"]{background:var(--card);border-color:var(--primary);box-shadow:0 0 0 1px var(--primary),var(--shadow-paper)}
+.dots{display:inline-flex;gap:3px}
+.dots i,.summary .sw i{display:block;width:12px;height:12px;border-radius:50%;border:1px solid rgb(0 0 0 / .12)}
+.trow .tn{display:grid;min-width:0}
+.trow .tn b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+.trow .tn .en{font-size:11.5px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .tn > small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-preview{display:grid;gap:10px;min-width:0}
+.tp-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tp-head b{font-size:18px;font-weight:650}
 
 /* 第四步 */
 .final-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start;margin-top:22px}
@@ -151,14 +164,16 @@ h1{font-size:28px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 .auto b{font-weight:600}
 .summary{display:flex;flex-wrap:wrap;gap:6px}
 .summary span{font-size:12.5px;background:var(--surface-2);border-radius:6px;padding:2px 8px}
-.summary .sw{display:inline-flex;align-items:center;gap:6px}
-.summary .sw i{width:12px;height:12px;border-radius:3px}
+.summary .sw{display:inline-flex;align-items:center;gap:3px}
+.summary .sw i:last-of-type{margin-right:4px}
 
 /* 完成 */
 .step.finish{display:grid;place-items:center;min-height:60vh}
 .done-card{max-width:560px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px;box-shadow:var(--shadow-float);display:grid;gap:12px;text-align:left}
 .done-mark{width:44px;height:44px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:grid;place-items:center;font-size:22px}
 .next-steps{margin:4px 0;padding-left:20px;display:grid;gap:6px}
+.say{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--accent);border:1px solid var(--primary)}
+.say code{font:600 16px/1.5 var(--font);color:var(--accent-fg);flex:1;min-width:12em;user-select:all;-webkit-user-select:all}
 
 /* 底栏与按钮 */
 .footbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgb(255 254 250 / .94);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
@@ -181,7 +196,7 @@ h1{font-size:28px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 @media (max-width:1100px){
   .read-layout,.final-layout{grid-template-columns:minmax(0,1fr)}
   .read-side,.final-side{position:static}
-  .pick-layout{grid-template-columns:300px minmax(0,1fr)}
+  .pick-layout,.theme-pick{grid-template-columns:300px minmax(0,1fr)}
   .stepper span{display:none}
 }
 @media (max-width:760px){
@@ -189,8 +204,8 @@ h1{font-size:28px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
   .brand small{display:none}
   main{padding:22px 16px 140px}
   h1{font-size:23px}
-  .pick-layout{grid-template-columns:minmax(0,1fr)}
-  .mod-list{position:static;max-height:none}
+  .pick-layout,.theme-pick{grid-template-columns:minmax(0,1fr)}
+  .mod-list,.themes{position:static;max-height:none}
   .prow{grid-template-columns:minmax(0,1fr);gap:4px}
   .prow .edit{opacity:1;justify-self:start}
   .footbar-in{padding:10px 16px}

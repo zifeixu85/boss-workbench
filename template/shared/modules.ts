@@ -4,8 +4,9 @@
 // 设置里存成一个 settings 键 modules（逗号隔开的 id）；没存过 = 全部打开（老数据库、演示模式照旧）。
 // 加一个新模块：有现成模块包的用 scripts/module.mjs add 装（2026-10-18，装进来的登记在 modules.gen.ts，排在知识库前面）；
 // 自己在程序里写的，在 CORE_MODULES 里加一项，再在 src/app/nav.ts 的菜单项上写 module。
-// 基础版（2026-10-15 A梦 定）：今日、待办与日程、项目、收件箱、知识库、设置每个工作台都有，有没有数据都在（没数据显示空状态和“新建”），
-// 所以都是 required，关不掉。客户与跟进是业务模块：老板确实在维护客户，才按他的做法加进来；
+// 基础版（2026-10-15 A梦 定）：今日、项目、收件箱、知识库、设置每个工作台都有，有没有数据都在（没数据显示空状态和“新建”），
+// 所以都是 required，关不掉。待办与日程 2026-12-01 起改成可选（A梦 定）：知识库里有待办或日程才默认打开，没有就先不放，以后想记再打开；
+// 今日页没有它时照样显示（项目、收件箱、关注的那几块），见 src/features/today/TodayPage.tsx 的 has('tasks')。客户与跟进是业务模块：老板确实在维护客户，才按他的做法加进来；
 // 经营搭建时不放（2026-10-13、10-18 A梦 定），以后要用再作为模块加。
 // 基础版只带每个人都用得上的（2026-11-12 A梦 定）：小红书内容中心这类进阶模块不在模板里，做成模块包另外装（Skill 的 modules/README.md）。
 
@@ -22,7 +23,7 @@ export type ModuleDef = {
 
 const CORE_MODULES: ModuleDef[] = [
   { id: 'today', name: '驾驶舱', required: true },
-  { id: 'tasks', name: '待办与日程', required: true },
+  { id: 'tasks', name: '待办与日程' },
   { id: 'projects', name: '项目', required: true },
   { id: 'inbox', name: '收件箱', required: true },
   { id: 'reminders', name: '提醒' },
