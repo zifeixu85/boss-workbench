@@ -1,3 +1,4 @@
+import { demoEnabled, scanDemo } from './demo-fixture.ts'
 // 只读扫描本机的对话记录和图片目录，把元信息存进工作台数据库（表 pa_sessions、pa_outputs）。
 // 记录文件只读不改；对话正文不存、不上传。文件的大小和修改时间没变就不再读（pa_files）。
 // 位置可以用环境变量换（测试、换机器时用）：PA_CODEX_HOME（默认跟 Codex 一样：CODEX_HOME，没设就是 ~/.codex）、PA_CLAUDE_HOME（默认 ~/.claude）、PA_IMAGE_DIRS（多个用系统的路径分隔符隔开）。
@@ -269,6 +270,7 @@ let running: Promise<ScanResult> | null = null
 
 /** 扫一遍。budgetMs：最多花这么久，没读完的下次接着读（left > 0）；读每个文件之间让出一下，网页不会卡住 */
 export async function scan(opts: { budgetMs?: number; force?: boolean } = {}): Promise<ScanResult> {
+  if (demoEnabled()) { const result = scanDemo(); clearSessionCache(); return result }
   if (running) return running
   running = (async () => {
     const t0 = Date.now()
@@ -340,6 +342,7 @@ export async function scanIfStale(maxAgeMs = 60_000): Promise<ScanResult | null>
 
 /** 本机有没有这两个工具的记录目录（页面上照实说） */
 export function sources() {
+  if (demoEnabled()) return [{ tool: 'codex', name: 'Codex（演示）', dir: '工作台/演示/会话计数.json', found: true }, { tool: 'claude', name: 'Claude Code（演示）', dir: '工作台/演示/会话计数.json', found: true }]
   return [
     { tool: 'codex', name: 'Codex', dir: join(codexHome(), 'sessions'), found: existsSync(join(codexHome(), 'sessions')) },
     { tool: 'claude', name: 'Claude Code', dir: join(claudeHome(), 'projects'), found: existsSync(join(claudeHome(), 'projects')) },

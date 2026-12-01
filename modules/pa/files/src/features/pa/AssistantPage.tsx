@@ -73,6 +73,7 @@ export default function AssistantPage() {
             <Panel title="用量"><TokenUsageView usage={a.token_usage} /></Panel>
             <Panel title="常驻对话">
               {a.resident?.link ? <Button asChild variant="outline" className="w-full justify-between"><a href={a.resident.link}><span className="truncate">{a.resident.title}</span><ExternalLink /></a></Button>
+                : a.resident ? <Button asChild variant="outline" className="w-full justify-between"><Link to={`/progress?s=${encodeURIComponent(a.resident.id)}`}><span className="truncate">{a.resident.title}</span><ExternalLink /></Link></Button>
                 : a.thread ? <EmptyNote>花名册里登记的是“{a.thread}”，这台电脑近 30 天没读到这个对话。</EmptyNote>
                 : <EmptyNote>花名册里还没登记它的常驻对话。</EmptyNote>}
             </Panel>

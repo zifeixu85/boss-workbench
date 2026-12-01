@@ -92,7 +92,7 @@ function withModuleNav(core: NavItem[], extra: NavItem[]): NavItem[] {
 export const NAV: NavItem[] = withModuleNav(CORE_NAV, MODULE_NAV)
 
 /** 手机底栏的 4 个：每个分区一个入口。这里写核心的三个；拿掉了的模块自动跳过，空位按分区顺序给还没有入口的分区（见 mobileTabs），
- *  所以装了放在“内容”分区的模块，第四个就是它；没装就是数据源 */
+ *  所以装了放在“内容”分区的模块，第四个就是它；没装就是自动任务 */
 export const MOBILE_TABS = ['today', 'clients', 'biz']
 
 /** 模块开关打开着的菜单项：没写 module 的照常显示（shared/modules.ts 定义模块；网页里用 nav-sections.ts 的 useNav） */

@@ -69,7 +69,7 @@ test('派单记录：读表格每一行；交给谁去掉括号里的位置', ()
   const md = `| 哪天 | 什么事 | 交给谁（怎么打开） | 做完怎么算 | 到哪一档 | 备注 |\n|---|---|---|---|---|---|\n| 2026-11-26 | [[10-客户/青岚设计]]圣诞礼盒三档报价 | 💼 圣诞礼盒报价（我的知识库项目） | 三档价 | 对方说做完了 | 先别给客户看 |\n| 2026-11-27 | 年货清单 | ✍️ 小叶｜小红书助理 | 十条 | 已交出 |  |\n`
   const rows = parseDispatch(md)
   assert.equal(rows.length, 2)
-  assert.deepEqual(rows[0], { day: '2026-11-26', what: '青岚设计圣诞礼盒三档报价', to: '💼 圣诞礼盒报价', done: '三档价', stage: '对方说做完了', note: '先别给客户看', open: true })
+  assert.deepEqual(rows[0], { assistant: '', thread: '', project: '', day: '2026-11-26', what: '青岚设计圣诞礼盒三档报价', to: '💼 圣诞礼盒报价', done: '三档价', stage: '对方说做完了', note: '先别给客户看', open: true })
   assert.equal(parseDispatch('| 哪天 | 什么事 | 交给谁 | 做完怎么算 | 到哪一档 | 备注 |\n|---|---|---|---|---|---|\n| 2026-11-20 | a | b | c | 用户验收了 | |\n')[0].open, false, '验收了的不算没回')
 })
 

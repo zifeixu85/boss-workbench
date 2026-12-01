@@ -13,6 +13,8 @@ import { Overlays } from './Overlays'
 import { PanelShell } from './PanelShell'
 import { EmbedContext } from '@/lib/embed'
 
+function DemoBadge({ demo }: { demo?: boolean }) { return demo ? <div role="note" className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md border border-warn/30 bg-card/95 px-2 py-1 text-[11px] text-warn shadow-sm">演示数据 · 全部虚构</div> : null }
+
 const THEME_KEY = 'wb.theme'
 
 /** 把风格写到 <html data-theme>；先用上次的缓存，避免刷新时闪一下 */
@@ -48,10 +50,11 @@ export function AppShell() {
   const data = useSettingsEffects()
   const embed = useEmbed()
   const mode = data?.nav_mode ?? 'dual'
-  if (embed) return <NavModeContext.Provider value={mode}><EmbedContext.Provider value><PanelShell><Outlet /></PanelShell><Overlays /></EmbedContext.Provider></NavModeContext.Provider>
+  if (embed) return <NavModeContext.Provider value={mode}><EmbedContext.Provider value><DemoBadge demo={data?.demo} /><PanelShell><Outlet /></PanelShell><Overlays /></EmbedContext.Provider></NavModeContext.Provider>
   return (
     <NavModeContext.Provider value={mode}>
       {mode === 'simple' ? <SimpleShell live={live} /> : mode === 'top' ? <TopShell live={live} /> : mode === 'dual' ? <DualShell live={live} /> : <ComplexShell live={live} />}
+      <DemoBadge demo={data?.demo} />
       <Overlays />
       <AssistantDock />
     </NavModeContext.Provider>
@@ -61,6 +64,6 @@ export function AppShell() {
 /** 嵌入模式：没有导航，只显示内容（给 Codex 插件侧栏、浏览器小窗用） */
 export function EmbedShell({ children }: { children: React.ReactNode }) {
   useLiveRefresh()
-  useSettingsEffects()
-  return <NavModeContext.Provider value="complex"><div className="min-h-dvh bg-card">{children}</div><Overlays /></NavModeContext.Provider>
+  const data = useSettingsEffects()
+  return <NavModeContext.Provider value="complex"><DemoBadge demo={data?.demo} /><div className="min-h-dvh bg-card">{children}</div><Overlays /></NavModeContext.Provider>
 }

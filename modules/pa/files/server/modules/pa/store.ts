@@ -1,3 +1,4 @@
+import { demoNow } from './demo-fixture.ts'
 // 进展：数据库里的对话元信息 + 用户点过的标记 → 带状态、带归类的清单。状态和归类每次现算（知识库、时间都会变）。
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
@@ -27,7 +28,7 @@ export type SessionView = {
 }
 
 export const TOOL_NAMES: Record<string, string> = { codex: 'Codex', claude: 'Claude Code' }
-export const now = () => (process.env.PA_NOW ? Date.parse(process.env.PA_NOW) : Date.now())
+export const now = () => (demoNow() ?? (process.env.PA_NOW ? Date.parse(process.env.PA_NOW) : Date.now()))
 
 function view(r: Row, outputs: number, objects = allObjects()): SessionView {
   const st = inferStatus({ lastAt: r.last_at, turnOpen: !!r.turn_open, lastRole: r.last_role, asks: !!r.asks, aborted: !!r.aborted, seen: r.seen === null ? null : !!r.seen, archived: !!r.archived, ...(r.app_waiting === null ? {} : { appWaiting: !!r.app_waiting }) }, now(), { readAt: r.read_at, status: r.m_status, statusAt: r.status_at })
@@ -45,8 +46,8 @@ function view(r: Row, outputs: number, objects = allObjects()): SessionView {
   return {
     id: r.id, tool: r.tool, tool_name: TOOL_NAMES[r.tool] ?? r.tool, kind: r.kind, title, title_from: r.title ? r.title_from : r.first ? '第一句' : '', first: r.first, cwd: r.cwd, folder: basename(r.cwd) || r.cwd,
     started_at: r.started_at, last_at: r.last_at, turns: r.turns, ...st, manual: !!(r.m_status && r.status_at && r.status_at >= r.last_at), object,
-    link: r.tool === 'codex' ? `codex://threads/${r.sid}` : r.app_sid ? `claude://code/continue?session=${r.app_sid}` : null,
-    resume: r.tool === 'claude' ? `claude --resume ${r.sid}` : null,
+    link: r.origin === '演示夹具' ? null : r.tool === 'codex' ? `codex://threads/${r.sid}` : r.app_sid ? `claude://code/continue?session=${r.app_sid}` : null,
+    resume: r.origin !== '演示夹具' && r.tool === 'claude' ? `claude --resume ${r.sid}` : null,
     outputs,
   }
 }

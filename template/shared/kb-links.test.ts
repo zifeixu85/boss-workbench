@@ -17,3 +17,10 @@ test('来源文件列表保留 Markdown 短名，裸相对路径也解析后显�
   assert.deepEqual(kbSourceFile('原始/记录.md', '项目/样品.md'), {name:'记录',to:'/kb?path=%E5%8E%9F%E5%A7%8B%2F%E8%AE%B0%E5%BD%95.md'})
   assert.equal(kbSourceFile('../../秘密.md', '项目/样品.md').to, undefined)
 })
+test('报告项目和原对话链接保留准确入口，拒绝任意协议和越界参数', () => {
+  assert.equal(kbHref('codex://threads/abc-123'), 'codex://threads/abc-123')
+  assert.equal(kbHref('claude://code/continue?session=abc-123'), 'claude://code/continue?session=abc-123')
+  assert.equal(kbHref('/progress?s=codex:demo-task-1-1'), '/progress?s=codex%3Ademo-task-1-1')
+  assert.equal(kbHref('/focus/-?o=' + encodeURIComponent('项目/样品.md')), '/focus/-?o=' + encodeURIComponent('项目/样品.md'))
+  for (const href of ['codex://delete/all', 'claude://code/continue?session=x&exec=sh', '/focus/-?o=../private', '/progress?s=javascript:bad']) assert.equal(kbHref(href), null)
+})

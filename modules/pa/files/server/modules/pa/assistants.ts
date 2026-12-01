@@ -2,6 +2,7 @@
 // 属性读 IDENTITY 开头的固定项，缺的用花名册（约定 11.12 改的名，旧名“同事清单”也认）那一行补；两处不一致以 IDENTITY 为准，页面上说一句。
 // 对话归到哪个助理见 assistant-parse.ts 的 matchAssistant；用量按归到的对话加总（估的：只算这台电脑上的对话记录）。只读，不改文件。
 import { scopedUsage, USAGE_NOTE } from './scoped-usage.ts'
+import { threadMatches } from './usage-attribution.ts'
 import type { TokenUsage } from '../../../shared/token-usage.ts'
 import { archiveFiles } from './archive-files.ts'
 import { join } from 'node:path'
@@ -178,7 +179,7 @@ export function assistantDetail(key: string) {
     const check = a.role?.files.find((r) => r.path === f.path)
     return { ...f, call: FILE_CALL[f.name] ?? '', problems: check?.problems ?? [] }
   })
-  const resident = a.thread ? sessions.find((s) => s.title === a.thread) : undefined
+  const resident = a.thread ? sessions.find((s) => threadMatches(a.thread, s)) : undefined
   const { role, ...rest } = a
   return {
     ...rest,

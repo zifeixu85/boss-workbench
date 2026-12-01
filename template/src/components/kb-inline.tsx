@@ -7,7 +7,7 @@ export function KbLink({ href = '', basePath = '', children }: { href?: string; 
   const wiki = href.startsWith('wbwiki:')
   const to = kbHref(wiki ? href.slice(7) : href, basePath, wiki)
   if (!to) return <span>{children}</span>
-  if (!to.startsWith('/kb?')) return <a href={to} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">{children}</a>
+  if (!to.startsWith('/')) return <a href={to} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">{children}</a>
   const [path, hash] = to.split('#')
   return <Link to={`${path}${sp.get('embed') === '1' ? '&embed=1' : ''}${hash ? `#${hash}` : ''}`} onClick={(e) => e.stopPropagation()} className="text-primary underline underline-offset-2">{children}</Link>
 }

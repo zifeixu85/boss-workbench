@@ -128,3 +128,5 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 ### 自动任务集中展示（核心 0.5.6 / 个人助理 0.7.1）
 
 统一查看外部任务登记、模块已有定时任务、数据源导入历史。规则范围、最近结果、条数、下次计划、连续失败及长时间未运行一起展示；不实现外部执行器或微信读取。见 [自动任务登记](references/自动任务登记.md)。
+
+然姐课堂演示实例的显式灌入、隔离来源和恢复说明见 [然姐演示数据](references/然姐演示数据.md)。无参数运行 `node scripts/demo-seed.mjs` 不写入；只在独立演示库使用 `--instance ... --demo`。
