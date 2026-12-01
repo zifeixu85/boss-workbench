@@ -265,7 +265,7 @@ async function main(argv) {
   for (const n of r.skipped) say(`“${n}”这次没装：它的页面先没有，数据都留着；拿到模块包后说“工作台装上${n}”。`)
   say(`备份：${r.dbBackup ? `数据库 ${r.dbBackup}；` : ''}升级前的程序 ${r.appBackup}（让 Codex 改过的地方，对着它合回来）。`)
   say(flag('--no-restart') ? '工作台要关掉再打开一次（关掉启动窗口，再双击“启动工作台”）。' : `${restartService(r.app, r).how}。`)
-  say('Codex 里新开一个对话，新加的工作台命令就能用（插件本身不用重装）。')
+  say('Codex 里新开一个对话，新加的工作台命令就能用（插件本身不用重装）。Codex 插件列表里显示的名字、作者（0.5.15 起作者写“A梦”）是装插件时记下的，想让它也换成新的，在程序文件夹里运行一次 node scripts/codex-plugin.mjs install 再重开 Codex；不换也不影响使用。')
   return 0
 }
 

@@ -120,7 +120,8 @@ export function pluginFiles(ctx) {
     name: PLUGIN,
     version,
     description: '老板工作台的 Codex 入口：连接这台电脑上的工作台，先看现在有什么、再读写，在右侧面板打开页面；更新进展先拆成清单给老板核对，确认后再写。',
-    author: { name: 'A梦 (ameng)', url: 'https://ameng.blog' },
+    // 作者统一写“A梦”（2026-12-01）。Codex 插件列表里显示的开发者是 interface.developerName（没写才用 author.name），两处都写
+    author: { name: 'A梦' },
     homepage: 'https://github.com/zifeixu85/boss-workbench',
     repository: 'https://github.com/zifeixu85/boss-workbench',
     license: 'Apache-2.0',
@@ -131,7 +132,7 @@ export function pluginFiles(ctx) {
       displayName: '老板工作台',
       shortDescription: '在 Codex 里看工作台、更新进展，页面开在右侧',
       longDescription: '连接这台电脑上的老板工作台（只监听本机）。两个入口工具：workbench_capabilities 看现在有哪些页面、能读什么、能写什么；workbench_open 给出页面地址，用 Codex 右侧面板打开，工作台没在运行会先拉起来。页面和命令由工作台自己登记，装了新模块不用更新插件。更新进展时先把你说的话拆成清单给你核对，你确认后才写进工作台；报价、合同、收款、承诺、改阶段先问你。不发消息、不发布、不付款、不删东西。',
-      developerName: '老板工作台',
+      developerName: 'A梦',
       category: 'Productivity',
       capabilities: ['Read', 'Write'],
       defaultPrompt: ['今天我先做哪件事？', '打开项目页，看看哪个有风险', '更新进展：刚和客户聊完，帮我拆一下'],

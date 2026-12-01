@@ -76,6 +76,10 @@ test('生成插件目录：市场清单、插件清单、工具配置（绝对�
   assert.equal(plugin.mcpServers, './.mcp.json')
   for (const k of ['displayName', 'shortDescription', 'longDescription', 'capabilities', 'defaultPrompt', 'brandColor']) assert.ok(plugin.interface[k], k)
   assert.deepEqual(plugin.interface.capabilities, ['Read', 'Write'])
+  // 作者写 A梦（2026-12-01）：Codex 插件列表显示的开发者取 interface.developerName，没有才用 author.name；两处都写，不编邮箱网址
+  assert.equal(plugin.interface.developerName, 'A梦')
+  assert.deepEqual(plugin.author, { name: 'A梦' })
+  assert.equal(plugin.homepage, 'https://github.com/zifeixu85/boss-workbench')
 
   const server = readJson(join(base, '.mcp.json')).mcpServers[SERVER]
   assert.equal(server.command, process.execPath, 'node 写绝对路径')
