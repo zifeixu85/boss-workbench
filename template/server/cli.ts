@@ -76,7 +76,7 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
       { "do": "milestone", "project", "date", "title" }                                 项目里程碑
       { "do": "event", "title", "start", "end"?, "kind"?, "location"?, "client"?, "project"? }   日程（start 写 2026-11-04 或 2026-11-04T10:00）
       { "do": "inbox-done", "id", "result" }                                            收件箱某条处理完了
-  settings-set [--owner 称呼] [--business 店名或工作台名称] [--theme 配色编号，见 settings 或设置页（jade 松石、vintage-paper 旧纸、starry-night 藏青、night 夜墨……）] [--nav simple|complex|dual|top]
+  settings-set [--owner 称呼] [--business 店名或工作台名称] [--theme 配色编号（jade、wood、default、modern-minimal、amber-minimal……全表见设置页）] [--appearance light|dark|system 浅色、深色、跟随系统] [--nav simple|complex|dual|top]
                [--kb-name 资料]                 “知识库”这一页在菜单和页面上叫什么；--kb-name "" 改回“知识库”
                [--modules clients,biz|all] [--home projects,inbox,clients] [--set 设置项=值 …] [--edit content|open]
                                      改设置（搭建时按知识库写老板的称呼、店名、配色、导航）
@@ -190,7 +190,7 @@ function parseCli() {
         label: { type: 'string' }, source: { type: 'string' }, help: { type: 'boolean', short: 'h' },
         file: { type: 'string' }, by: { type: 'string' }, home: { type: 'string' },
         kb: { type: 'string' }, owner: { type: 'string' }, goal: { type: 'string' }, milestone: { type: 'string', multiple: true },
-        project: { type: 'string' }, business: { type: 'string' }, theme: { type: 'string' }, nav: { type: 'string' }, set: { type: 'string', multiple: true }, 'kb-name': { type: 'string' }, edit: { type: 'string' },
+        project: { type: 'string' }, business: { type: 'string' }, theme: { type: 'string' }, appearance: { type: 'string' }, nav: { type: 'string' }, set: { type: 'string', multiple: true }, 'kb-name': { type: 'string' }, edit: { type: 'string' },
         time: { type: 'string' }, in: { type: 'string' }, modules: { type: 'string' }, on: { type: 'string' }, off: { type: 'string' },
         why: { type: 'string' }, suggest: { type: 'string' }, result: { type: 'string' }, waiting: { type: 'string' }, yes: { type: 'boolean' },
       },
@@ -392,7 +392,7 @@ function main() {
         const defs = home.getSettings().module_settings
         return print(defs, defs.length ? defs.map((d) => `- ${d.key}：${d.label}${d.hint ? `（${d.hint}）` : ''}，现在是“${d.value}”`).join('\n') : '开着的模块没有登记设置项')
       }
-      if (![o.owner, o.business, o.theme, o.nav, o.modules, o.home, o['kb-name'], o.edit].some((v) => v !== undefined) && !sets.length) throw new Error('要写改什么：--owner、--business、--kb-name、--theme、--nav、--modules、--home、--edit 或 --set 设置项=值')
+      if (![o.owner, o.business, o.theme, o.appearance, o.nav, o.modules, o.home, o['kb-name'], o.edit].some((v) => v !== undefined) && !sets.length) throw new Error('要写改什么：--owner、--business、--kb-name、--theme、--appearance、--nav、--modules、--home、--edit 或 --set 设置项=值')
       if (o.edit !== undefined && !(EDIT_MODES as readonly string[]).includes(o.edit)) throw new Error('--edit 写 content（只改内容）或 open（放开改）')
       // 只改内容时不重选模块；同一条命令里放开（--edit open）的可以
       if (o.modules !== undefined && o.edit !== 'open') assertCanChangeWorkbench('重选模块')
@@ -404,11 +404,11 @@ function main() {
         extra[kv.slice(0, i).trim()] = kv.slice(i + 1)
       }
       const m = o.modules !== undefined ? modules.setModules(o.modules.trim() === 'all' ? 'all' : o.modules, ACTOR) : null
-      const rest = [o.owner, o.business, o.theme, o.nav, o.home, o['kb-name'], o.edit].some((v) => v !== undefined) || sets.length > 0
-      const r = rest ? home.saveSettings({ owner: o.owner, business: o.business, kb_name: o['kb-name'], theme: o.theme, nav_mode: o.nav, home: o.home, edit_mode: o.edit as EditMode | undefined, ...(sets.length ? { module_settings: extra } : {}) }, ACTOR) : home.getSettings()
+      const rest = [o.owner, o.business, o.theme, o.appearance, o.nav, o.home, o['kb-name'], o.edit].some((v) => v !== undefined) || sets.length > 0
+      const r = rest ? home.saveSettings({ owner: o.owner, business: o.business, kb_name: o['kb-name'], theme: o.theme, appearance: o.appearance as never, nav_mode: o.nav, home: o.home, edit_mode: o.edit as EditMode | undefined, ...(sets.length ? { module_settings: extra } : {}) }, ACTOR) : home.getSettings()
       const mText = m ? `\n${moduleText(m)}${m.added.length ? `\n（自动带上：${m.added.join('、')}）` : ''}` : ''
       const extraText = r.module_settings.filter((d) => d.value).map((d) => `，${d.label} ${d.value}`).join('')
-      return print({ ...r, modules_detail: m }, `已改设置：称呼 ${r.owner}，店名 / 工作台 ${r.business}${extraText}${r.kb_name ? `，“知识库”页叫“${r.kb}”` : ''}，配色 ${r.theme}，导航 ${r.nav_mode}${o.edit !== undefined ? `\n${editModeText(r.edit_mode)}` : ''}${mText}`)
+      return print({ ...r, modules_detail: m }, `已改设置：称呼 ${r.owner}，店名 / 工作台 ${r.business}${extraText}${r.kb_name ? `，“知识库”页叫“${r.kb}”` : ''}，配色 ${r.theme}（${r.appearance === 'dark' ? '深色' : r.appearance === 'system' ? '跟随系统' : '浅色'}），导航 ${r.nav_mode}${o.edit !== undefined ? `\n${editModeText(r.edit_mode)}` : ''}${mText}`)
     }
     case 'modules': {
       const split = (v?: string) => (v ? v.split(/[\s,，、]+/).map((x) => x.trim()).filter(Boolean) : [])

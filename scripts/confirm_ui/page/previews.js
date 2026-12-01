@@ -16,7 +16,8 @@
       '--p-bg:' + p.background, '--p-side:' + p.sidebar, '--p-side-fg:' + (p.sidebarFg || p.fg), '--p-card:' + p.card,
       '--p-primary:' + p.primary, '--p-primary-fg:' + p.primaryFg, '--p-fg:' + p.fg, '--p-muted:' + p.muted,
       '--p-border:' + p.border, '--p-accent:' + p.accent, '--p-accent-fg:' + p.accentFg
-    ].map(esc).join(';');
+    ].concat(p.radius ? ['--p-radius:' + p.radius] : [], p.shadow ? ['--p-shadow:' + p.shadow] : [], p.shadowFloat ? ['--p-shadow-float:' + p.shadowFloat] : [],
+      p.font ? ['--p-font:' + p.font] : [], p.tracking ? ['--p-tracking:' + p.tracking] : []).map(esc).join(';');
   }
 
   var R = {};

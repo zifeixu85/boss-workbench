@@ -4,15 +4,13 @@ import { createContext, useContext, useEffect, useMemo, useState, type CSSProper
 import type { Theme } from '@/lib/types'
 import { DEFAULT_THEME, THEME_PRESETS, normalizeTheme } from '@shared/theme-presets'
 
-export const THEMES: { id: Theme; name: string; note: string; fit: string; dark: boolean }[] = THEME_PRESETS.map((t) => ({ id: t.id, name: t.name, note: `${t.group}（${t.en}）`, fit: t.fit, dark: t.dark }))
-const isDark = (t: Theme) => THEME_PRESETS.find((x) => x.id === t)?.dark ?? false
+export const THEMES: { id: Theme; name: string; note: string; fit: string }[] = THEME_PRESETS.map((t) => ({ id: t.id, name: t.name, note: t.source === 'tweakcn' ? 'tweakcn 开源预设' : '工作台原有', fit: '浅色、深色都有' }))
 
 export const htmlTheme = (): Theme => normalizeTheme(document.documentElement.dataset.theme ?? DEFAULT_THEME)
 
 export function setHtmlTheme(t: Theme) {
   const el = document.documentElement
-  el.dataset.theme = t
-  el.classList.toggle('dark', isDark(t))
+  el.dataset.theme = t // 浅色深色另有开关（<html class="dark">），预览只换配色
 }
 
 /** 当前 <html> 上的风格；别处（设置页、服务推送）改了也能跟上 */

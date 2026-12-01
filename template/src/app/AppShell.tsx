@@ -1,9 +1,9 @@
 // 按设置选择导航样式和风格；详情抽屉、新建弹窗挂在最外层
 import { useEffect } from 'react'
-import { Outlet, useSearchParams } from 'react-router'
+import { Outlet, ScrollRestoration, useSearchParams } from 'react-router'
 import { AssistantDock } from '@/features/assistant/AssistantDock'
 import { useApi, useLiveRefresh } from '@/lib/api'
-import type { Settings, Theme } from '@/lib/types'
+import type { Appearance, Settings, Theme } from '@/lib/types'
 import { NavModeContext } from './nav-mode'
 import { SimpleShell } from './SimpleShell'
 import { ComplexShell } from './ComplexShell'
@@ -12,25 +12,32 @@ import { TopShell } from './TopShell'
 import { Overlays } from './Overlays'
 import { PanelShell } from './PanelShell'
 import { EmbedContext } from '@/lib/embed'
-import { THEME_PRESETS, normalizeTheme } from '@shared/theme-presets'
+import { legacyAppearance, normalizeAppearance, normalizeTheme } from '@shared/theme-presets'
 
 function DemoBadge({ demo }: { demo?: boolean }) { return demo ? <div role="note" className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md border border-warn/30 bg-card/95 px-2 py-1 text-[11px] text-warn shadow-sm">演示数据 · 全部虚构</div> : null }
 
 const THEME_KEY = 'wb.theme'
 
-/** 把配色写到 <html data-theme>（深色配色另加 .dark）；先用上次的缓存，避免刷新时闪一下。旧编号（wood 这些）换成新的 */
-export function applyTheme(theme: Theme | string) {
+const LOOK_KEY = 'wb.appearance'
+const systemDark = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+let currentLook: Appearance = 'light'
+/** 把配色写到 <html data-theme>，深色时另加 .dark（选哪套和浅深是两个独立的设置）；先用上次的缓存，避免刷新时闪一下。旧编号换成新的 */
+export function applyTheme(theme: Theme | string, appearance?: Appearance | string) {
   const id = normalizeTheme(theme)
+  currentLook = normalizeAppearance(appearance ?? legacyAppearance(theme) ?? currentLook)
   const el = document.documentElement
   el.dataset.theme = id
-  el.classList.toggle('dark', THEME_PRESETS.find((t) => t.id === id)?.dark ?? false)
-  try { localStorage.setItem(THEME_KEY, id) } catch { /* 隐私模式 */ }
+  el.dataset.appearance = currentLook
+  el.classList.toggle('dark', currentLook === 'dark' || (currentLook === 'system' && systemDark()))
+  try { localStorage.setItem(THEME_KEY, id); localStorage.setItem(LOOK_KEY, currentLook) } catch { /* 隐私模式 */ }
 }
-try { const t = localStorage.getItem(THEME_KEY); if (t) applyTheme(t) } catch { /* 隐私模式 */ }
+try { const t = localStorage.getItem(THEME_KEY); if (t) applyTheme(t, localStorage.getItem(LOOK_KEY) ?? undefined) } catch { /* 隐私模式 */ }
+// 跟随系统：系统换了深浅，页面跟着换
+try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (currentLook === 'system') applyTheme(document.documentElement.dataset.theme ?? 'jade', 'system') }) } catch { /* 老浏览器 */ }
 
 function useSettingsEffects() {
   const { data } = useApi<Settings>('/settings')
-  useEffect(() => { if (data) applyTheme(data.theme) }, [data])
+  useEffect(() => { if (data) applyTheme(data.theme, data.appearance ?? 'light') }, [data])
   return data
 }
 
@@ -51,9 +58,12 @@ export function AppShell() {
   const data = useSettingsEffects()
   const embed = useEmbed()
   const mode = data?.nav_mode ?? 'dual'
-  if (embed) return <NavModeContext.Provider value={mode}><EmbedContext.Provider value><DemoBadge demo={data?.demo} /><PanelShell><Outlet /></PanelShell><Overlays /></EmbedContext.Provider></NavModeContext.Provider>
+  // 整页滚动以后，换页时回到顶上、后退时回到原来的位置；只按路径记，打开详情抽屉（?client=…）不算换页，不跳
+  const scroll = <ScrollRestoration getKey={(loc) => loc.pathname} />
+  if (embed) return <NavModeContext.Provider value={mode}><EmbedContext.Provider value><DemoBadge demo={data?.demo} /><PanelShell><Outlet /></PanelShell><Overlays />{scroll}</EmbedContext.Provider></NavModeContext.Provider>
   return (
     <NavModeContext.Provider value={mode}>
+      {scroll}
       {mode === 'simple' ? <SimpleShell live={live} /> : mode === 'top' ? <TopShell live={live} /> : mode === 'dual' ? <DualShell live={live} /> : <ComplexShell live={live} />}
       <DemoBadge demo={data?.demo} />
       <Overlays />

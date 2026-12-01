@@ -232,18 +232,30 @@ test('勾选框不用“✓”字符：样式里用画出来的对勾，方块�
   assert.match(css, /\.mrow \.box:focus-visible\{outline/)
 })
 
-test('配色：不写颜色也有 12—16 套预设，一行一套四个色点；推荐写编号（旧编号 wood 换成旧纸）；旧推荐自己写的颜色照旧能用', async () => {
-  const { el, ctx } = await openPage(EXAMPLE, '?step=2')
+test('配色：不写颜色也有 12—16 套预设，一行一套（四个色点 + 英文原名，不写中文名和“适合谁”）；浅色深色能切，预览跟着变；推荐写编号；旧编号能认；旧推荐自己写的颜色照旧能用', async () => {
+  const { el, ctx, click, posted } = await openPage(EXAMPLE, '?step=2')
   const n = ctx.BossThemes.themes.length
   assert.ok(n >= 12 && n <= 16, `现在 ${n} 套`)
-  const rows = el('themes').innerHTML.match(/class="trow"/g) || []
-  assert.equal(rows.length, n)
-  assert.equal((el('themes').innerHTML.match(/<span class="dots"[^>]*>(<i [^>]*><\/i>){4}<\/span>/g) || []).length, n, '每行四个色点')
-  assert.match(el('themePreview').innerHTML, /class="pv/)
-  const groups = new Set(ctx.BossThemes.themes.map((t) => t.group))
-  for (const g of ['浅色·素净', '暖色', '冷色', '活泼', '深色']) assert.ok(groups.has(g), g)
-  const legacy = copy(EXAMPLE); legacy.theme = 'wood'
-  assert.match((await openPage(legacy, '?step=2')).el('footSum').innerHTML, /旧纸/)
+  const list = el('themes').innerHTML
+  assert.equal((list.match(/class="trow"/g) || []).length, n)
+  assert.equal((list.match(/<span class="dots"[^>]*>(<i [^>]*><\/i>){4}<\/span>/g) || []).length, n, '每行四个色点')
+  assert.match(list, /<b>Jade <span class="tag t-rec">推荐<\/span><\/b>/)
+  assert.doesNotMatch(list, /松石|原木|<small/, '不写中文名、不写“适合谁”')
+  assert.ok(list.indexOf('data-theme="jade"') < list.indexOf('data-theme="wood"') && list.indexOf('data-theme="wood"') < list.indexOf('data-theme="default"'), '松石、原木排最前')
+  const light = el('themePreview').innerHTML
+  assert.match(light, /--p-radius:0\.625rem/)
+  await click('looks', { look: 'dark' })
+  const dark = el('themePreview').innerHTML
+  assert.match(dark, /class="pv dark/)
+  assert.match(dark, /--p-bg:#131a17/, '松石的深色 = 原来的夜墨')
+  await click('themes', { theme: 'mono' })
+  assert.match(el('themePreview').innerHTML, /--p-radius:0rem/, 'Mono 是直角：圆角也跟着换')
+  for (let i = 0; i < 2; i++) await click('next')
+  assert.equal(posted[0].theme, 'mono')
+  assert.equal(posted[0].appearance, 'dark')
+  const legacy = copy(EXAMPLE); legacy.theme = 'night'
+  const lg = await openPage(legacy, '?step=2')
+  assert.match(lg.el('footSum').innerHTML, /Jade.*深色/, '旧推荐写 night = 松石 + 深色')
   const own = copy(EXAMPLE); delete own.theme
   own.themes = [{ id: 'mine', name: '我的绿', fit: '自己写的', recommended: true, palette: { background: '#fff', sidebar: '#eee', card: '#fff', primary: '#060', primaryFg: '#fff', fg: '#111', muted: '#555', border: '#ddd', accent: '#efe', accentFg: '#030' } }]
   const o = await openPage(own, '?step=2')

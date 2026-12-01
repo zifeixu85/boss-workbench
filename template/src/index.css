@@ -8,7 +8,7 @@
 
 /* 设计令牌：所有颜色、字体、圆角都从这里取，组件里不写死颜色值 */
 @theme inline {
-  --font-sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-sans: var(--app-font-sans); /* 配色可以改字体倾向（等宽那几套换成等宽字体，中文照样是黑体），见 src/styles/themes.css */
   --font-heading: var(--heading-font);
   --font-mono: "SF Mono", ui-monospace, Consolas, monospace;
 
@@ -63,12 +63,31 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
 
-  --shadow-paper: 0 1px 0 rgb(40 50 40 / 0.04), 0 8px 24px -14px rgb(40 50 40 / 0.22);
-  --shadow-float: 0 18px 48px -18px rgb(30 45 38 / 0.35);
+  /* 阴影跟着配色变（2026-12-01）：每套配色在 src/styles/themes.css 里给出这几级，下面的默认值是松石的 */
+  --shadow-paper: var(--theme-shadow-paper);
+  --shadow-float: var(--theme-shadow-float);
+  --shadow-2xs: var(--theme-shadow-2xs);
+  --shadow-xs: var(--theme-shadow-xs);
+  --shadow-sm: var(--theme-shadow-sm);
+  --shadow-md: var(--theme-shadow-md);
+  --shadow-lg: var(--theme-shadow-lg);
+  --shadow-xl: var(--theme-shadow-xl);
+  --shadow-2xl: var(--theme-shadow-2xl);
 }
 
 :root {
   --radius: 0.625rem;
+  --tracking-normal: 0em;
+  --app-font-sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --theme-shadow-paper: 0 1px 0 rgb(40 50 40 / 0.04), 0 8px 24px -14px rgb(40 50 40 / 0.22);
+  --theme-shadow-float: 0 18px 48px -18px rgb(30 45 38 / 0.35);
+  --theme-shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
+  --theme-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --theme-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --theme-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --theme-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --theme-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --theme-shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   --sticky-top: 0px; /* 吸顶元素离视口顶部的距离；顶部导航布局里是导航栏高度 */
   --heading-font: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif; /* 10/10 起所有风格的标题都用黑体，网页里不出现宋体 */
   /* 涨跌：中国习惯红涨绿跌 */
@@ -133,6 +152,7 @@
   body {
     @apply bg-background text-foreground;
     font-size: 14px;
+    letter-spacing: var(--tracking-normal);
     line-height: 1.6;
   }
   button:not(:disabled),

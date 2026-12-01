@@ -12,7 +12,7 @@
   var PRESETS = window.BossThemes || { default: 'jade', legacy: {}, themes: [] };
 
   var rec = null;
-  var state = { step: 0, fixes: {}, wants: {}, mods: {}, active: null, theme: null, boot: null, view: null, mode: 'manual', autostart: false };
+  var state = { step: 0, fixes: {}, wants: {}, mods: {}, active: null, theme: null, look: 'light', boot: null, view: null, mode: 'manual', autostart: false };
 
   /* ---------- 读取推荐 ---------- */
   function load() {
@@ -27,6 +27,8 @@
     (rec.modules || []).forEach(function (m) { state.mods[m.id] = !!m.selected || !!m.locked; });
     var firstRec = (rec.modules || [])[0];
     state.active = firstRec ? firstRec.id : null;
+    var oldTheme = (PRESETS.legacy || {})[rec.theme];
+    state.look = (oldTheme && oldTheme.appearance) || (rec.appearance === 'dark' ? 'dark' : 'light'); // 默认浅色；旧推荐写了 night 的，按松石 + 深色
     rec._themes = themeList();
     var t = rec._themes.filter(function (x) { return x.recommended; })[0] || rec._themes[0];
     state.theme = t ? t.id : null;
@@ -59,15 +61,20 @@
   function themeObj() { return rec._themes.filter(function (t) { return t.id === state.theme; })[0] || rec._themes[0]; }
 
   /* ---------- 配色预设（themes.js，和工作台模板同一份） ---------- */
-  function paletteOf(k, dark) {
+  // 一套配色在浅色或深色下给预览用的值：颜色，加上圆角、阴影、字体（选一套不只是换颜色）
+  function paletteOf(p, look) {
+    var k = p[look] || p.light, st = p.style || {};
     return { background: k.background, sidebar: k.sidebar, sidebarFg: k['sidebar-foreground'], card: k.card, primary: k.primary, primaryFg: k['primary-foreground'],
-      fg: k.foreground, muted: k['muted-foreground'], border: k.border, accent: k.accent, accentFg: k['accent-foreground'], dark: !!dark };
+      fg: k.foreground, muted: k['muted-foreground'], border: k.border, accent: k.accent, accentFg: k['accent-foreground'], dark: look === 'dark',
+      radius: st.radius, shadow: k.shadow && k.shadow.paper, shadowFloat: k.shadow && k.shadow.float, tracking: st.tracking,
+      font: st.font === 'mono' && PRESETS.fonts ? PRESETS.fonts.mono : null };
   }
   // 推荐哪一套：rec.theme（新写法，只写一个编号）；旧推荐 themes 里标了 recommended 的；旧编号（wood 这些）换成新的
   function recommendedTheme() {
     var marked = (rec.themes || []).filter(function (x) { return x && (x.recommended || typeof x === 'string'); })[0];
     var id = rec.theme || (marked && (marked.id || marked)) || PRESETS.default;
-    return (PRESETS.legacy || {})[id] || id;
+    var old = (PRESETS.legacy || {})[id];
+    return old ? old.theme || old : id;
   }
   function themeList() {
     // 以前的推荐自己写了整套颜色（palette）：照旧用它写的那几套
@@ -75,8 +82,13 @@
     if (own.length) return own;
     var pick = recommendedTheme();
     return PRESETS.themes.map(function (p) {
-      return { id: p.id, name: p.name, en: p.en, group: p.group, fit: p.fit, recommended: p.id === pick, palette: paletteOf(p.tokens, p.dark) };
+      return { id: p.id, name: p.name, recommended: p.id === pick, preset: p, palette: paletteOf(p, state.look) };
     });
+  }
+  // 浅色 / 深色换了：每套的预览颜色跟着换
+  function setLook(look) {
+    state.look = look === 'dark' ? 'dark' : 'light';
+    rec._themes.forEach(function (t) { if (t.preset) t.palette = paletteOf(t.preset, state.look); });
   }
   function dots(p) { return [p.background, p.primary, p.accent, p.fg].map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join(''); }
   function srcChips(arr) { return (arr && arr.length) ? '<div class="src">' + arr.map(function (s) { return '<code>' + esc(s) + '</code>'; }).join('') + '</div>' : ''; }
@@ -93,7 +105,7 @@
     $('next').hidden = n === 4;
     $('next').textContent = NEXT_LABEL[n] || '下一步';
     $('footbar').hidden = n === 4;
-    if (n === 1) { renderDetail(); fitList(); }
+    if (n === 1) renderDetail();
     if (n === 2) renderThemes();
     if (n === 3) renderFinal();
     updateSum();
@@ -105,7 +117,7 @@
     var s = '';
     if (state.step === 0) s = '改了 <b>' + Object.keys(state.fixes).length + '</b> 处';
     if (state.step === 1) s = '放进 <b>' + selectedMods().length + '</b> 个模块';
-    if (state.step === 2) s = '配色：<b>' + esc(themeObj().name) + '</b>';
+    if (state.step === 2) s = '配色：<b>' + esc(themeObj().name) + '</b>' + (state.look === 'dark' ? ' · 深色' : '');
     if (state.step === 3) { var p = plan(); s = esc(p.title) + (state.mode === 'manual' ? '' : ' · ' + (state.autostart ? '开机自启' : '不自启')); }
     $('footSum').innerHTML = s;
   }
@@ -199,29 +211,6 @@
       }).join('') + '</div></div>';
     }).join('') + '<label class="custom"><span>还想要别的？用一句话说</span><input id="customReq" type="text" placeholder="例如：门店会员生日提醒" value="' + esc(state.custom || '') + '"></label>';
     $('customReq').addEventListener('input', function (e) { state.custom = e.target.value; });
-    fitList();
-  }
-
-  // 模块列表是单独滚动的框（电脑宽度时贴在顶部）。页面还没往下滚时它的顶在更下面，
-  // 按固定高度算底部会压在底栏下面：按它现在离窗口顶多远、底栏多高，算出这一刻放得下的高度
-  function fitList() {
-    var el = $('modList');
-    if (!el || typeof window.getComputedStyle !== 'function' || typeof el.getBoundingClientRect !== 'function') return; // 测试里的假窗口没有这些
-    if (state.step !== 1 || window.getComputedStyle(el).position !== 'sticky') { el.style.maxHeight = ''; return; }
-    var foot = document.querySelector('.footbar');
-    var room = window.innerHeight - el.getBoundingClientRect().top - (foot ? foot.offsetHeight : 0) - 16;
-    el.style.maxHeight = Math.max(240, Math.round(room)) + 'px';
-  }
-  // 滚动、改窗口大小时，等这一帧排好版再算（直接在事件里算，有时拿到的是滚动前的位置）
-  var fitQueued = false;
-  function fitSoon() {
-    if (fitQueued) return;
-    fitQueued = true;
-    (window.requestAnimationFrame || setTimeout)(function () { fitQueued = false; fitList(); });
-  }
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('scroll', fitSoon, { passive: true });
-    window.addEventListener('resize', fitSoon);
   }
 
   function renderDetail() {
@@ -250,8 +239,15 @@
     var t = e.target.closest('[data-toggle]');
     if (t) { var tid = t.dataset.toggle; toggleMod(tid); refocus('#modList ' + attr('data-toggle', tid)); return; }
     var row = e.target.closest('[data-mod]');
-    if (row) { state.active = row.dataset.mod; renderPick(); renderDetail(); }
+    if (row) { state.active = row.dataset.mod; renderPick(); renderDetail(); showDetail(); }
   });
+  // 列表跟着整页滚：点了下面的模块，右边说明的开头已经滚出窗口时，把它带回来
+  function showDetail() {
+    var d = $('modDetail');
+    if (!d || typeof d.getBoundingClientRect !== 'function') return;
+    var top = d.getBoundingClientRect().top;
+    if (top < 60 || top > window.innerHeight - 120) d.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   $('modList').addEventListener('keydown', function (e) {
     // 勾选框是按钮，Enter / 空格交给按钮自己（勾上或勾掉）；只有落在整行上时才是“看这个模块”
     if (e.target.closest('button, input')) return;
@@ -277,28 +273,32 @@
   });
 
   /* ---------- 第三步：配色 ---------- */
-  // 像 tweakcn 那样：左边一列（四个色点 + 名字 + 适合谁，按分组），点一下右边马上换成那套的样子
+  // 像 tweakcn 那样：上面浅色 / 深色，左边一列（四个色点 + 预设原名），点一下右边马上换成那套的样子（颜色、圆角、阴影一起换）
   function renderThemes() {
     var home = rec.modules.filter(function (m) { return m.id === 'today'; })[0] || rec.modules[0];
-    var list = rec._themes, groups = [];
-    list.forEach(function (t) { var g = t.group || '配色'; if (groups.indexOf(g) < 0) groups.push(g); });
+    var list = rec._themes;
     $('themeCount').textContent = String(list.length);
-    $('themes').innerHTML = groups.map(function (g) {
-      return '<div class="tgrp"><h3>' + esc(g) + '</h3>' + list.filter(function (t) { return (t.group || '配色') === g; }).map(function (t) {
-        var on = state.theme === t.id;
-        return '<button type="button" class="trow" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-theme="' + esc(t.id) + '">' +
-          '<span class="dots" aria-hidden="true">' + dots(t.palette) + '</span>' +
-          '<span class="tn"><b>' + esc(t.name) + (t.en ? ' <small class="en">' + esc(t.en) + '</small>' : '') + (t.recommended ? ' <span class="tag t-rec">推荐</span>' : '') + '</b><small>' + esc(t.fit) + '</small></span></button>';
-      }).join('') + '</div>';
+    $('looks').innerHTML = [['light', '浅色'], ['dark', '深色']].map(function (l) {
+      return '<button type="button" class="chip" role="radio" aria-checked="' + (state.look === l[0]) + '" data-look="' + l[0] + '">' + l[1] + '</button>';
+    }).join('');
+    $('looks').hidden = !list.some(function (t) { return t.preset; });
+    $('themes').innerHTML = list.map(function (t) {
+      var on = state.theme === t.id;
+      return '<button type="button" class="trow" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-theme="' + esc(t.id) + '">' +
+        '<span class="dots" aria-hidden="true">' + dots(t.palette) + '</span>' +
+        '<span class="tn"><b>' + esc(t.name) + (t.recommended ? ' <span class="tag t-rec">推荐</span>' : '') + '</b></span></button>';
     }).join('');
     var t = themeObj();
-    $('themePreview').innerHTML = '<div class="tp-head"><b>' + esc(t.name) + '</b><span class="quiet">' + esc(t.fit) + '</span></div>' +
-      window.Previews.render(home, selectedMods(), t, { boss: rec.boss.call });
+    $('themePreview').innerHTML = window.Previews.render(home, selectedMods(), t, { boss: rec.boss.call });
   }
   function pickTheme(id) { state.theme = id; renderThemes(); updateSum(); refocus('#themes ' + attr('data-theme', id)); }
   $('themes').addEventListener('click', function (e) {
     var b = e.target.closest('[data-theme]'); if (!b) return;
     pickTheme(b.dataset.theme);
+  });
+  $('looks').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-look]'); if (!b) return;
+    setLook(b.dataset.look); renderThemes(); updateSum(); refocus('#looks ' + attr('data-look', state.look));
   });
   // 上下方向键换一套（单选组的习惯用法）
   $('themes').addEventListener('keydown', function (e) {
@@ -352,7 +352,7 @@
     var t = themeObj();
     $('summary').innerHTML = selectedMods().map(function (m) { return '<span>' + esc(m.name) + '</span>'; }).join('') +
       (state.custom ? '<span>另外想要：' + esc(state.custom) + '</span>' : '') +
-      '<span class="sw">' + dots(t.palette) + '配色：' + esc(t.name) + '</span>';
+      '<span class="sw">' + dots(t.palette) + '配色：' + esc(t.name) + (state.look === 'dark' ? '（深色）' : '') + '</span>';
   }
   $('qMode').addEventListener('click', function (e) { var b = e.target.closest('[data-mode]'); if (b) { state.mode = b.dataset.mode; if (state.mode === 'manual') state.autostart = false; renderFinal(); updateSum(); refocus('#qMode ' + attr('data-mode', state.mode)); } });
   $('qAutostart').addEventListener('click', function (e) { var b = e.target.closest('[data-autostart]'); if (b && state.mode === 'reminders') { state.autostart = b.dataset.autostart === 'on'; renderFinal(); updateSum(); refocus('#qAutostart ' + attr('data-autostart', b.dataset.autostart)); } });
@@ -375,6 +375,7 @@
       modules: selectedMods().map(function (m) { return { id: m.id, name: m.name, status: m.status }; }),
       custom_request: (state.custom || '').trim(),
       theme: state.theme,
+      appearance: state.look,
       schedule: { mode: state.mode, notifications_enabled: state.mode === 'reminders', autostart_enabled: state.autostart, boot: null, view: state.mode === 'manual' ? null : state.view, prepare_at: p.prepare, notify_at: p.notify, plan: p.title },
       auto: displayAuto()
     };
@@ -447,7 +448,8 @@
     var wait = setInterval(function () {
       if (!rec) return; clearInterval(wait);
       if (q.get('active')) state.active = q.get('active');
-      if (q.get('theme')) state.theme = (PRESETS.legacy || {})[q.get('theme')] || q.get('theme');
+      if (q.get('theme')) { var old = (PRESETS.legacy || {})[q.get('theme')]; state.theme = old ? old.theme : q.get('theme'); if (old && old.appearance) setLook(old.appearance); }
+      if (q.get('look')) setLook(q.get('look'));
       if (q.get('edit')) {
         // 演示“改一下”：用 profile 里的 demo_fix 当老板改后的文字（只给演示截图用，正式流程不读这个字段）
         var demo = rec.profile.filter(function (p) { return p.id === q.get('edit'); })[0];

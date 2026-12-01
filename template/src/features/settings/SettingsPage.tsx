@@ -31,8 +31,8 @@ export default function SettingsPage() {
         <Panel title="AI 助手" desc="页面里的对话栏，默认关着。平时在 Codex 里说就行，工作台会开在 Codex 右边">
           <AssistantSettings />
         </Panel>
-        <Panel title="配色" desc="16 套，布局一样、只是颜色不同；点一下马上换。和搭建时确认页里的是同一批">
-          <ThemePicker value={data?.theme} />
+        <Panel title="配色" desc="颜色、圆角、阴影一起换；每套都有浅色和深色。点一下马上换，和搭建时确认页里的是同一批">
+          <ThemePicker value={data?.theme} appearance={data?.appearance} />
         </Panel>
         <Panel title="电脑上的导航" desc="选一种布局，马上生效。左侧菜单会列出各个子页面。">
           <NavStylePicker value={data?.nav_mode} />

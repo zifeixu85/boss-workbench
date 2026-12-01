@@ -178,6 +178,7 @@ async function serve(opts) {
         if (!body || body.status !== 'confirmed') return sendJson(res, 400, { error: '结果格式不对：缺少 status: confirmed' })
         if (!Array.isArray(body.modules) || typeof body.theme !== 'string') return sendJson(res, 400, { error: '结果格式不对：缺少 modules 或 theme' })
         if (!(await knownTheme(recPath, body.theme))) return sendJson(res, 400, { error: `配色“${body.theme}”认不出来` })
+        if (body.appearance != null && !['light', 'dark', 'system'].includes(body.appearance)) return sendJson(res, 400, { error: '浅色、深色只能是 light、dark、system' })
         const scheduleProblem = scheduleError(body)
         if (scheduleProblem) return sendJson(res, 400, { error: scheduleProblem })
         const out = { ...body, saved_at: new Date().toISOString() }

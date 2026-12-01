@@ -1,24 +1,61 @@
 {
-  "说明": "工作台的配色预设（确认页和工作台模板共用这一份）。改了以后运行 node scripts/sync-themes.mjs 生成模板里的 shared/theme-presets.ts 和 src/styles/themes.css。除松石、夜墨两套是本项目原有的，其余取自 tweakcn 的开源主题预设（Apache-2.0，见 NOTICE.md）；为了正文和按钮文字的对比度过 WCAG AA，个别颜色调深或调浅过，写在 adjusted 里。",
+  "说明": "工作台的配色预设（确认页和工作台模板共用这一份）。改了以后运行 node scripts/sync-themes.mjs 生成模板里的 shared/theme-presets.ts、src/styles/themes.css 和确认页的 page/themes.js。每套有浅色（light）、深色（dark）两份颜色和样子（style：圆角、阴影、间距、字距、字体倾向）；浅色深色是另一个开关（appearance），和选哪套分开。除 Jade（松石）、Wood（原木）外取自 tweakcn 的开源主题预设（Apache-2.0，见 NOTICE.md）；为了正文和按钮文字的对比度过 WCAG AA，个别颜色调过，写在 adjusted 里。",
   "default": "jade",
+  "appearanceDefault": "light",
   "legacy": {
-    "wood": "vintage-paper",
-    "navy": "starry-night",
-    "mono": "graphite"
+    "night": {
+      "theme": "jade",
+      "appearance": "dark"
+    },
+    "navy": {
+      "theme": "modern-minimal"
+    },
+    "solar-dusk": {
+      "theme": "amber-minimal"
+    },
+    "starry-night": {
+      "theme": "modern-minimal"
+    },
+    "amethyst-haze": {
+      "theme": "catppuccin"
+    },
+    "tangerine": {
+      "theme": "amber-minimal"
+    },
+    "bubblegum": {
+      "theme": "soft-pop"
+    },
+    "retro-arcade": {
+      "theme": "vintage-paper"
+    },
+    "cosmic-night": {
+      "theme": "default",
+      "appearance": "dark"
+    }
   },
   "themes": [
     {
       "id": "jade",
-      "name": "松石",
-      "en": "Jade",
-      "group": "浅色·素净",
-      "fit": "米白底、墨绿主色；什么生意都合适（默认）",
-      "dark": false,
+      "name": "Jade",
       "source": {
         "from": "boss-workbench",
-        "note": "本项目原有配色"
+        "note": "原有配色；深色版是原来的“夜墨”"
       },
-      "tokens": {
+      "adjusted": [
+        "浅色 muted-foreground #67706a→#656d67"
+      ],
+      "style": {
+        "radius": "0.625rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "shadow": {
+          "paper": "0 1px 0 rgb(40 50 40 / 0.04), 0 8px 24px -14px rgb(40 50 40 / 0.22)",
+          "float": "0 18px 48px -18px rgb(30 45 38 / 0.35)"
+        }
+      },
+      "light": {
+        "surface-2": "#efede5",
         "background": "#f6f5f0",
         "foreground": "#1f2d27",
         "card": "#fffefa",
@@ -30,7 +67,7 @@
         "secondary": "#ecebe3",
         "secondary-foreground": "#1f2d27",
         "muted": "#efede5",
-        "muted-foreground": "#67706a",
+        "muted-foreground": "#656d67",
         "accent": "#e6efe9",
         "accent-foreground": "#1f4a3b",
         "border": "#e3e0d5",
@@ -45,30 +82,249 @@
         "sidebar-border": "#e3e0d5",
         "sidebar-ring": "#2e6b55"
       },
-      "contrast": {
-        "text": 13.15,
-        "muted": 4.69,
-        "button": 6.13
+      "dark": {
+        "surface-2": "#1a2420",
+        "background": "#131a17",
+        "foreground": "#e3ebe4",
+        "card": "#1b2420",
+        "card-foreground": "#e3ebe4",
+        "popover": "#1f2a25",
+        "popover-foreground": "#e3ebe4",
+        "primary": "#5fae8c",
+        "primary-foreground": "#0f1714",
+        "secondary": "#24302b",
+        "secondary-foreground": "#e3ebe4",
+        "muted": "#222c27",
+        "muted-foreground": "#9faea3",
+        "accent": "#23362d",
+        "accent-foreground": "#bfe3cf",
+        "border": "#2c3832",
+        "input": "#34413a",
+        "ring": "#5fae8c",
+        "sidebar": "#161f1b",
+        "sidebar-foreground": "#c9d4cc",
+        "sidebar-primary": "#5fae8c",
+        "sidebar-primary-foreground": "#0f1714",
+        "sidebar-accent": "#23302a",
+        "sidebar-accent-foreground": "#ffffff",
+        "sidebar-border": "#2c3832",
+        "sidebar-ring": "#5fae8c"
+      }
+    },
+    {
+      "id": "wood",
+      "name": "Wood",
+      "source": {
+        "from": "boss-workbench",
+        "note": "原有配色“原木”；深色版照夜墨的层次配"
+      },
+      "adjusted": [
+        "浅色 muted-foreground #7a6c5d→#746659"
+      ],
+      "style": {
+        "radius": "0.625rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "shadow": {
+          "paper": "0 1px 0 rgb(40 50 40 / 0.04), 0 8px 24px -14px rgb(40 50 40 / 0.22)",
+          "float": "0 18px 48px -18px rgb(30 45 38 / 0.35)"
+        }
+      },
+      "light": {
+        "surface-2": "#efe8db",
+        "background": "#f8f4ec",
+        "foreground": "#33291f",
+        "card": "#fffdf8",
+        "card-foreground": "#33291f",
+        "popover": "#fffdf8",
+        "popover-foreground": "#33291f",
+        "primary": "#8a5a2b",
+        "primary-foreground": "#fffaf2",
+        "secondary": "#efe6d6",
+        "secondary-foreground": "#33291f",
+        "muted": "#f0e9dc",
+        "muted-foreground": "#746659",
+        "accent": "#f3e7d5",
+        "accent-foreground": "#6b431c",
+        "border": "#e6dccb",
+        "input": "#ddd1bd",
+        "ring": "#8a5a2b",
+        "sidebar": "#f1e9dc",
+        "sidebar-foreground": "#463a2d",
+        "sidebar-primary": "#8a5a2b",
+        "sidebar-primary-foreground": "#fbfdfb",
+        "sidebar-accent": "#fffdf8",
+        "sidebar-accent-foreground": "#1f2d27",
+        "sidebar-border": "#e6dccb",
+        "sidebar-ring": "#8a5a2b"
+      },
+      "dark": {
+        "surface-2": "#241e18",
+        "background": "#1a1612",
+        "foreground": "#efe6da",
+        "card": "#231d17",
+        "card-foreground": "#efe6da",
+        "popover": "#28211a",
+        "popover-foreground": "#efe6da",
+        "primary": "#c9965f",
+        "primary-foreground": "#1a120a",
+        "secondary": "#2f271f",
+        "secondary-foreground": "#efe6da",
+        "muted": "#2a231c",
+        "muted-foreground": "#b3a492",
+        "accent": "#3a2c1e",
+        "accent-foreground": "#ecd2b0",
+        "border": "#3a3027",
+        "input": "#453a2f",
+        "ring": "#c9965f",
+        "sidebar": "#1e1914",
+        "sidebar-foreground": "#d9cebf",
+        "sidebar-primary": "#c9965f",
+        "sidebar-primary-foreground": "#1a120a",
+        "sidebar-accent": "#2f261e",
+        "sidebar-accent-foreground": "#ffffff",
+        "sidebar-border": "#3a3027",
+        "sidebar-ring": "#c9965f"
+      }
+    },
+    {
+      "id": "default",
+      "name": "Default",
+      "source": {
+        "from": "tweakcn",
+        "preset": "default",
+        "label": "Default",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "config/theme.ts"
+      },
+      "adjusted": [
+        "浅色 muted-foreground #737373→#707070"
+      ],
+      "style": {
+        "radius": "0.625rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'",
+        "shadow": {
+          "light": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          }
+        }
+      },
+      "light": {
+        "background": "#ffffff",
+        "foreground": "#0a0a0a",
+        "card": "#ffffff",
+        "card-foreground": "#0a0a0a",
+        "popover": "#ffffff",
+        "popover-foreground": "#0a0a0a",
+        "primary": "#171717",
+        "primary-foreground": "#fafafa",
+        "secondary": "#f5f5f5",
+        "secondary-foreground": "#171717",
+        "muted": "#f5f5f5",
+        "muted-foreground": "#707070",
+        "accent": "#f5f5f5",
+        "accent-foreground": "#171717",
+        "border": "#e5e5e5",
+        "input": "#e5e5e5",
+        "ring": "#a1a1a1",
+        "sidebar": "#fafafa",
+        "sidebar-foreground": "#0a0a0a",
+        "sidebar-primary": "#171717",
+        "sidebar-primary-foreground": "#fafafa",
+        "sidebar-accent": "#f5f5f5",
+        "sidebar-accent-foreground": "#171717",
+        "sidebar-border": "#e5e5e5",
+        "sidebar-ring": "#a1a1a1"
+      },
+      "dark": {
+        "background": "#0a0a0a",
+        "foreground": "#fafafa",
+        "card": "#171717",
+        "card-foreground": "#fafafa",
+        "popover": "#262626",
+        "popover-foreground": "#fafafa",
+        "primary": "#e5e5e5",
+        "primary-foreground": "#171717",
+        "secondary": "#262626",
+        "secondary-foreground": "#fafafa",
+        "muted": "#262626",
+        "muted-foreground": "#a1a1a1",
+        "accent": "#404040",
+        "accent-foreground": "#fafafa",
+        "border": "#282828",
+        "input": "#343434",
+        "ring": "#737373",
+        "sidebar": "#171717",
+        "sidebar-foreground": "#fafafa",
+        "sidebar-primary": "#1447e6",
+        "sidebar-primary-foreground": "#fafafa",
+        "sidebar-accent": "#262626",
+        "sidebar-accent-foreground": "#fafafa",
+        "sidebar-border": "#282828",
+        "sidebar-ring": "#525252"
       }
     },
     {
       "id": "modern-minimal",
-      "name": "简蓝",
-      "en": "Modern Minimal",
-      "group": "浅色·素净",
-      "fit": "纯白底、亮蓝主色；看数据、做咨询的",
-      "dark": false,
+      "name": "Modern Minimal",
       "source": {
         "from": "tweakcn",
         "preset": "modern-minimal",
-        "mode": "light",
         "label": "Modern Minimal",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "primary #3b82f6→#186df6"
+        "浅色 primary #3b82f6→#186df6",
+        "深色 primary #3b82f6→#186df6"
       ],
-      "tokens": {
+      "style": {
+        "radius": "0.375rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Inter, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          }
+        }
+      },
+      "light": {
         "background": "#ffffff",
         "foreground": "#333333",
         "card": "#ffffff",
@@ -95,234 +351,369 @@
         "sidebar-border": "#e5e7eb",
         "sidebar-ring": "#186df6"
       },
-      "contrast": {
-        "text": 12.63,
-        "muted": 4.83,
-        "button": 4.61
-      }
-    },
-    {
-      "id": "graphite",
-      "name": "石墨",
-      "en": "Graphite",
-      "group": "浅色·素净",
-      "fit": "只有黑白灰；不想被颜色打扰、内容优先的",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "graphite",
-        "mode": "light",
-        "label": "Graphite",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "muted-foreground #666666→#5d5d5d"
-      ],
-      "tokens": {
-        "background": "#f0f0f0",
-        "foreground": "#333333",
-        "card": "#f5f5f5",
-        "card-foreground": "#333333",
-        "popover": "#f5f5f5",
-        "popover-foreground": "#333333",
-        "primary": "#606060",
+      "dark": {
+        "background": "#171717",
+        "foreground": "#e5e5e5",
+        "card": "#262626",
+        "card-foreground": "#e5e5e5",
+        "popover": "#262626",
+        "popover-foreground": "#e5e5e5",
+        "primary": "#186df6",
         "primary-foreground": "#ffffff",
-        "secondary": "#e0e0e0",
-        "secondary-foreground": "#333333",
-        "muted": "#d9d9d9",
-        "muted-foreground": "#5d5d5d",
-        "accent": "#c0c0c0",
-        "accent-foreground": "#333333",
-        "border": "#d0d0d0",
-        "input": "#e0e0e0",
-        "ring": "#606060",
-        "sidebar": "#eaeaea",
-        "sidebar-foreground": "#333333",
-        "sidebar-primary": "#606060",
+        "secondary": "#262626",
+        "secondary-foreground": "#e5e5e5",
+        "muted": "#1f1f1f",
+        "muted-foreground": "#a3a3a3",
+        "accent": "#1e3a8a",
+        "accent-foreground": "#bfdbfe",
+        "border": "#404040",
+        "input": "#404040",
+        "ring": "#186df6",
+        "sidebar": "#171717",
+        "sidebar-foreground": "#e5e5e5",
+        "sidebar-primary": "#186df6",
         "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#c0c0c0",
-        "sidebar-accent-foreground": "#333333",
-        "sidebar-border": "#d0d0d0",
-        "sidebar-ring": "#606060"
-      },
-      "contrast": {
-        "text": 11.09,
-        "muted": 5.78,
-        "button": 6.29
+        "sidebar-accent": "#1e3a8a",
+        "sidebar-accent-foreground": "#bfdbfe",
+        "sidebar-border": "#404040",
+        "sidebar-ring": "#186df6"
       }
     },
     {
-      "id": "vintage-paper",
-      "name": "旧纸",
-      "en": "Vintage Paper",
-      "group": "暖色",
-      "fit": "牛皮纸底、木棕主色；茶、手作、民宿、文创",
-      "dark": false,
+      "id": "amber-minimal",
+      "name": "Amber Minimal",
       "source": {
         "from": "tweakcn",
-        "preset": "vintage-paper",
-        "mode": "light",
-        "label": "Vintage Paper",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "preset": "amber-minimal",
+        "label": "Amber Minimal",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "primary #a67c52→#976d48",
-        "muted-foreground #7d6b56→#746250"
+        "浅色 sidebar-primary #f59e0b→#a16b0a",
+        "深色 sidebar-primary #f59e0b→#a16b0a"
       ],
-      "tokens": {
-        "background": "#f5f1e6",
-        "foreground": "#4a3f35",
-        "card": "#fffcf5",
-        "card-foreground": "#4a3f35",
-        "popover": "#fffcf5",
-        "popover-foreground": "#4a3f35",
-        "primary": "#976d48",
-        "primary-foreground": "#ffffff",
-        "secondary": "#e2d8c3",
-        "secondary-foreground": "#5c4d3f",
-        "muted": "#ece5d8",
-        "muted-foreground": "#746250",
-        "accent": "#d4c8aa",
-        "accent-foreground": "#4a3f35",
-        "border": "#dbd0ba",
-        "input": "#dbd0ba",
-        "ring": "#976d48",
-        "sidebar": "#ece5d8",
-        "sidebar-foreground": "#4a3f35",
-        "sidebar-primary": "#976d48",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#d4c8aa",
-        "sidebar-accent-foreground": "#4a3f35",
-        "sidebar-border": "#dbd0ba",
-        "sidebar-ring": "#976d48"
+      "style": {
+        "radius": "0.375rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Inter, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          }
+        }
       },
-      "contrast": {
-        "text": 9.06,
-        "muted": 5.16,
-        "button": 4.57
-      }
-    },
-    {
-      "id": "mocha-mousse",
-      "name": "摩卡",
-      "en": "Mocha Mousse",
-      "group": "暖色",
-      "fit": "奶咖色；咖啡、烘焙、家居、服装",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "mocha-mousse",
-        "mode": "light",
-        "label": "Mocha Mousse",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "primary #a37764→#966b58",
-        "secondary #baab92→#847555",
-        "sidebar-accent #c39e88→#9c6b55",
-        "muted-foreground #8a655a→#876358",
-        "muted-foreground #876358→#6c5146"
-      ],
-      "tokens": {
-        "background": "#f1f0e5",
-        "foreground": "#56453f",
-        "card": "#f1f0e5",
-        "card-foreground": "#56453f",
+      "light": {
+        "background": "#ffffff",
+        "foreground": "#262626",
+        "card": "#ffffff",
+        "card-foreground": "#262626",
         "popover": "#ffffff",
-        "popover-foreground": "#56453f",
-        "primary": "#966b58",
-        "primary-foreground": "#ffffff",
-        "secondary": "#847555",
-        "secondary-foreground": "#ffffff",
-        "muted": "#e4c7b8",
-        "muted-foreground": "#6c5146",
-        "accent": "#e4c7b8",
-        "accent-foreground": "#56453f",
-        "border": "#baab92",
-        "input": "#baab92",
-        "ring": "#966b58",
-        "sidebar": "#ebd6cb",
-        "sidebar-foreground": "#56453f",
-        "sidebar-primary": "#966b58",
+        "popover-foreground": "#262626",
+        "primary": "#f59e0b",
+        "primary-foreground": "#000000",
+        "secondary": "#f3f4f6",
+        "secondary-foreground": "#4b5563",
+        "muted": "#f9fafb",
+        "muted-foreground": "#6b7280",
+        "accent": "#fffbeb",
+        "accent-foreground": "#92400e",
+        "border": "#e5e7eb",
+        "input": "#e5e7eb",
+        "ring": "#f59e0b",
+        "sidebar": "#f9fafb",
+        "sidebar-foreground": "#262626",
+        "sidebar-primary": "#a16b0a",
         "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#9c6b55",
-        "sidebar-accent-foreground": "#ffffff",
-        "sidebar-border": "#a28777",
-        "sidebar-ring": "#966b58"
+        "sidebar-accent": "#fffbeb",
+        "sidebar-accent-foreground": "#92400e",
+        "sidebar-border": "#e5e7eb",
+        "sidebar-ring": "#f59e0b"
       },
-      "contrast": {
-        "text": 7.91,
-        "muted": 6.32,
-        "button": 4.62
+      "dark": {
+        "background": "#171717",
+        "foreground": "#e5e5e5",
+        "card": "#262626",
+        "card-foreground": "#e5e5e5",
+        "popover": "#262626",
+        "popover-foreground": "#e5e5e5",
+        "primary": "#f59e0b",
+        "primary-foreground": "#000000",
+        "secondary": "#262626",
+        "secondary-foreground": "#e5e5e5",
+        "muted": "#1f1f1f",
+        "muted-foreground": "#a3a3a3",
+        "accent": "#92400e",
+        "accent-foreground": "#fde68a",
+        "border": "#404040",
+        "input": "#404040",
+        "ring": "#f59e0b",
+        "sidebar": "#0f0f0f",
+        "sidebar-foreground": "#e5e5e5",
+        "sidebar-primary": "#a16b0a",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#92400e",
+        "sidebar-accent-foreground": "#fde68a",
+        "sidebar-border": "#404040",
+        "sidebar-ring": "#f59e0b"
       }
     },
     {
-      "id": "solar-dusk",
-      "name": "落日",
-      "en": "Solar Dusk",
-      "group": "暖色",
-      "fit": "米白底、焦橙主色；餐饮、农产品、门店",
-      "dark": false,
+      "id": "caffeine",
+      "name": "Caffeine",
       "source": {
         "from": "tweakcn",
-        "preset": "solar-dusk",
-        "mode": "light",
-        "label": "Solar Dusk",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "preset": "caffeine",
+        "label": "Caffeine",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
+      },
+      "style": {
+        "radius": "0.5rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'",
+        "shadow": {
+          "light": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          }
+        }
+      },
+      "light": {
+        "background": "#f9f9f9",
+        "foreground": "#202020",
+        "card": "#fcfcfc",
+        "card-foreground": "#202020",
+        "popover": "#fcfcfc",
+        "popover-foreground": "#202020",
+        "primary": "#644a40",
+        "primary-foreground": "#ffffff",
+        "secondary": "#ffdfb5",
+        "secondary-foreground": "#582d1d",
+        "muted": "#efefef",
+        "muted-foreground": "#646464",
+        "accent": "#e8e8e8",
+        "accent-foreground": "#202020",
+        "border": "#d8d8d8",
+        "input": "#d8d8d8",
+        "ring": "#644a40",
+        "sidebar": "#fbfbfb",
+        "sidebar-foreground": "#252525",
+        "sidebar-primary": "#343434",
+        "sidebar-primary-foreground": "#fbfbfb",
+        "sidebar-accent": "#f7f7f7",
+        "sidebar-accent-foreground": "#343434",
+        "sidebar-border": "#ebebeb",
+        "sidebar-ring": "#b5b5b5"
+      },
+      "dark": {
+        "background": "#111111",
+        "foreground": "#eeeeee",
+        "card": "#191919",
+        "card-foreground": "#eeeeee",
+        "popover": "#191919",
+        "popover-foreground": "#eeeeee",
+        "primary": "#ffe0c2",
+        "primary-foreground": "#081a1b",
+        "secondary": "#393028",
+        "secondary-foreground": "#ffe0c2",
+        "muted": "#222222",
+        "muted-foreground": "#b4b4b4",
+        "accent": "#2a2a2a",
+        "accent-foreground": "#eeeeee",
+        "border": "#201e18",
+        "input": "#484848",
+        "ring": "#ffe0c2",
+        "sidebar": "#18181b",
+        "sidebar-foreground": "#f4f4f5",
+        "sidebar-primary": "#1d4ed8",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#27272a",
+        "sidebar-accent-foreground": "#f4f4f5",
+        "sidebar-border": "#27272a",
+        "sidebar-ring": "#d4d4d8"
+      }
+    },
+    {
+      "id": "catppuccin",
+      "name": "Catppuccin",
+      "source": {
+        "from": "tweakcn",
+        "preset": "catppuccin",
+        "label": "Catppuccin",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "secondary-foreground #57534e→#54504c",
-        "muted-foreground #78716c→#756e6a",
-        "muted-foreground #756e6a→#6f6866"
+        "浅色 accent #04a5e5→#047eb3",
+        "浅色 sidebar-accent #04a5e5→#047eb3",
+        "浅色 muted-foreground #6c6f85→#6a6d82",
+        "浅色 muted-foreground #6a6d82→#5e6170",
+        "浅色 accent #047eb3→#66d1fb（正文写在它上面）",
+        "浅色 accent-foreground #ffffff→#4c4f69",
+        "深色 accent #89dceb→#146675（正文写在它上面）",
+        "深色 accent-foreground #1e1e2e→#cdd6f4"
       ],
-      "tokens": {
-        "background": "#fdfbf7",
-        "foreground": "#4a3b33",
-        "card": "#f8f4ee",
-        "card-foreground": "#4a3b33",
-        "popover": "#f8f4ee",
-        "popover-foreground": "#4a3b33",
-        "primary": "#b45309",
-        "primary-foreground": "#ffffff",
-        "secondary": "#e4c090",
-        "secondary-foreground": "#54504c",
-        "muted": "#f1e9da",
-        "muted-foreground": "#6f6866",
-        "accent": "#f2daba",
-        "accent-foreground": "#57534e",
-        "border": "#e4d9bc",
-        "input": "#e4d9bc",
-        "ring": "#b45309",
-        "sidebar": "#f1e9da",
-        "sidebar-foreground": "#4a3b33",
-        "sidebar-primary": "#b45309",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#a16207",
-        "sidebar-accent-foreground": "#ffffff",
-        "sidebar-border": "#e4d9bc",
-        "sidebar-ring": "#b45309"
+      "style": {
+        "radius": "0.35rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Montserrat, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 4px 6px 0px hsl(240 30% 25% / 0.06)",
+            "xs": "0px 4px 6px 0px hsl(240 30% 25% / 0.06)",
+            "sm": "0px 4px 6px 0px hsl(240 30% 25% / 0.12), 0px 1px 2px -1px hsl(240 30% 25% / 0.12)",
+            "md": "0px 4px 6px 0px hsl(240 30% 25% / 0.12), 0px 2px 4px -1px hsl(240 30% 25% / 0.12)",
+            "lg": "0px 4px 6px 0px hsl(240 30% 25% / 0.12), 0px 4px 6px -1px hsl(240 30% 25% / 0.12)",
+            "xl": "0px 4px 6px 0px hsl(240 30% 25% / 0.12), 0px 8px 10px -1px hsl(240 30% 25% / 0.12)",
+            "2xl": "0px 4px 6px 0px hsl(240 30% 25% / 0.30)"
+          },
+          "dark": {
+            "2xs": "0px 4px 6px 0px hsl(0 0% 0% / 0.06)",
+            "xs": "0px 4px 6px 0px hsl(0 0% 0% / 0.06)",
+            "sm": "0px 4px 6px 0px hsl(0 0% 0% / 0.12), 0px 1px 2px -1px hsl(0 0% 0% / 0.12)",
+            "md": "0px 4px 6px 0px hsl(0 0% 0% / 0.12), 0px 2px 4px -1px hsl(0 0% 0% / 0.12)",
+            "lg": "0px 4px 6px 0px hsl(0 0% 0% / 0.12), 0px 4px 6px -1px hsl(0 0% 0% / 0.12)",
+            "xl": "0px 4px 6px 0px hsl(0 0% 0% / 0.12), 0px 8px 10px -1px hsl(0 0% 0% / 0.12)",
+            "2xl": "0px 4px 6px 0px hsl(0 0% 0% / 0.30)"
+          }
+        }
       },
-      "contrast": {
-        "text": 10.34,
-        "muted": 5.28,
-        "button": 5.02
+      "light": {
+        "background": "#eff1f5",
+        "foreground": "#4c4f69",
+        "card": "#ffffff",
+        "card-foreground": "#4c4f69",
+        "popover": "#ccd0da",
+        "popover-foreground": "#4c4f69",
+        "primary": "#8839ef",
+        "primary-foreground": "#ffffff",
+        "secondary": "#ccd0da",
+        "secondary-foreground": "#4c4f69",
+        "muted": "#dce0e8",
+        "muted-foreground": "#5e6170",
+        "accent": "#66d1fb",
+        "accent-foreground": "#4c4f69",
+        "border": "#bcc0cc",
+        "input": "#ccd0da",
+        "ring": "#8839ef",
+        "sidebar": "#e6e9ef",
+        "sidebar-foreground": "#4c4f69",
+        "sidebar-primary": "#8839ef",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#047eb3",
+        "sidebar-accent-foreground": "#ffffff",
+        "sidebar-border": "#bcc0cc",
+        "sidebar-ring": "#8839ef"
+      },
+      "dark": {
+        "background": "#181825",
+        "foreground": "#cdd6f4",
+        "card": "#1e1e2e",
+        "card-foreground": "#cdd6f4",
+        "popover": "#45475a",
+        "popover-foreground": "#cdd6f4",
+        "primary": "#cba6f7",
+        "primary-foreground": "#1e1e2e",
+        "secondary": "#585b70",
+        "secondary-foreground": "#cdd6f4",
+        "muted": "#292c3c",
+        "muted-foreground": "#a6adc8",
+        "accent": "#146675",
+        "accent-foreground": "#cdd6f4",
+        "border": "#313244",
+        "input": "#313244",
+        "ring": "#cba6f7",
+        "sidebar": "#11111b",
+        "sidebar-foreground": "#cdd6f4",
+        "sidebar-primary": "#cba6f7",
+        "sidebar-primary-foreground": "#1e1e2e",
+        "sidebar-accent": "#89dceb",
+        "sidebar-accent-foreground": "#1e1e2e",
+        "sidebar-border": "#45475a",
+        "sidebar-ring": "#cba6f7"
       }
     },
     {
       "id": "nature",
-      "name": "森林",
-      "en": "Nature",
-      "group": "冷色",
-      "fit": "米白底、森林绿；健康、农业、户外",
-      "dark": false,
+      "name": "Nature",
       "source": {
         "from": "tweakcn",
         "preset": "nature",
-        "mode": "light",
         "label": "Nature",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
-      "tokens": {
+      "adjusted": [
+        "深色 accent-foreground #f0ebe5→#ffffff",
+        "深色 accent #388e3c→#368638",
+        "深色 sidebar-accent-foreground #f0ebe5→#ffffff",
+        "深色 sidebar-accent #388e3c→#368638",
+        "深色 accent #368638→#317631（正文写在它上面）"
+      ],
+      "style": {
+        "radius": "0.5rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Montserrat, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "xs": "0 1px 3px 0px hsl(0 0% 0% / 0.05)",
+            "sm": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10)",
+            "md": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10)",
+            "lg": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10)",
+            "xl": "0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10)",
+            "2xl": "0 1px 3px 0px hsl(0 0% 0% / 0.25)"
+          }
+        }
+      },
+      "light": {
         "background": "#f8f5f0",
         "foreground": "#3e2723",
         "card": "#f8f5f0",
@@ -349,31 +740,80 @@
         "sidebar-border": "#e0d6c9",
         "sidebar-ring": "#2e7d32"
       },
-      "contrast": {
-        "text": 12.71,
-        "muted": 7,
-        "button": 5.13
+      "dark": {
+        "background": "#1c2a1f",
+        "foreground": "#f0ebe5",
+        "card": "#2d3a2e",
+        "card-foreground": "#f0ebe5",
+        "popover": "#2d3a2e",
+        "popover-foreground": "#f0ebe5",
+        "primary": "#4caf50",
+        "primary-foreground": "#0a1f0c",
+        "secondary": "#3e4a3d",
+        "secondary-foreground": "#d7e0d6",
+        "muted": "#252f26",
+        "muted-foreground": "#d7cfc4",
+        "accent": "#317631",
+        "accent-foreground": "#ffffff",
+        "border": "#3e4a3d",
+        "input": "#3e4a3d",
+        "ring": "#4caf50",
+        "sidebar": "#1c2a1f",
+        "sidebar-foreground": "#f0ebe5",
+        "sidebar-primary": "#4caf50",
+        "sidebar-primary-foreground": "#0a1f0c",
+        "sidebar-accent": "#368638",
+        "sidebar-accent-foreground": "#ffffff",
+        "sidebar-border": "#3e4a3d",
+        "sidebar-ring": "#4caf50"
       }
     },
     {
       "id": "ocean-breeze",
-      "name": "海风",
-      "en": "Ocean Breeze",
-      "group": "冷色",
-      "fit": "浅蓝底、薄荷绿；清爽，做服务、教育的",
-      "dark": false,
+      "name": "Ocean Breeze",
       "source": {
         "from": "tweakcn",
         "preset": "ocean-breeze",
-        "mode": "light",
         "label": "Ocean Breeze",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "primary #22c55e→#12853e",
-        "muted-foreground #6b7280→#69707d"
+        "浅色 primary #22c55e→#12853e",
+        "浅色 muted-foreground #6b7280→#69707d",
+        "深色 accent-foreground #a1a1aa→#adadb2",
+        "深色 sidebar-accent-foreground #a1a1aa→#adadb2",
+        "深色 muted-foreground #6b7280→#798090",
+        "深色 muted-foreground #798090→#8b929c"
       ],
-      "tokens": {
+      "style": {
+        "radius": "0.5rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "DM Sans, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          }
+        }
+      },
+      "light": {
         "background": "#f0f8ff",
         "foreground": "#374151",
         "card": "#ffffff",
@@ -400,413 +840,617 @@
         "sidebar-border": "#e5e7eb",
         "sidebar-ring": "#12853e"
       },
-      "contrast": {
-        "text": 9.61,
-        "muted": 4.64,
-        "button": 4.72
+      "dark": {
+        "background": "#0f172a",
+        "foreground": "#d1d5db",
+        "card": "#1e293b",
+        "card-foreground": "#d1d5db",
+        "popover": "#1e293b",
+        "popover-foreground": "#d1d5db",
+        "primary": "#34d399",
+        "primary-foreground": "#0f172a",
+        "secondary": "#2d3748",
+        "secondary-foreground": "#a1a1aa",
+        "muted": "#19212e",
+        "muted-foreground": "#8b929c",
+        "accent": "#374151",
+        "accent-foreground": "#adadb2",
+        "border": "#4b5563",
+        "input": "#4b5563",
+        "ring": "#34d399",
+        "sidebar": "#1e293b",
+        "sidebar-foreground": "#d1d5db",
+        "sidebar-primary": "#34d399",
+        "sidebar-primary-foreground": "#0f172a",
+        "sidebar-accent": "#374151",
+        "sidebar-accent-foreground": "#adadb2",
+        "sidebar-border": "#4b5563",
+        "sidebar-ring": "#34d399"
       }
     },
     {
-      "id": "starry-night",
-      "name": "藏青",
-      "en": "Starry Night",
-      "group": "冷色",
-      "fit": "灰蓝底、藏青主色；贸易、制造、看重稳重的",
-      "dark": false,
+      "id": "graphite",
+      "name": "Graphite",
       "source": {
         "from": "tweakcn",
-        "preset": "starry-night",
-        "mode": "light",
-        "label": "Starry Night",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "preset": "graphite",
+        "label": "Graphite",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "accent-foreground #fffbe6→#ffffff",
-        "accent #6ea3c1→#407e95"
+        "浅色 muted-foreground #666666→#5d5d5d",
+        "深色 muted-foreground #808080→#838383",
+        "深色 muted-foreground #838383→#898989",
+        "深色 muted-foreground #898989→#929292"
       ],
-      "tokens": {
-        "background": "#f5f7fa",
-        "foreground": "#1a2238",
-        "card": "#e3eaf2",
-        "card-foreground": "#1a2238",
-        "popover": "#fffbe6",
-        "popover-foreground": "#1a2238",
-        "primary": "#3a5ba0",
-        "primary-foreground": "#fffbe6",
-        "secondary": "#f7c873",
-        "secondary-foreground": "#1a2238",
-        "muted": "#e5e5df",
-        "muted-foreground": "#3a5ba0",
-        "accent": "#407e95",
-        "accent-foreground": "#ffffff",
-        "border": "#b0b8c1",
-        "input": "#6ea3c1",
-        "ring": "#f7c873",
-        "sidebar": "#e3eaf2",
-        "sidebar-foreground": "#1a2238",
-        "sidebar-primary": "#3a5ba0",
-        "sidebar-primary-foreground": "#fffbe6",
-        "sidebar-accent": "#f7c873",
-        "sidebar-accent-foreground": "#1a2238",
-        "sidebar-border": "#b0b8c1",
-        "sidebar-ring": "#f7c873"
+      "style": {
+        "radius": "0.35rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Montserrat, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 2px 0px 0px hsl(0 0% 20% / 0.07)",
+            "xs": "0px 2px 0px 0px hsl(0 0% 20% / 0.07)",
+            "sm": "0px 2px 0px 0px hsl(0 0% 20% / 0.15), 0px 1px 2px -1px hsl(0 0% 20% / 0.15)",
+            "md": "0px 2px 0px 0px hsl(0 0% 20% / 0.15), 0px 2px 4px -1px hsl(0 0% 20% / 0.15)",
+            "lg": "0px 2px 0px 0px hsl(0 0% 20% / 0.15), 0px 4px 6px -1px hsl(0 0% 20% / 0.15)",
+            "xl": "0px 2px 0px 0px hsl(0 0% 20% / 0.15), 0px 8px 10px -1px hsl(0 0% 20% / 0.15)",
+            "2xl": "0px 2px 0px 0px hsl(0 0% 20% / 0.38)"
+          },
+          "dark": {
+            "2xs": "0px 2px 0px 0px hsl(0 0% 0% / 0.07)",
+            "xs": "0px 2px 0px 0px hsl(0 0% 0% / 0.07)",
+            "sm": "0px 2px 0px 0px hsl(0 0% 0% / 0.15), 0px 1px 2px -1px hsl(0 0% 0% / 0.15)",
+            "md": "0px 2px 0px 0px hsl(0 0% 0% / 0.15), 0px 2px 4px -1px hsl(0 0% 0% / 0.15)",
+            "lg": "0px 2px 0px 0px hsl(0 0% 0% / 0.15), 0px 4px 6px -1px hsl(0 0% 0% / 0.15)",
+            "xl": "0px 2px 0px 0px hsl(0 0% 0% / 0.15), 0px 8px 10px -1px hsl(0 0% 0% / 0.15)",
+            "2xl": "0px 2px 0px 0px hsl(0 0% 0% / 0.38)"
+          }
+        }
       },
-      "contrast": {
-        "text": 14.71,
-        "muted": 6.15,
-        "button": 6.34
-      }
-    },
-    {
-      "id": "amethyst-haze",
-      "name": "紫雾",
-      "en": "Amethyst Haze",
-      "group": "冷色",
-      "fit": "雾紫灰；美业、设计、偏柔和的",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "amethyst-haze",
-        "mode": "light",
-        "label": "Amethyst Haze",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "primary-foreground #f8f7fa→#ffffff",
-        "primary #8a79ab→#7e6da3",
-        "sidebar-primary-foreground #f8f7fa→#ffffff",
-        "muted-foreground #6b6880→#615e71"
-      ],
-      "tokens": {
-        "background": "#f8f7fa",
-        "foreground": "#3d3c4f",
-        "card": "#ffffff",
-        "card-foreground": "#3d3c4f",
-        "popover": "#ffffff",
-        "popover-foreground": "#3d3c4f",
-        "primary": "#7e6da3",
-        "primary-foreground": "#ffffff",
-        "secondary": "#dfd9ec",
-        "secondary-foreground": "#3d3c4f",
-        "muted": "#dcd9e3",
-        "muted-foreground": "#615e71",
-        "accent": "#e6a5b8",
-        "accent-foreground": "#4b2e36",
-        "border": "#cec9d9",
-        "input": "#eae7f0",
-        "ring": "#7e6da3",
-        "sidebar": "#f1eff5",
-        "sidebar-foreground": "#3d3c4f",
-        "sidebar-primary": "#7e6da3",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#e6a5b8",
-        "sidebar-accent-foreground": "#4b2e36",
-        "sidebar-border": "#d7d2e0",
-        "sidebar-ring": "#7e6da3"
-      },
-      "contrast": {
-        "text": 10.05,
-        "muted": 5.88,
-        "button": 4.56
-      }
-    },
-    {
-      "id": "tangerine",
-      "name": "橘子",
-      "en": "Tangerine",
-      "group": "活泼",
-      "fit": "冷灰底配橘红；零售、电商、要醒目的",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "tangerine",
-        "mode": "light",
-        "label": "Tangerine",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "primary #e05d38→#cf4621",
-        "muted-foreground #6b7280→#636974"
-      ],
-      "tokens": {
-        "background": "#e8ebed",
+      "light": {
+        "background": "#f0f0f0",
         "foreground": "#333333",
-        "card": "#ffffff",
+        "card": "#f5f5f5",
         "card-foreground": "#333333",
-        "popover": "#ffffff",
+        "popover": "#f5f5f5",
         "popover-foreground": "#333333",
-        "primary": "#cf4621",
+        "primary": "#606060",
         "primary-foreground": "#ffffff",
-        "secondary": "#f3f4f6",
-        "secondary-foreground": "#4b5563",
-        "muted": "#f9fafb",
-        "muted-foreground": "#636974",
-        "accent": "#d6e4f0",
-        "accent-foreground": "#1e3a8a",
-        "border": "#dcdfe2",
-        "input": "#f4f5f7",
-        "ring": "#cf4621",
-        "sidebar": "#dddfe2",
-        "sidebar-foreground": "#333333",
-        "sidebar-primary": "#cf4621",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#d6e4f0",
-        "sidebar-accent-foreground": "#1e3a8a",
-        "sidebar-border": "#e5e7eb",
-        "sidebar-ring": "#cf4621"
-      },
-      "contrast": {
-        "text": 10.55,
-        "muted": 4.61,
-        "button": 4.61
-      }
-    },
-    {
-      "id": "bubblegum",
-      "name": "泡泡糖",
-      "en": "Bubblegum",
-      "group": "活泼",
-      "fit": "粉底粉红、带一点黄；母婴、美妆、潮玩",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "bubblegum",
-        "mode": "light",
-        "label": "Bubblegum",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "primary #d04f99→#cb3b8f",
-        "sidebar-primary #ec4899→#e01374",
-        "muted-foreground #7a7a7a→#686868",
-        "muted-foreground #686868→#5f5f5f"
-      ],
-      "tokens": {
-        "background": "#f6e6ee",
-        "foreground": "#5b5b5b",
-        "card": "#fdedc9",
-        "card-foreground": "#5b5b5b",
-        "popover": "#ffffff",
-        "popover-foreground": "#5b5b5b",
-        "primary": "#cb3b8f",
-        "primary-foreground": "#ffffff",
-        "secondary": "#8acfd1",
+        "secondary": "#e0e0e0",
         "secondary-foreground": "#333333",
-        "muted": "#b2e1eb",
-        "muted-foreground": "#5f5f5f",
-        "accent": "#fbe2a7",
+        "muted": "#d9d9d9",
+        "muted-foreground": "#5d5d5d",
+        "accent": "#c0c0c0",
         "accent-foreground": "#333333",
-        "border": "#d04f99",
-        "input": "#e4e4e4",
-        "ring": "#e670ab",
-        "sidebar": "#f8d8ea",
+        "border": "#d0d0d0",
+        "input": "#e0e0e0",
+        "ring": "#606060",
+        "sidebar": "#eaeaea",
         "sidebar-foreground": "#333333",
-        "sidebar-primary": "#e01374",
+        "sidebar-primary": "#606060",
         "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#f9a8d4",
+        "sidebar-accent": "#c0c0c0",
         "sidebar-accent-foreground": "#333333",
-        "sidebar-border": "#f3e8ff",
-        "sidebar-ring": "#ec4899"
+        "sidebar-border": "#d0d0d0",
+        "sidebar-ring": "#606060"
       },
-      "contrast": {
-        "text": 5.65,
-        "muted": 5.31,
-        "button": 4.6
+      "dark": {
+        "background": "#1a1a1a",
+        "foreground": "#d9d9d9",
+        "card": "#202020",
+        "card-foreground": "#d9d9d9",
+        "popover": "#202020",
+        "popover-foreground": "#d9d9d9",
+        "primary": "#a0a0a0",
+        "primary-foreground": "#1a1a1a",
+        "secondary": "#303030",
+        "secondary-foreground": "#d9d9d9",
+        "muted": "#2a2a2a",
+        "muted-foreground": "#929292",
+        "accent": "#404040",
+        "accent-foreground": "#d9d9d9",
+        "border": "#353535",
+        "input": "#303030",
+        "ring": "#a0a0a0",
+        "sidebar": "#1f1f1f",
+        "sidebar-foreground": "#d9d9d9",
+        "sidebar-primary": "#a0a0a0",
+        "sidebar-primary-foreground": "#1a1a1a",
+        "sidebar-accent": "#404040",
+        "sidebar-accent-foreground": "#d9d9d9",
+        "sidebar-border": "#353535",
+        "sidebar-ring": "#a0a0a0"
       }
     },
     {
-      "id": "retro-arcade",
-      "name": "街机",
-      "en": "Retro Arcade",
-      "group": "活泼",
-      "fit": "米黄底、品红主色；做内容、年轻品牌",
-      "dark": false,
+      "id": "clean-slate",
+      "name": "Clean Slate",
       "source": {
         "from": "tweakcn",
-        "preset": "retro-arcade",
-        "mode": "light",
-        "label": "Retro Arcade",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "preset": "clean-slate",
+        "label": "Clean Slate",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
       "adjusted": [
-        "secondary #2aa198→#228178",
-        "sidebar-accent #2aa198→#228178"
+        "浅色 primary #6366f1→#5e61f1",
+        "浅色 muted-foreground #6b7280→#69707d"
       ],
-      "tokens": {
-        "background": "#fdf6e3",
-        "foreground": "#073642",
-        "card": "#eee8d5",
-        "card-foreground": "#073642",
-        "popover": "#eee8d5",
-        "popover-foreground": "#073642",
-        "primary": "#d33682",
-        "primary-foreground": "#ffffff",
-        "secondary": "#228178",
-        "secondary-foreground": "#ffffff",
-        "muted": "#93a1a1",
-        "muted-foreground": "#073642",
-        "accent": "#cb4b16",
-        "accent-foreground": "#ffffff",
-        "border": "#839496",
-        "input": "#839496",
-        "ring": "#d33682",
-        "sidebar": "#fdf6e3",
-        "sidebar-foreground": "#073642",
-        "sidebar-primary": "#d33682",
-        "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#228178",
-        "sidebar-accent-foreground": "#ffffff",
-        "sidebar-border": "#839496",
-        "sidebar-ring": "#d33682"
+      "style": {
+        "radius": "0.5rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "Inter, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          },
+          "dark": {
+            "2xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "xs": "0px 4px 8px -1px hsl(0 0% 0% / 0.05)",
+            "sm": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10)",
+            "md": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10)",
+            "lg": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10)",
+            "xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10)",
+            "2xl": "0px 4px 8px -1px hsl(0 0% 0% / 0.25)"
+          }
+        }
       },
-      "contrast": {
-        "text": 12.05,
-        "muted": 12.05,
-        "button": 4.55
-      }
-    },
-    {
-      "id": "catppuccin",
-      "name": "拿铁",
-      "en": "Catppuccin Latte",
-      "group": "活泼",
-      "fit": "浅灰底、亮紫主色；喜欢程序员编辑器配色的",
-      "dark": false,
-      "source": {
-        "from": "tweakcn",
-        "preset": "catppuccin",
-        "mode": "light",
-        "label": "Catppuccin",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
-      },
-      "adjusted": [
-        "accent #04a5e5→#047eb3",
-        "sidebar-accent #04a5e5→#047eb3",
-        "muted-foreground #6c6f85→#6a6d82",
-        "muted-foreground #6a6d82→#5e6170"
-      ],
-      "tokens": {
-        "background": "#eff1f5",
-        "foreground": "#4c4f69",
+      "light": {
+        "background": "#f8fafc",
+        "foreground": "#1e293b",
         "card": "#ffffff",
-        "card-foreground": "#4c4f69",
-        "popover": "#ccd0da",
-        "popover-foreground": "#4c4f69",
-        "primary": "#8839ef",
+        "card-foreground": "#1e293b",
+        "popover": "#ffffff",
+        "popover-foreground": "#1e293b",
+        "primary": "#5e61f1",
         "primary-foreground": "#ffffff",
-        "secondary": "#ccd0da",
-        "secondary-foreground": "#4c4f69",
-        "muted": "#dce0e8",
-        "muted-foreground": "#5e6170",
-        "accent": "#047eb3",
-        "accent-foreground": "#ffffff",
-        "border": "#bcc0cc",
-        "input": "#ccd0da",
-        "ring": "#8839ef",
-        "sidebar": "#e6e9ef",
-        "sidebar-foreground": "#4c4f69",
-        "sidebar-primary": "#8839ef",
+        "secondary": "#e5e7eb",
+        "secondary-foreground": "#374151",
+        "muted": "#f3f4f6",
+        "muted-foreground": "#69707d",
+        "accent": "#e0e7ff",
+        "accent-foreground": "#374151",
+        "border": "#d1d5db",
+        "input": "#d1d5db",
+        "ring": "#5e61f1",
+        "sidebar": "#f3f4f6",
+        "sidebar-foreground": "#1e293b",
+        "sidebar-primary": "#5e61f1",
         "sidebar-primary-foreground": "#ffffff",
-        "sidebar-accent": "#047eb3",
-        "sidebar-accent-foreground": "#ffffff",
-        "sidebar-border": "#bcc0cc",
-        "sidebar-ring": "#8839ef"
+        "sidebar-accent": "#e0e7ff",
+        "sidebar-accent-foreground": "#374151",
+        "sidebar-border": "#d1d5db",
+        "sidebar-ring": "#5e61f1"
       },
-      "contrast": {
-        "text": 7.06,
-        "muted": 5.43,
-        "button": 5.41
+      "dark": {
+        "background": "#0f172a",
+        "foreground": "#e2e8f0",
+        "card": "#1e293b",
+        "card-foreground": "#e2e8f0",
+        "popover": "#1e293b",
+        "popover-foreground": "#e2e8f0",
+        "primary": "#818cf8",
+        "primary-foreground": "#0f172a",
+        "secondary": "#2d3748",
+        "secondary-foreground": "#d1d5db",
+        "muted": "#152032",
+        "muted-foreground": "#9ca3af",
+        "accent": "#374151",
+        "accent-foreground": "#d1d5db",
+        "border": "#4b5563",
+        "input": "#4b5563",
+        "ring": "#818cf8",
+        "sidebar": "#1e293b",
+        "sidebar-foreground": "#e2e8f0",
+        "sidebar-primary": "#818cf8",
+        "sidebar-primary-foreground": "#0f172a",
+        "sidebar-accent": "#374151",
+        "sidebar-accent-foreground": "#d1d5db",
+        "sidebar-border": "#4b5563",
+        "sidebar-ring": "#818cf8"
       }
     },
     {
-      "id": "night",
-      "name": "夜墨",
-      "en": "Night",
-      "group": "深色",
-      "fit": "深墨绿；晚上用得多、长时间看屏幕的",
-      "dark": true,
-      "source": {
-        "from": "boss-workbench",
-        "note": "本项目原有配色"
-      },
-      "tokens": {
-        "background": "#131a17",
-        "foreground": "#e3ebe4",
-        "card": "#1b2420",
-        "card-foreground": "#e3ebe4",
-        "popover": "#1f2a25",
-        "popover-foreground": "#e3ebe4",
-        "primary": "#5fae8c",
-        "primary-foreground": "#0f1714",
-        "secondary": "#24302b",
-        "secondary-foreground": "#e3ebe4",
-        "muted": "#222c27",
-        "muted-foreground": "#9faea3",
-        "accent": "#23362d",
-        "accent-foreground": "#bfe3cf",
-        "border": "#2c3832",
-        "input": "#34413a",
-        "ring": "#5fae8c",
-        "sidebar": "#161f1b",
-        "sidebar-foreground": "#c9d4cc",
-        "sidebar-primary": "#5fae8c",
-        "sidebar-primary-foreground": "#0f1714",
-        "sidebar-accent": "#23302a",
-        "sidebar-accent-foreground": "#ffffff",
-        "sidebar-border": "#2c3832",
-        "sidebar-ring": "#5fae8c"
-      },
-      "contrast": {
-        "text": 14.54,
-        "muted": 7.63,
-        "button": 6.87
-      }
-    },
-    {
-      "id": "cosmic-night",
-      "name": "星空",
-      "en": "Cosmic Night",
-      "group": "深色",
-      "fit": "深蓝黑、亮紫主色；喜欢深色、偏科技感的",
-      "dark": true,
+      "id": "mocha-mousse",
+      "name": "Mocha Mousse",
       "source": {
         "from": "tweakcn",
-        "preset": "cosmic-night",
-        "mode": "dark",
-        "label": "Cosmic Night",
-        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+        "preset": "mocha-mousse",
+        "label": "Mocha Mousse",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
       },
-      "tokens": {
-        "background": "#0f0f1a",
-        "foreground": "#e2e2f5",
-        "card": "#1a1a2e",
-        "card-foreground": "#e2e2f5",
-        "popover": "#1a1a2e",
-        "popover-foreground": "#e2e2f5",
-        "primary": "#a48fff",
-        "primary-foreground": "#0f0f1a",
-        "secondary": "#2d2b55",
-        "secondary-foreground": "#c4c2ff",
-        "muted": "#222244",
-        "muted-foreground": "#a0a0c0",
-        "accent": "#303060",
-        "accent-foreground": "#e2e2f5",
-        "border": "#303052",
-        "input": "#303052",
-        "ring": "#a48fff",
-        "sidebar": "#1a1a2e",
-        "sidebar-foreground": "#e2e2f5",
-        "sidebar-primary": "#a48fff",
-        "sidebar-primary-foreground": "#0f0f1a",
-        "sidebar-accent": "#303060",
-        "sidebar-accent-foreground": "#e2e2f5",
-        "sidebar-border": "#303052",
-        "sidebar-ring": "#a48fff"
+      "adjusted": [
+        "浅色 primary #a37764→#966b58",
+        "浅色 secondary #baab92→#847555",
+        "浅色 sidebar-accent #c39e88→#9c6b55",
+        "浅色 muted-foreground #8a655a→#876358",
+        "浅色 muted-foreground #876358→#6c5146",
+        "深色 secondary-foreground #f1f0e5→#f3f2e8",
+        "深色 muted-foreground #c5aa9b→#cbb3a4",
+        "深色 accent #baab92→#78694d（正文写在它上面）",
+        "深色 accent-foreground #2d2521→#f1f0e5"
+      ],
+      "style": {
+        "radius": "0.5rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "DM Sans, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "2px 2px 0px 0px hsl(20 18% 51% / 0.06)",
+            "xs": "2px 2px 0px 0px hsl(20 18% 51% / 0.06)",
+            "sm": "2px 2px 0px 0px hsl(20 18% 51% / 0.11), 2px 1px 2px -1px hsl(20 18% 51% / 0.11)",
+            "md": "2px 2px 0px 0px hsl(20 18% 51% / 0.11), 2px 2px 4px -1px hsl(20 18% 51% / 0.11)",
+            "lg": "2px 2px 0px 0px hsl(20 18% 51% / 0.11), 2px 4px 6px -1px hsl(20 18% 51% / 0.11)",
+            "xl": "2px 2px 0px 0px hsl(20 18% 51% / 0.11), 2px 8px 10px -1px hsl(20 18% 51% / 0.11)",
+            "2xl": "2px 2px 0px 0px hsl(20 18% 51% / 0.28)"
+          },
+          "dark": {
+            "2xs": "2px 2px 0px 0px hsl(20 18% 30% / 0.06)",
+            "xs": "2px 2px 0px 0px hsl(20 18% 30% / 0.06)",
+            "sm": "2px 2px 0px 0px hsl(20 18% 30% / 0.11), 2px 1px 2px -1px hsl(20 18% 30% / 0.11)",
+            "md": "2px 2px 0px 0px hsl(20 18% 30% / 0.11), 2px 2px 4px -1px hsl(20 18% 30% / 0.11)",
+            "lg": "2px 2px 0px 0px hsl(20 18% 30% / 0.11), 2px 4px 6px -1px hsl(20 18% 30% / 0.11)",
+            "xl": "2px 2px 0px 0px hsl(20 18% 30% / 0.11), 2px 8px 10px -1px hsl(20 18% 30% / 0.11)",
+            "2xl": "2px 2px 0px 0px hsl(20 18% 30% / 0.28)"
+          }
+        }
       },
-      "contrast": {
-        "text": 14.89,
-        "muted": 7.51,
-        "button": 7.21
+      "light": {
+        "background": "#f1f0e5",
+        "foreground": "#56453f",
+        "card": "#f1f0e5",
+        "card-foreground": "#56453f",
+        "popover": "#ffffff",
+        "popover-foreground": "#56453f",
+        "primary": "#966b58",
+        "primary-foreground": "#ffffff",
+        "secondary": "#847555",
+        "secondary-foreground": "#ffffff",
+        "muted": "#e4c7b8",
+        "muted-foreground": "#6c5146",
+        "accent": "#e4c7b8",
+        "accent-foreground": "#56453f",
+        "border": "#baab92",
+        "input": "#baab92",
+        "ring": "#966b58",
+        "sidebar": "#ebd6cb",
+        "sidebar-foreground": "#56453f",
+        "sidebar-primary": "#966b58",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#9c6b55",
+        "sidebar-accent-foreground": "#ffffff",
+        "sidebar-border": "#a28777",
+        "sidebar-ring": "#966b58"
+      },
+      "dark": {
+        "background": "#2d2521",
+        "foreground": "#f1f0e5",
+        "card": "#3c332e",
+        "card-foreground": "#f1f0e5",
+        "popover": "#3c332e",
+        "popover-foreground": "#f1f0e5",
+        "primary": "#c39e88",
+        "primary-foreground": "#2d2521",
+        "secondary": "#8a655a",
+        "secondary-foreground": "#f3f2e8",
+        "muted": "#56453f",
+        "muted-foreground": "#cbb3a4",
+        "accent": "#78694d",
+        "accent-foreground": "#f1f0e5",
+        "border": "#56453f",
+        "input": "#56453f",
+        "ring": "#c39e88",
+        "sidebar": "#1f1a17",
+        "sidebar-foreground": "#f1f0e5",
+        "sidebar-primary": "#c39e88",
+        "sidebar-primary-foreground": "#1f1a17",
+        "sidebar-accent": "#baab92",
+        "sidebar-accent-foreground": "#1f1a17",
+        "sidebar-border": "#56453f",
+        "sidebar-ring": "#c39e88"
+      }
+    },
+    {
+      "id": "vintage-paper",
+      "name": "Vintage Paper",
+      "source": {
+        "from": "tweakcn",
+        "preset": "vintage-paper",
+        "label": "Vintage Paper",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
+      },
+      "adjusted": [
+        "浅色 primary #a67c52→#976d48",
+        "浅色 muted-foreground #7d6b56→#746250"
+      ],
+      "style": {
+        "radius": "0.25rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "serif",
+        "fontFrom": "Libre Baskerville, serif",
+        "shadow": {
+          "light": {
+            "2xs": "2px 3px 5px 0px hsl(30 14% 20% / 0.06)",
+            "xs": "2px 3px 5px 0px hsl(30 14% 20% / 0.06)",
+            "sm": "2px 3px 5px 0px hsl(30 14% 20% / 0.12), 2px 1px 2px -1px hsl(30 14% 20% / 0.12)",
+            "md": "2px 3px 5px 0px hsl(30 14% 20% / 0.12), 2px 2px 4px -1px hsl(30 14% 20% / 0.12)",
+            "lg": "2px 3px 5px 0px hsl(30 14% 20% / 0.12), 2px 4px 6px -1px hsl(30 14% 20% / 0.12)",
+            "xl": "2px 3px 5px 0px hsl(30 14% 20% / 0.12), 2px 8px 10px -1px hsl(30 14% 20% / 0.12)",
+            "2xl": "2px 3px 5px 0px hsl(30 14% 20% / 0.30)"
+          },
+          "dark": {
+            "2xs": "2px 3px 5px 0px hsl(0 0% 0% / 0.06)",
+            "xs": "2px 3px 5px 0px hsl(0 0% 0% / 0.06)",
+            "sm": "2px 3px 5px 0px hsl(0 0% 0% / 0.12), 2px 1px 2px -1px hsl(0 0% 0% / 0.12)",
+            "md": "2px 3px 5px 0px hsl(0 0% 0% / 0.12), 2px 2px 4px -1px hsl(0 0% 0% / 0.12)",
+            "lg": "2px 3px 5px 0px hsl(0 0% 0% / 0.12), 2px 4px 6px -1px hsl(0 0% 0% / 0.12)",
+            "xl": "2px 3px 5px 0px hsl(0 0% 0% / 0.12), 2px 8px 10px -1px hsl(0 0% 0% / 0.12)",
+            "2xl": "2px 3px 5px 0px hsl(0 0% 0% / 0.30)"
+          }
+        }
+      },
+      "light": {
+        "background": "#f5f1e6",
+        "foreground": "#4a3f35",
+        "card": "#fffcf5",
+        "card-foreground": "#4a3f35",
+        "popover": "#fffcf5",
+        "popover-foreground": "#4a3f35",
+        "primary": "#976d48",
+        "primary-foreground": "#ffffff",
+        "secondary": "#e2d8c3",
+        "secondary-foreground": "#5c4d3f",
+        "muted": "#ece5d8",
+        "muted-foreground": "#746250",
+        "accent": "#d4c8aa",
+        "accent-foreground": "#4a3f35",
+        "border": "#dbd0ba",
+        "input": "#dbd0ba",
+        "ring": "#976d48",
+        "sidebar": "#ece5d8",
+        "sidebar-foreground": "#4a3f35",
+        "sidebar-primary": "#976d48",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#d4c8aa",
+        "sidebar-accent-foreground": "#4a3f35",
+        "sidebar-border": "#dbd0ba",
+        "sidebar-ring": "#976d48"
+      },
+      "dark": {
+        "background": "#2d2621",
+        "foreground": "#ece5d8",
+        "card": "#3a322c",
+        "card-foreground": "#ece5d8",
+        "popover": "#3a322c",
+        "popover-foreground": "#ece5d8",
+        "primary": "#c0a080",
+        "primary-foreground": "#2d2621",
+        "secondary": "#4a4039",
+        "secondary-foreground": "#ece5d8",
+        "muted": "#312b26",
+        "muted-foreground": "#c5bcac",
+        "accent": "#59493e",
+        "accent-foreground": "#ece5d8",
+        "border": "#4a4039",
+        "input": "#4a4039",
+        "ring": "#c0a080",
+        "sidebar": "#2d2621",
+        "sidebar-foreground": "#ece5d8",
+        "sidebar-primary": "#c0a080",
+        "sidebar-primary-foreground": "#2d2621",
+        "sidebar-accent": "#59493e",
+        "sidebar-accent-foreground": "#ece5d8",
+        "sidebar-border": "#4a4039",
+        "sidebar-ring": "#c0a080"
+      }
+    },
+    {
+      "id": "soft-pop",
+      "name": "Soft Pop",
+      "source": {
+        "from": "tweakcn",
+        "preset": "soft-pop",
+        "label": "Soft Pop",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
+      },
+      "adjusted": [
+        "浅色 secondary #14b8a6→#0e817a",
+        "深色 accent #fcd34d→#926f03（正文写在它上面）",
+        "深色 accent-foreground #000000→#ffffff"
+      ],
+      "style": {
+        "radius": "1rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "sans",
+        "fontFrom": "DM Sans, sans-serif",
+        "shadow": {
+          "light": {
+            "2xs": "0px 0px 0px 0px hsl(0 0% 10% / 0.03)",
+            "xs": "0px 0px 0px 0px hsl(0 0% 10% / 0.03)",
+            "sm": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 1px 2px -1px hsl(0 0% 10% / 0.05)",
+            "md": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 2px 4px -1px hsl(0 0% 10% / 0.05)",
+            "lg": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 4px 6px -1px hsl(0 0% 10% / 0.05)",
+            "xl": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 8px 10px -1px hsl(0 0% 10% / 0.05)",
+            "2xl": "0px 0px 0px 0px hsl(0 0% 10% / 0.13)"
+          },
+          "dark": {
+            "2xs": "0px 0px 0px 0px hsl(0 0% 10% / 0.03)",
+            "xs": "0px 0px 0px 0px hsl(0 0% 10% / 0.03)",
+            "sm": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 1px 2px -1px hsl(0 0% 10% / 0.05)",
+            "md": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 2px 4px -1px hsl(0 0% 10% / 0.05)",
+            "lg": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 4px 6px -1px hsl(0 0% 10% / 0.05)",
+            "xl": "0px 0px 0px 0px hsl(0 0% 10% / 0.05), 0px 8px 10px -1px hsl(0 0% 10% / 0.05)",
+            "2xl": "0px 0px 0px 0px hsl(0 0% 10% / 0.13)"
+          }
+        }
+      },
+      "light": {
+        "background": "#f7f9f3",
+        "foreground": "#000000",
+        "card": "#ffffff",
+        "card-foreground": "#000000",
+        "popover": "#ffffff",
+        "popover-foreground": "#000000",
+        "primary": "#4f46e5",
+        "primary-foreground": "#ffffff",
+        "secondary": "#0e817a",
+        "secondary-foreground": "#ffffff",
+        "muted": "#f0f0f0",
+        "muted-foreground": "#333333",
+        "accent": "#f59e0b",
+        "accent-foreground": "#000000",
+        "border": "#000000",
+        "input": "#737373",
+        "ring": "#a5b4fc",
+        "sidebar": "#f7f9f3",
+        "sidebar-foreground": "#000000",
+        "sidebar-primary": "#4f46e5",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#f59e0b",
+        "sidebar-accent-foreground": "#000000",
+        "sidebar-border": "#000000",
+        "sidebar-ring": "#a5b4fc"
+      },
+      "dark": {
+        "background": "#000000",
+        "foreground": "#ffffff",
+        "card": "#1a212b",
+        "card-foreground": "#ffffff",
+        "popover": "#1a212b",
+        "popover-foreground": "#ffffff",
+        "primary": "#818cf8",
+        "primary-foreground": "#000000",
+        "secondary": "#2dd4bf",
+        "secondary-foreground": "#000000",
+        "muted": "#333333",
+        "muted-foreground": "#cccccc",
+        "accent": "#926f03",
+        "accent-foreground": "#ffffff",
+        "border": "#545454",
+        "input": "#ffffff",
+        "ring": "#818cf8",
+        "sidebar": "#000000",
+        "sidebar-foreground": "#ffffff",
+        "sidebar-primary": "#818cf8",
+        "sidebar-primary-foreground": "#000000",
+        "sidebar-accent": "#fcd34d",
+        "sidebar-accent-foreground": "#000000",
+        "sidebar-border": "#ffffff",
+        "sidebar-ring": "#818cf8"
+      }
+    },
+    {
+      "id": "mono",
+      "name": "Mono",
+      "source": {
+        "from": "tweakcn",
+        "preset": "mono",
+        "label": "Mono",
+        "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+        "file": "utils/theme-presets.ts"
+      },
+      "adjusted": [
+        "浅色 muted-foreground #717171→#6e6e6e"
+      ],
+      "style": {
+        "radius": "0rem",
+        "spacing": "0.25rem",
+        "tracking": "0em",
+        "font": "mono",
+        "fontFrom": "Geist Mono, monospace",
+        "shadow": {
+          "light": {
+            "2xs": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)",
+            "xs": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)",
+            "sm": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 1px 2px -1px hsl(0 0% 0% / 0.00)",
+            "md": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 2px 4px -1px hsl(0 0% 0% / 0.00)",
+            "lg": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 4px 6px -1px hsl(0 0% 0% / 0.00)",
+            "xl": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 8px 10px -1px hsl(0 0% 0% / 0.00)",
+            "2xl": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)"
+          },
+          "dark": {
+            "2xs": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)",
+            "xs": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)",
+            "sm": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 1px 2px -1px hsl(0 0% 0% / 0.00)",
+            "md": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 2px 4px -1px hsl(0 0% 0% / 0.00)",
+            "lg": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 4px 6px -1px hsl(0 0% 0% / 0.00)",
+            "xl": "0px 1px 0px 0px hsl(0 0% 0% / 0.00), 0px 8px 10px -1px hsl(0 0% 0% / 0.00)",
+            "2xl": "0px 1px 0px 0px hsl(0 0% 0% / 0.00)"
+          }
+        }
+      },
+      "light": {
+        "background": "#ffffff",
+        "foreground": "#0a0a0a",
+        "card": "#ffffff",
+        "card-foreground": "#0a0a0a",
+        "popover": "#ffffff",
+        "popover-foreground": "#0a0a0a",
+        "primary": "#737373",
+        "primary-foreground": "#fafafa",
+        "secondary": "#f5f5f5",
+        "secondary-foreground": "#171717",
+        "muted": "#f5f5f5",
+        "muted-foreground": "#6e6e6e",
+        "accent": "#f5f5f5",
+        "accent-foreground": "#171717",
+        "border": "#e5e5e5",
+        "input": "#e5e5e5",
+        "ring": "#a1a1a1",
+        "sidebar": "#fafafa",
+        "sidebar-foreground": "#0a0a0a",
+        "sidebar-primary": "#171717",
+        "sidebar-primary-foreground": "#fafafa",
+        "sidebar-accent": "#f5f5f5",
+        "sidebar-accent-foreground": "#171717",
+        "sidebar-border": "#e5e5e5",
+        "sidebar-ring": "#a1a1a1"
+      },
+      "dark": {
+        "background": "#0a0a0a",
+        "foreground": "#fafafa",
+        "card": "#191919",
+        "card-foreground": "#fafafa",
+        "popover": "#262626",
+        "popover-foreground": "#fafafa",
+        "primary": "#737373",
+        "primary-foreground": "#fafafa",
+        "secondary": "#262626",
+        "secondary-foreground": "#fafafa",
+        "muted": "#262626",
+        "muted-foreground": "#a1a1a1",
+        "accent": "#404040",
+        "accent-foreground": "#fafafa",
+        "border": "#383838",
+        "input": "#525252",
+        "ring": "#737373",
+        "sidebar": "#171717",
+        "sidebar-foreground": "#fafafa",
+        "sidebar-primary": "#fafafa",
+        "sidebar-primary-foreground": "#171717",
+        "sidebar-accent": "#262626",
+        "sidebar-accent-foreground": "#fafafa",
+        "sidebar-border": "#ffffff",
+        "sidebar-ring": "#525252"
       }
     }
   ]

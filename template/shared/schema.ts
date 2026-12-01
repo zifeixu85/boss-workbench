@@ -1,6 +1,6 @@
 // 前后端共用的字段定义。网页表单、本地接口、Codex 命令行都按这里校验。
 import { z } from 'zod'
-import { THEME_IDS, isThemeId, normalizeTheme } from './theme-presets.ts'
+import { APPEARANCES, THEME_IDS, isThemeId, normalizeTheme } from './theme-presets.ts'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD')
 const dateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/, '时间格式应为 YYYY-MM-DD 或 YYYY-MM-DDTHH:mm')
@@ -154,6 +154,8 @@ const themeField = z.string().trim().refine(isThemeId, `配色写 ${THEME_IDS.jo
 export const settingsInput = z.object({
   nav_mode: z.enum(['simple', 'complex', 'dual', 'top']).optional(),
   theme: themeField.optional(),
+  /** 浅色、深色还是跟随系统（2026-12-01）：和选哪套配色分开，任何一套都能切深色。没设过 = 浅色 */
+  appearance: z.enum(APPEARANCES).optional(),
   mobile_nav: z.enum(['tabs', 'drawer']).optional(),
   owner: z.string().trim().max(20).optional(),
   business: z.string().trim().max(40).optional(),

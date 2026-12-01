@@ -5,7 +5,7 @@
 import { all, get, run, uid, nowIso, logChange, params } from '../db.ts'
 import { demoDate } from '../clock.ts'
 import { inboxInput, settingsInput } from '../../shared/schema.ts'
-import { normalizeTheme } from '../../shared/theme-presets.ts'
+import { legacyAppearance, normalizeAppearance, normalizeTheme } from '../../shared/theme-presets.ts'
 import { type Actor, NotFound, today, addDays, daysBetween, dayOf } from './common.ts'
 import { listClients, escapeLike } from './clients.ts'
 import { identity } from './identity.ts'
@@ -164,7 +164,9 @@ export function getSettings() {
   const id = identity()
   return {
     nav_mode: (s.nav_mode as 'simple' | 'complex' | 'dual' | 'top') ?? 'dual',
-    theme: normalizeTheme(s.theme), // 以前存的旧编号（wood、navy、mono）照样能用
+    theme: normalizeTheme(s.theme), // 以前存的旧编号照样能用（换成相近的一套）
+    // 浅色 / 深色：没设过时看旧编号（以前选了“夜墨”的 = 松石 + 深色），再没有就是浅色
+    appearance: normalizeAppearance(s.appearance ?? legacyAppearance(s.theme)),
     mobile_nav: (s.mobile_nav as 'tabs' | 'drawer') ?? 'tabs',
     owner: id.owner, business: s.business || '我的工作台',
     // 店名（没设置时是中性说法，见 services/identity.ts）
@@ -192,7 +194,10 @@ function moduleSettings(stored: Record<string, string>) {
   return MODULE_SETTINGS.filter((d) => on.includes(d.module)).map((d) => ({ ...d, value: stored[d.key] ?? '' }))
 }
 export function saveSettings(input: unknown, actor: Actor) {
-  const { module_settings: extra, ...data } = settingsInput.parse(input)
+  const { module_settings: extra, ...parsed } = settingsInput.parse(input)
+  // 用旧编号选了一套带深色的（night、cosmic-night）又没另说明暗：一起换成深色
+  const rawTheme = (input as { theme?: unknown } | null)?.theme
+  const data = { ...parsed, appearance: parsed.appearance ?? legacyAppearance(rawTheme) }
   const extraNames: string[] = []
   // 模块的设置项：只收登记过的 key，长度按登记的；写空 = 清掉（模块自己决定空着时用什么）
   for (const [key, value] of Object.entries(extra ?? {})) {
@@ -210,7 +215,7 @@ export function saveSettings(input: unknown, actor: Actor) {
     run('INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = :value', { key, value })
   }
   const NAMES: Record<string, string> = {
-    nav_mode: '电脑导航', theme: '配色', mobile_nav: '手机导航', owner: '称呼', business: '工作台名称（店名）', kb_name: '“知识库”页的名字', home: '首页重点卡', assistant_on: 'AI 助手开关', assistant_engine: 'AI 助手的方式（一问一答 / 常驻对话）', edit_mode: '只改内容 / 放开改',
+    nav_mode: '电脑导航', theme: '配色', appearance: '浅色 / 深色', mobile_nav: '手机导航', owner: '称呼', business: '工作台名称（店名）', kb_name: '“知识库”页的名字', home: '首页重点卡', assistant_on: 'AI 助手开关', assistant_engine: 'AI 助手的方式（一问一答 / 常驻对话）', edit_mode: '只改内容 / 放开改',
     remind_on: '提醒开关', notify_at: '每天看汇总的时间', quiet_start: '免打扰时段', quiet_end: '免打扰时段', remind_demo_system: '演示时弹不弹系统通知',
   }
   const changed = [...new Set([...Object.entries(data).filter(([, v]) => v !== undefined).filter(([k]) => k !== 'edit_mode').map(([k]) => NAMES[k] ?? k), ...extraNames])]

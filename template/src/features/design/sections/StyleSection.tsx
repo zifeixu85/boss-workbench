@@ -51,7 +51,7 @@ function ThemeCard({ theme, tokens, active, saved, onPreview }: {
           <Eye />{active ? '正在看' : '预览'}
         </Button>
       </div>
-      <p className="mt-1.5 px-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{theme.note}。适合：{theme.fit}。</p>
+      <p className="mt-1.5 px-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{theme.note}；{theme.fit}。</p>
     </div>
   )
 }

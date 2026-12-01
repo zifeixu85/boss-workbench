@@ -45,7 +45,8 @@ export type Theme = import('@shared/theme-presets').ThemeId
 /** 装进来的模块登记的一个设置项（module.json 的 settings）和现在存的值（空 = 没设） */
 export type ModuleSetting = { module: string; key: string; label: string; hint?: string; placeholder?: string; max: number; value: string }
 /** owner 称呼、business 工作台名称（也当店名）；shop 是服务端按设置算好的店名（没设置时是“我的店”）；module_settings 是开着的模块登记的设置项 */
-export type Settings = { nav_mode: NavMode; theme: Theme; mobile_nav: 'tabs' | 'drawer'; owner: string; business: string; shop: string; module_settings?: ModuleSetting[]; kb?: string; kb_name?: string; today?: string; demo?: boolean; reminders?: RemindSettings
+export type Appearance = import('@shared/theme-presets').Appearance
+export type Settings = { nav_mode: NavMode; theme: Theme; appearance?: Appearance; mobile_nav: 'tabs' | 'drawer'; owner: string; business: string; shop: string; module_settings?: ModuleSetting[]; kb?: string; kb_name?: string; today?: string; demo?: boolean; reminders?: RemindSettings
   /** 打开着的模块 id（shared/modules.ts）；老服务没有这个字段 = 全部打开 */
   modules?: string[]
   /** 今日页重点卡的设置原值（逗号隔开；空 = 默认） */
