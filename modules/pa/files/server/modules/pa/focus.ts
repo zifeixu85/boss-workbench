@@ -39,7 +39,8 @@ export function focusList(name: string) {
   if (!cls) throw new NotFound(`知识库档案的“我关注的”表里没有“${name}”这一类${problems.length ? `（${problems[0]}）` : ''}`)
   const { objects, problems: more } = objectsOf(cls)
   const sessions = listSessions({ days: 90 })
-  const items = objects.map((o) => summary(cls, o, sessions))
+  const usage = cls.name === '项目' ? new Map(scopedUsage().projects.map((p) => [p.key, p.usage])) : null
+  const items = objects.map((o) => ({ ...summary(cls, o, sessions), ...(usage ? { token_usage: usage.get(o.path) } : {}) }))
   const counts: Record<string, number> = {}
   for (const o of items) counts[o.status || '没写状态'] = (counts[o.status || '没写状态'] ?? 0) + 1
   // 按阶段数（不分阶段的类没有这一项）：三个阶段、未归类、没标

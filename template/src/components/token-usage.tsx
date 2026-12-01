@@ -14,3 +14,14 @@ export function TokenUsageView({ usage, compact = false }: { usage: TokenUsage; 
     {!compact && <span className="text-xs leading-relaxed text-muted-foreground">{usage.note}</span>}
   </span>
 }
+
+/** 列表 / 项目卡片只显示累计和最近 7 天，趋势留在详情。 */
+export function TokenUsageSummary({ usage, inline = false }: { usage?: TokenUsage; inline?: boolean }) {
+  if (!usage?.sessions) return <span className="text-muted-foreground" aria-label="尚无可归属的用量记录">—</span>
+  return <span className={inline ? 'flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs' : 'grid gap-1 text-right'} aria-label="Token 消耗" title={usage.note}>
+    {usage.sources.filter((s) => s.total > 0).map((s) => <span key={s.tool} className={inline ? 'flex flex-wrap items-baseline gap-x-2 gap-y-1' : 'grid gap-0.5'}>
+      <span className="num whitespace-nowrap"><span className="text-xs text-muted-foreground">{s.name} </span>累计 {num(s.total)} Token</span>
+      <span className="num whitespace-nowrap text-xs text-muted-foreground">最近 7 天 {num(s.d7)}</span>
+    </span>)}
+  </span>
+}

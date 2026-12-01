@@ -122,3 +122,8 @@ test('全新虚构实例也可直接灌入 v2，拒绝未知版本且同版不�
  const dbfile=join(fresh,'工作台/数据/workbench.db'),before=digest(dbfile);assert.match(ok(call(args)),/未重复写入/);assert.equal(digest(dbfile),before)
  writeFileSync(path,JSON.stringify({...manifest,version:'unexpected'}));assert.notEqual(call(args).status,0);assert.equal(digest(dbfile),before)
 })
+
+test('项目列表两入口用同一归属，合计含已完成项目，无归属显示空而非猜标题', () => {
+  const source = `import assert from 'node:assert/strict';import {open,run} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();const {listProjects}=await import('./server/services/projects.ts');const {focusList}=await import('./server/modules/pa/focus.ts');const {sumTokenUsage}=await import('./shared/token-usage.ts');const focus=focusList('项目');const list=listProjects();assert.equal(focus.items.length,10);for(const p of list){const f=focus.items.find(f=>f.path===p.kb_path);assert.deepEqual(p.token_usage,f.token_usage);assert.ok(p.token_usage.sessions>0)}assert.deepEqual(sumTokenUsage(list.map(p=>p.token_usage)),sumTokenUsage(focus.items.map(p=>p.token_usage)));const before=sumTokenUsage(list.map(p=>p.token_usage));run('UPDATE projects SET kb_path=NULL WHERE id=:id',{id:list[0].id});const unlinked=listProjects().find(p=>p.id===list[0].id);assert.equal(unlinked.token_usage,undefined);assert.ok(before.sessions>0);console.log('两入口、精确关联与合计通过')`
+  ok(call(['--input-type=module','-e',source]))
+})

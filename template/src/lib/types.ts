@@ -14,6 +14,7 @@ export type Deal = { id: string; client_id: string; title: string; stage: string
 export type Risk = { level: '高' | '中'; text: string }
 export type Milestone = { id: string; project_id: string; date: string; title: string; status: '未开始' | '进行中' | '完成' | '延期'; note: string | null; sort: number }
 export type Project = {
+  token_usage?: import('@shared/token-usage').TokenUsage
   id: string; name: string; client_id: string | null; client_name: string | null; stage: string; contract: number | null
   next_step: string | null; waiting_on: string | null; due: string | null; risk: string | null; updated_at: string; outstanding: number; risks: Risk[]
   owner: string | null; goal: string | null; budget: number | null; kb_path: string | null

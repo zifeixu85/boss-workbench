@@ -1,4 +1,4 @@
-import { sessionUsage } from './scoped-usage.ts'
+import { scopedUsage, sessionUsage } from './scoped-usage.ts'
 import { objectKnowledge } from './object-knowledge.ts'
 // 今日页用的三张卡、“总助的话”、菜单和角标。只查数据库、读几个小文件，不在这里扫对话记录（今日概况每次打开都要算，要快）。
 import type { ModuleHooks } from '../../module-types.ts'
@@ -59,6 +59,7 @@ const TAKES_OVER: Record<string, string> = { 项目: 'projects', 客户: 'client
 
 export const paHooks: ModuleHooks = {
   sessionTokenUsage: sessionUsage,
+  projectTokenUsage: (paths) => Object.fromEntries(scopedUsage().projects.filter((p) => paths.includes(p.key)).map((p) => [p.key, p.usage])),
   objectKnowledge,
   // 对话栏里能叫的助理（约定 11.11）
   assistantPersonas: () => personaList(),

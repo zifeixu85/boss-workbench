@@ -5,6 +5,7 @@ export type FocusClass = { name: string; folder: string; statuses: string[]; fie
   stageOf?: Record<string, string>; statusField?: string }
 export type Field = { key: string; value: string }
 export type ObjectRow = {
+  token_usage?: TokenUsage
   path: string; name: string; status: string; stage: string | null; status_known: boolean; updated: string; confirm: string; privacy: string
   fields: Field[]; now: string; missing: string[]; warnings: string[]; type_mismatch: boolean; sessions: number; unread: number; last_at: string | null
 }

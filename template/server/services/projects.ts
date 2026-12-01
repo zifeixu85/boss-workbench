@@ -2,6 +2,9 @@
 import { all, get, run, uid, nowIso, logChange, params } from '../db.ts'
 import { projectInput, MILESTONE_STATUS } from '../../shared/schema.ts'
 import { type Actor, NotFound, BadRequest, today, daysBetween, dayOf, setClause, onlyGiven } from './common.ts'
+import { moduleHooks } from '../module-hooks.ts'
+import { isOn } from './modules.ts'
+import type { TokenUsage } from '../../shared/token-usage.ts'
 import { findDoc } from './kb.ts'
 
 export type Risk = { level: '高' | '中'; text: string }
@@ -47,10 +50,16 @@ const milestonesOf = (pid: string) => all<Milestone>('SELECT * FROM project_mile
 
 export function listProjects() {
   const t = today()
-  return all<ProjectRow>(`${SQL} ORDER BY CASE p.stage WHEN '已完成' THEN 1 WHEN '暂停' THEN 2 ELSE 0 END, COALESCE(p.due,'9999')`).map((p) => {
+  const rows = all<ProjectRow>(`${SQL} ORDER BY CASE p.stage WHEN '已完成' THEN 1 WHEN '暂停' THEN 2 ELSE 0 END, COALESCE(p.due,'9999')`)
+  const paths = [...new Set(rows.flatMap((p) => p.kb_path ? [p.kb_path] : []))]
+  let usage: Record<string, TokenUsage> = {}
+  for (const m of moduleHooks()) if (isOn(m.module) && m.hooks.projectTokenUsage) {
+    try { usage = { ...usage, ...m.hooks.projectTokenUsage(paths) } } catch { /* 用量不可用时留空，不影响项目列表 */ }
+  }
+  return rows.map((p) => {
     const miles = milestonesOf(p.id)
     const next = miles.find((m) => m.status !== '完成') ?? null
-    return { ...p, risks: projectRisks(p, miles, t), milestones: miles, next_milestone: next, milestones_done: miles.filter((m) => m.status === '完成').length }
+    return { ...p, token_usage: p.kb_path ? usage[p.kb_path] : undefined, risks: projectRisks(p, miles, t), milestones: miles, next_milestone: next, milestones_done: miles.filter((m) => m.status === '完成').length }
   })
 }
 

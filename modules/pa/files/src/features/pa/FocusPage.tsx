@@ -1,3 +1,5 @@
+import { TokenUsageSummary } from '@/components/token-usage'
+import { sumTokenUsage, usageTotal } from '@shared/token-usage'
 import { KbInline } from '@/components/kb-inline'
 // “我关注的”里的一页：知识库档案里有几类就出几页，都用这一个页面（/focus/<类名>）。
 // 列表：状态标签 + 知识库档案里“列表上显示”点到的两个字段；点一行在右侧抽屉看详情（地址栏 ?o=<路径>）。只读，不改知识库。
@@ -43,12 +45,18 @@ export default function FocusPage() {
   const stages = data.stages
   // 不分阶段的类（案例）：页签按知识库档案里写的可选值排；对象上写了别的状态也列出来，最多 6 个
   const order = stages ? Object.keys(stages).filter((k) => stages[k]) : [...cls.statuses, ...Object.keys(data.counts).filter((s) => !cls.statuses.includes(s))].filter((s) => data.counts[s]).slice(0, 5)
-  const items = status === 'all' ? data.items : data.items.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
+  const items = status === 'all' ? [...data.items] : data.items.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
+  const usageSort = sp.get('sort')
+  if (usageSort === 'usage-desc' || usageSort === 'usage-asc') items.sort((a, b) => {
+    const av = usageTotal(a.token_usage), bv = usageTotal(b.token_usage)
+    return av < 0 ? (bv < 0 ? 0 : 1) : bv < 0 ? -1 : usageSort === 'usage-asc' ? av - bv : bv - av
+  })
   const byStage = stages ? Object.entries(cls.stageOf ?? {}).reduce<Record<string, string[]>>((m, [label, st]) => ({ ...m, [st]: [...(m[st] ?? []), label] }), {}) : null
   return (
     <>
       <PageHeader eyebrow="我关注的" title={cls.name} desc={`知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
-      <PageBody className="grid gap-4">
+      <PageBody className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+        {cls.name === '项目' && <Panel title="全部项目 AI 消耗"><TokenUsageSummary usage={sumTokenUsage(data.items.map((o) => o.token_usage))} inline /></Panel>}
         {!cls.confirmed && (
           <Alert><AlertTitle>这一类还没确认</AlertTitle><AlertDescription>“{cls.name}”是 AI 按你的资料提的分类，知识库档案里还标着待确认。看着对就在对话里说一声“{cls.name}这一类确认”。</AlertDescription></Alert>
         )}
@@ -61,6 +69,7 @@ export default function FocusPage() {
             <StickyTable>
                 <TableHeader><TableRow>
                   <TableHead>{cls.name}</TableHead><TableHead>状态</TableHead>
+                  {cls.name === '项目' && <TableHead className="text-right" aria-sort={usageSort === 'usage-asc' ? 'ascending' : usageSort === 'usage-desc' ? 'descending' : 'none'}><button className="whitespace-nowrap font-medium" onClick={() => set('sort', usageSort === 'usage-desc' ? 'usage-asc' : 'usage-desc')}>AI 消耗{usageSort === 'usage-desc' ? ' ↓' : usageSort === 'usage-asc' ? ' ↑' : ' ↕'}</button></TableHead>}
                   {cls.fields.map((f) => <TableHead key={f} className="hidden sm:table-cell">{f}</TableHead>)}
                   <TableHead className="hidden lg:table-cell">现在</TableHead><TableHead className="hidden md:table-cell">AI 对话</TableHead>
                 </TableRow></TableHeader>
@@ -76,6 +85,7 @@ export default function FocusPage() {
                         </span>
                       </TableCell>
                       <TableCell><ObjectStatus value={o.status} known={o.status_known} />{o.stage && o.stage !== o.status && <span className="ml-1.5 text-xs text-muted-foreground">{o.stage}</span>}</TableCell>
+                      {cls.name === '项目' && <TableCell className="num text-right"><TokenUsageSummary usage={o.token_usage} /></TableCell>}
                       {o.fields.map((f) => <TableCell key={f.key} className="hidden text-sm sm:table-cell">{f.value ? (isDate(f.value) ? shortDate(f.value) : f.value) : <span className="text-muted-foreground">—</span>}</TableCell>)}
                       <TableCell className="hidden max-w-[360px] truncate text-sm text-muted-foreground lg:table-cell"><KbInline text={o.now || '—'} basePath={o.path} /></TableCell>
                       <TableCell className="hidden text-sm md:table-cell">
