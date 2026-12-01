@@ -29,13 +29,14 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   )
   return (
     <EmbedContext.Provider value>
-      <div className="flex h-dvh min-w-0 flex-col bg-background">
-        <header className="flex h-10 shrink-0 items-center gap-1 border-b bg-background/95 px-1.5 backdrop-blur">
+      {/* 整页滚动（2026-12-01）：Codex 右边的窄面板里也让窗口本身滚，顶栏吸顶；以前 main 自己滚，鼠标在顶栏上滚轮不动 */}
+      <div className="flex min-h-dvh min-w-0 flex-col bg-background">
+        <header className="sticky top-0 z-30 flex h-10 shrink-0 items-center gap-1 border-b bg-background/95 px-1.5 backdrop-blur">
           <MobileMenuButton always overview={overview} business={business} footer={footer} />
           <span className="min-w-0 truncate text-[13px] text-muted-foreground">{page ? pageTrail(page) : business}</span>
           <div className="ml-auto shrink-0"><RecentChangesButton changes={overview?.changes} /></div>
         </header>
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-clip [--sticky-top:40px]">{children}</main>
       </div>
     </EmbedContext.Provider>
   )

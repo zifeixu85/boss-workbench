@@ -79,7 +79,7 @@ export function Panel({ title, desc, action, footer, children, className, bodyCl
           {action && <div className="max-w-full shrink-0">{action}</div>}
         </header>
       )}
-      <div data-slot="panel-body" tabIndex={0} aria-label={typeof title === 'string' ? `${title}内容` : '卡片内容'} className={cn('min-h-0 min-w-0 flex-auto overflow-auto overscroll-contain p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>*]:shrink-0', bodyClass)}>{children}</div>
+      <div data-slot="panel-body" tabIndex={0} aria-label={typeof title === 'string' ? `${title}内容` : '卡片内容'} className={cn('min-h-0 min-w-0 flex-auto overflow-auto p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>*]:shrink-0', bodyClass)}>{children}</div>
       {bottom && <footer data-slot="panel-footer" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-5 py-2">{bottom}</footer>}
     </section>
   )

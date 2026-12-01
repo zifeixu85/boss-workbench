@@ -118,7 +118,7 @@ function SideBar({ section, activeId, overview, collapsed, onToggle }: { section
     return next
   })
   return (
-    <aside className={cn('hidden min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-16 lg:w-[212px]')}>
+    <aside className={cn('sticky top-14 hidden h-[calc(100dvh-3.5rem)] min-h-0 shrink-0 flex-col self-start border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-16 lg:w-[212px]')}>
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label={`${section.label}的页面`}>
         {/* 宽栏：分组小标题 + 页面 */}
         <div className={collapsed ? 'hidden' : 'hidden lg:block'}>
@@ -158,8 +158,10 @@ export function DualShell({ live }: { live: LiveState }) {
   const business = settings?.business ?? '工作台'
   const todayCount = overview?.todos.today.length ?? 0
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-card/90 px-4 backdrop-blur-md md:gap-3 md:px-5">
+    // 整页滚动（2026-12-01）：以前是 h-dvh + main 自己滚，鼠标停在顶栏、左栏上滚轮页面不动；
+    // 现在窗口本身滚，顶栏、左栏吸顶，页面里要吸顶的东西用 --sticky-top 让出顶栏的高度
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-card/90 px-4 backdrop-blur-md md:gap-3 md:px-5">
         {settings?.mobile_nav === 'drawer' && <MobileMenuButton overview={overview} business={business} />}
         <Link to="/" aria-label="回到今日" className="mr-1 shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:mr-2"><span className="hidden xl:block"><Brand name={business} /></span><span className="xl:hidden"><Brand name={business} compact /></span></Link>
         <SectionTabs sections={top} current={section} overview={overview} />
@@ -174,10 +176,10 @@ export function DualShell({ live }: { live: LiveState }) {
           <span className="hidden md:inline-flex"><UserMenu settings={settings} compact /></span>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex flex-1">
         {hasSide && <SideBar key={section.key} section={section} activeId={page?.id} overview={overview} collapsed={collapsed} onToggle={toggle} />}
         {/* 分区只有一页、没有左栏时正文居中（2026-10-17） */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto"><PageCenterContext.Provider value={!hasSide}><div className={cn(!hasSide && 'mx-auto max-w-[1400px]')}><Outlet /></div></PageCenterContext.Provider></main>
+        <main className="min-w-0 flex-1 [--sticky-top:56px]"><PageCenterContext.Provider value={!hasSide}><div className={cn(!hasSide && 'mx-auto max-w-[1400px]')}><Outlet /></div></PageCenterContext.Provider></main>
       </div>
       {settings?.mobile_nav !== 'drawer' && <MobileTabs overview={overview} />}
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />

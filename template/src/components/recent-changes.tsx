@@ -21,7 +21,7 @@ export function RecentChangesCard({ changes, className, onNavigate, previewLimit
       <h2 className="text-[15px] font-semibold">最近改动</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">网页、Codex、定时任务改的都记在这里</p>
     </header>
-    <div data-slot="changes-list" tabIndex={0} aria-label="改动记录" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-2">
+    <div data-slot="changes-list" tabIndex={0} aria-label="改动记录" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-2">
       {changes.length ? <ol className="grid gap-1">{shown.map((c) => <li key={c.id} className="flex min-w-0 items-start gap-2 px-2 py-1.5 text-[13px]">
         <StatusBadge value={c.actor} tone={c.actor === 'Codex' ? 'info' : c.actor === '导入' ? 'primary' : 'neutral'} />
         <span className="min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{c.summary}</span>

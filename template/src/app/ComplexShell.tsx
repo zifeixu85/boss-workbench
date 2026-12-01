@@ -169,8 +169,9 @@ export function ComplexShell({ live }: { live: LiveState }) {
   const wide = collapsed ? 'hidden' : 'hidden lg:block'
   const icons = collapsed ? 'block' : 'lg:hidden'
   return (
-    <div className={cn('grid h-dvh grid-cols-1 grid-rows-[48px_minmax(0,1fr)]', collapsed ? 'md:grid-cols-[64px_minmax(0,1fr)]' : 'md:grid-cols-[64px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]')}>
-      <aside className="row-span-2 hidden min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+    // 整页滚动（2026-12-01）：窗口本身滚，侧栏和顶栏吸顶；以前 main 自己滚，鼠标在侧栏、顶栏上滚轮页面不动
+    <div className={cn('grid min-h-dvh grid-cols-1 grid-rows-[48px_minmax(0,1fr)]', collapsed ? 'md:grid-cols-[64px_minmax(0,1fr)]' : 'md:grid-cols-[64px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]')}>
+      <aside className="sticky top-0 row-span-2 hidden h-dvh min-h-0 flex-col self-start border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
         {/* 品牌这一行和顶栏一样高；logo 和下面菜单的图标左边对齐，图标栏时居中 */}
         <div className={cn('flex h-12 shrink-0 items-center border-b border-sidebar-border', collapsed ? 'justify-center' : 'justify-center lg:justify-start lg:px-5')}>
           <Link to="/" aria-label="回到今日" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
@@ -205,7 +206,7 @@ export function ComplexShell({ live }: { live: LiveState }) {
           <span className="hidden md:inline-flex"><UserMenu settings={settings} compact /></span>
         </div>
       </header>
-      <main className="min-h-0 min-w-0 overflow-y-auto"><Outlet /></main>
+      <main className="min-w-0 [--sticky-top:48px]"><Outlet /></main>
       {settings?.mobile_nav !== 'drawer' && <MobileTabs overview={overview} />}
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
