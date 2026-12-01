@@ -65,7 +65,7 @@ node server/cli.ts reminders                                # 最近的提醒、
 
 **备份**：都放在数据库旁边的 `备份/`（默认 `<知识库>/工作台/数据/备份/`；程序和数据库放在知识库外面时，就在库外那份数据库旁边，不随知识库同步）。`node server/cli.ts backup` 把数据库存成 `备份/workbench-<日期>T<时分秒>.db`（工作台开着也能备份）；工作台往知识库文件里写之前，原文件先存到 `备份/知识库/<日期时间>-<文件名>`。要回到某个备份：先停掉工作台，把现在的 `workbench.db` 挪开（旁边的 `workbench.db-wal`、`workbench.db-shm` 一起挪），再把那份备份复制回去、改名成 `workbench.db`，然后启动。
 
-客户阶段只能是：新线索、需求确认、方案中、报价中、待签约、交付中、售后、待复购、合作中、维护中、暂停、流失。项目阶段：筹备、进行中、收尾、已完成、暂停。待办状态：待办、进行中、等别人、完成、取消。配色：16 套，编号见 `shared/theme-presets.ts`（jade 松石、vintage-paper 旧纸、starry-night 藏青、night 夜墨……；以前的 wood、navy、mono 照样收，换成旧纸、藏青、石墨）。写错了命令会说“没办成：……只能是……”。
+客户阶段只能是：新线索、需求确认、方案中、报价中、待签约、交付中、售后、待复购、合作中、维护中、暂停、流失。项目阶段：筹备、进行中、收尾、已完成、暂停。待办状态：待办、进行中、等别人、完成、取消。配色：15 套，编号见 `shared/theme-presets.ts`（jade、wood、default、modern-minimal……；以前的 night 换成 jade + 深色）；浅深用 `--appearance light|dark|system`。写错了命令会说“没办成：……只能是……”。
 
 ## 接进 Codex（日常用法）
 

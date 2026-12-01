@@ -34,7 +34,7 @@ metadata:
 | “这个模块用不上了”“把经营打开”“工作台装上大客户跟进模块”“工作台装上多平台经营模块” | 模块开关：`modules --off/--on`，不改代码、不删数据。大客户跟进、客户跟进 = `clients`（客户与跟进）；多平台经营、经营看板 = `biz`（会自动带上数据源与导入）。这两个是模板里已有的模块，不用 `module.mjs add`，也不走立项对焦 | [references/加减模块.md](references/加减模块.md) 的“打开、收起模块” |
 | “把工作台接进 Codex”“Codex 里用不了工作台了”“重新接一下”“把工作台从 Codex 里拿掉” | 在程序文件夹里运行 `node scripts/codex-plugin.mjs install`（看情况用 `status`；拿掉用 `uninstall`），然后请老板重开 Codex、新开一个对话 | [references/接进Codex.md](references/接进Codex.md) |
 | “和某某聊了”“整理收件箱”“这几件事更新一下”“会上定了这些” | 更新进展（进内容）：拆 7 类 → 一次问清 → 一张清单先预演给老板核对 → 确认后 `apply` 一次写入工作台 | [references/进内容.md](references/进内容.md) |
-| “换个配色” | 只换配色不用重开确认页：在程序文件夹里 `node server/cli.ts settings-set --theme <编号>`（16 套，和确认页同一批：`jade` 松石、`vintage-paper` 旧纸、`starry-night` 藏青、`night` 夜墨……，全表见 `scripts/confirm_ui/themes.json`），或请老板在“设置 → 配色”里点一下；他想先看看样子再挑，就重开确认页 | 本文件第 1 步最后一条 |
+| “换个配色”“换成深色” | 不用重开确认页：在程序文件夹里 `node server/cli.ts settings-set --theme <编号>`（15 套，和确认页同一批：`jade`、`wood`、`default`、`modern-minimal`、`amber-minimal`……，全表见 `scripts/confirm_ui/themes.json`）；浅色深色是另一个开关：`--appearance light|dark|system`；或请老板在“设置 → 配色”里点一下；他想先看看样子再挑，就重开确认页 | 本文件第 1 步最后一条 |
 | “重新选模块” | 重开确认页，只改要改的部分 | 本文件第 1 步最后一条 |
 | “上线”“部署”“手机上看”“更新手机版”“撤掉手机版” | 只读手机版：打码快照 → 老板确认 → 腾讯云开发静态托管 | [references/上线手机版.md](references/上线手机版.md) |
 
@@ -117,7 +117,7 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --da
 - **资料不够的模块不硬做。** 搭出来是空的就提示“以后用 boss-kb 补这一块”，空白版写清“在这里新建”。
 - **不编数据。** 老板没说的金额、日期标“待确认”；示例数据只在演示模式（`--demo`）用。
 - **客户承诺、报价、成交、回款这类，写入前先给老板看。**
-- **老板只做四件事**：核对我读到的你、选工作台放什么、挑配色（16 套，确认页和“设置”里同一批）、选使用方式（默认手动打开；要提醒再选几点看汇总，开机自启单独勾）。导航怎么弄由我们按内容定；选了提醒的，说明电脑要开着、不能合盖。
+- **老板只做四件事**：核对我读到的你、选工作台放什么、挑配色（15 套常用的，每套有浅色、深色；确认页和“设置”里同一批）、选使用方式（默认手动打开；要提醒再选几点看汇总，开机自启单独勾）。导航怎么弄由我们按内容定；选了提醒的，说明电脑要开着、不能合盖。
 - **新做业务模块先立项对焦**：和老板把场景、流程、状态节点、AI 帮什么聊清楚，写成需求文档，老板确认再开发；只用模板里的组件和设计规范，照 [references/加减模块.md](references/加减模块.md)。
 - **上线只传打码的只读版**：数据库、源代码、知识库原文不上云；上传清单老板在对话里说“确认上传”才传；不替老板注册、实名、付款（细则见 [references/上线手机版.md](references/上线手机版.md)）。
 
@@ -126,7 +126,7 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --da
 | 位置 | 用途 |
 |---|---|
 | `scripts/kb_scan.mjs` | 读知识库地图和元信息，输出清单（JSON），只读；带出建库档案里的“工作台结构草案”（`workbench_draft`）；不是知识库时输出 `kb: false`，有老板自己的资料时加 `existing`（只有顶层文件夹名和份数，建议先梳理） |
-| `scripts/confirm_ui/` | 本地确认页：`draft.mjs` 从知识库出推荐初稿（AI 只补复述）；`server.mjs` 零依赖；`themes.json` 配色预设（16 套，和工作台模板同一份）；`page/` 页面；`example/` 示例推荐（ABC茶社） |
+| `scripts/confirm_ui/` | 本地确认页：`draft.mjs` 从知识库出推荐初稿（AI 只补复述）；`server.mjs` 零依赖；`themes.json` 配色预设（15 套，每套浅色、深色两份，带圆角和阴影；和工作台模板同一份）；`page/` 页面；`example/` 示例推荐（ABC茶社） |
 | `scripts/sync-themes.mjs` | 改了 `themes.json` 后运行，生成确认页的 `page/themes.js` 和模板里的 `shared/theme-presets.ts`、`src/styles/themes.css` |
 | `modules/` | 模块包（2026-10-18 起）：每个文件夹一个“一句话装进工作台”的模块，现在有 `news`（行业资讯）、`xhs`（小红书内容中心，进阶）；`catalog.json` 是模块目录（基础 / 进阶、lite / pro、另外发的去哪拿）；格式、接入点、进阶模块怎么做怎么装见 `modules/README.md` |
 | `scripts/deploy/` | 上线手机版：`preflight`（装机检查）、`export_snapshot`（打码快照）、`build_page`（只读网页）、`check_dist`（上传前自检）、`qrcode`、`record`（云上文件夹和记录） |

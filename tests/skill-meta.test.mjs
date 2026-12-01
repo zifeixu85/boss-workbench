@@ -44,7 +44,8 @@ test('自带的模块：module.json 写作者、许可、主页', () => {
 
 test('接进 Codex 的插件清单：作者、主页、仓库、许可', async () => {
   const src = read('template/scripts/codex-plugin.mjs')
-  assert.match(src, /author: \{ name: 'A梦 \(ameng\)', url: 'https:\/\/ameng\.blog' \}/)
+  assert.match(src, /author: \{ name: 'A梦' \}/)
+  assert.match(src, /developerName: 'A梦'/, 'Codex 插件列表显示的开发者')
   assert.match(src, /homepage: 'https:\/\/github\.com\/zifeixu85\/boss-workbench'/)
   assert.match(src, /repository: 'https:\/\/github\.com\/zifeixu85\/boss-workbench'/)
   assert.match(src, /license: 'Apache-2\.0'/)

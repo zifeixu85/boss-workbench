@@ -21,9 +21,9 @@ Copyright 2026 A梦 (ameng)（https://ameng.blog）
 
 ## 配色预设
 
-`scripts/confirm_ui/themes.json`（以及由它生成的 `scripts/confirm_ui/page/themes.js`、`template/shared/theme-presets.ts`、`template/src/styles/themes.css`）里的 16 套配色，除“松石”“夜墨”是本项目原有的以外，其余 14 套取自 tweakcn 的开源主题预设：
+`scripts/confirm_ui/themes.json`（以及由它生成的 `scripts/confirm_ui/page/themes.js`、`template/shared/theme-presets.ts`、`template/src/styles/themes.css`）里的 15 套配色，除 Jade（松石）、Wood（原木）是本项目原有的以外，其余 13 套取自 tweakcn：
 
-- 来源：tweakcn（https://github.com/jnsahaj/tweakcn），文件 `utils/theme-presets.ts`，提交 a3b47b37cba97dd637de517aab52c45ec0f83456（2026-12-01 取）。
+- 来源：tweakcn（https://github.com/jnsahaj/tweakcn），提交 a3b47b37cba97dd637de517aab52c45ec0f83456（2026-12-01 取）。预设在 `utils/theme-presets.ts`；Default 取自 `config/theme.ts`；阴影按 `utils/shadows.ts` 的公式算出几级。
 - 许可：Apache License 2.0（tweakcn 仓库根目录的 LICENSE；仓库没有另附 NOTICE 文件，LICENSE 里也没写具体的版权行）。版权归 tweakcn 的作者和贡献者（仓库所有者 jnsahaj）。
-- 用到的预设：Modern Minimal、Graphite、Vintage Paper、Mocha Mousse、Solar Dusk、Nature、Ocean Breeze、Starry Night、Amethyst Haze、Tangerine、Bubblegum、Retro Arcade、Catppuccin（亮色）、Cosmic Night（深色）。其中 Catppuccin 预设本身改编自 Catppuccin 配色（MIT License，https://github.com/catppuccin/catppuccin），Retro Arcade 的底色来自 Solarized 配色（MIT License，Ethan Schoonover）。
-- 改动：只取颜色（字体、圆角、阴影没用），统一换算成 #rrggbb；起了中文名和“适合谁”；为了让正文、次要文字、按钮文字和底色的对比度过 WCAG AA（4.5:1），个别颜色调深或调浅过，每套改了哪几个写在 `themes.json` 该套的 `adjusted` 里。
+- 用到的预设：Default、Modern Minimal、Amber Minimal、Caffeine、Catppuccin、Nature、Ocean Breeze、Graphite、Clean Slate、Mocha Mousse、Vintage Paper、Soft Pop、Mono（浅色、深色两份都用）。其中 Catppuccin 预设本身改编自 Catppuccin 配色（MIT License，https://github.com/catppuccin/catppuccin）。带别人品牌名的预设（Claude、Vercel、Supabase、Twitter、T3 Chat、Doom 64）没用。
+- 改动：用了颜色、圆角、阴影、间距、字距；颜色统一换算成 #rrggbb；字体不加载，只按倾向换成系统字体（等宽的换成系统等宽字体，其余照旧用黑体）；为了让正文、次要文字、按钮文字、写在强调底色上的正文和底色的对比度过 WCAG AA（4.5:1），个别颜色调深或调浅过，每套改了哪几个写在 `themes.json` 该套的 `adjusted` 里。
