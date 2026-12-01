@@ -11,12 +11,12 @@ export type ObjectRow = {
 }
 export type FocusList = { class: FocusClass; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[] }
 
-export type SessionStatus = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完'
+export type SessionStatus = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完' | '未知'
 export type Session = {
   demo?: boolean
   token_usage?: TokenUsage
   id: string; tool: string; tool_name: string; kind: string; title: string; title_from: string; first: string; cwd: string; folder: string
-  started_at: string; last_at: string; turns: number; status: SessionStatus; why: string; inferred: boolean; manual: boolean
+  started_at: string; last_at: string; turns: number | null; status: SessionStatus; why: string; inferred: boolean; manual: boolean
   object: { path: string; name: string; type: string; by: string } | null
   link: string | null; resume: string | null; outputs: number
   /** 归到哪个助理（约定 11.11；只有进展接口给） */
@@ -131,7 +131,7 @@ export type AssistantDetail = AssistantBase & {
   token_usage: TokenUsage
   retired: boolean; stopped: { name: string; day: string; why: string } | null
   files: { name: string; path: string; call: string; problems: string[] }[]; folder_problems: string[]
-  sessions: { id: string; title: string; status: SessionStatus; why: string; last_at: string; started_at: string; link: string | null; by: string; outputs: number; object: Session['object'] }[]
+  sessions: { id: string; tool_name: string; title: string; status: SessionStatus; why: string; last_at: string; started_at: string; link: string | null; by: string; outputs: number; object: Session['object'] }[]
   dispatch: Dispatch[]; usage: AssistantUsage
   /** 它存下的产出（小红书的选题和稿子……），按时间倒序 */
   works: AssistantWork[]

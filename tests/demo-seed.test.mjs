@@ -10,7 +10,7 @@ const repo = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const root = mkdtempSync(join(tmpdir(), 'wb-demo-test-'))
 const app = join(root, '工作台/程序')
 const db = join(root, '工作台/数据/workbench.db')
-const env = { ...process.env, WORKBENCH_ROOT: root, WORKBENCH_DB: db, PA_CODEX_HOME: join(root, 'empty-codex'), PA_CLAUDE_HOME: join(root, 'empty-claude'), PA_CLAUDE_APP_DIR: join(root, 'empty-app'), PA_IMAGE_DIRS: join(root, 'empty-images') }
+const env = { ...process.env, WORKBENCH_ROOT: root, WORKBENCH_DB: db, PA_CODEX_HOME: join(root, 'empty-codex'), PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(root, 'empty-claude'), PA_CLAUDE_APP_DIR: join(root, 'empty-app'), PA_IMAGE_DIRS: join(root, 'empty-images') }
 const call = (args, cwd = app) => spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8' })
 const ok = (r) => { assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout }
 const seed = () => call([join(repo, 'scripts/demo-seed.mjs'), '--instance', root, '--demo'])
@@ -48,7 +48,7 @@ test('从 5ad0433 的真实 v1 灌入结果直接升级：旧模块示例和收�
   assert.equal(query("SELECT count(*) AS n FROM inbox WHERE done_at IS NULL AND text LIKE '%橙子%'")[0].n,1)
   const oldManifest=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(oldManifest.version,'ranjie-v1')
   ok(seed())
-  const upgraded=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(upgraded.version,'ranjie-v3');assert.equal(upgraded.previous_version,'ranjie-v1')
+  const upgraded=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(upgraded.version,'ranjie-v4');assert.equal(upgraded.previous_version,'ranjie-v1')
   assert.equal(JSON.parse(readFileSync(join(upgraded.backup,'文件/工作台/演示/manifest.json'),'utf8')).version,'ranjie-v1')
   const backupDb=new DatabaseSync(join(upgraded.backup,'workbench.db'),{readOnly:true});assert.equal(backupDb.prepare('SELECT count(*) AS n FROM xhs_account').get().n,2);backupDb.close()
 })
@@ -57,14 +57,14 @@ test('显式演示实例完整灌入、备份旧文、四位助理与十个项�
   ok(seed())
   const manifestPath = join(root, '工作台/演示/manifest.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  assert.deepEqual(manifest.counts, { projects: 10, todos: 20, events: 10, weekly_reports: 3, daily_reports: 7, assistants: 4, dispatch: 28, sessions: 33, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
+  assert.deepEqual(manifest.counts, { projects: 10, todos: 20, events: 10, weekly_reports: 3, daily_reports: 7, assistants: 4, dispatch: 29, sessions: 36, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
   assert.ok(existsSync(join(manifest.backup, 'workbench.db')))
   const profileText=readFileSync(join(root,'知识库档案.md'),'utf8')
   const focusSection=profileText.split('## 我关注的')[1].split('## 叫法')[0]
   assert.doesNotMatch(focusSection,/作品|小红书账号/)
   assert.match(profileText,/小红书稿件 \| 13-作品/)
   for(const p of query('SELECT kb_path FROM projects'))assert.match(readFileSync(join(root,p.kb_path),'utf8'),/来源:\n  - "\[\[/)
-  for (const [table, count] of Object.entries({ projects: 10, todos: 20, events: 10, pa_sessions: 33, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(`SELECT count(*) AS n FROM ${table}`)[0].n, count, table)
+  for (const [table, count] of Object.entries({ projects: 10, todos: 20, events: 10, pa_sessions: 36, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(`SELECT count(*) AS n FROM ${table}`)[0].n, count, table)
   assert.equal(query("SELECT count(*) AS n FROM job_runs WHERE status='失败'")[0].n, 2)
   assert.equal(query("SELECT count(*) AS n FROM job_runs WHERE job_id='external:demo.news'")[0].n, 0)
   assert.equal(query("SELECT count(*) AS n FROM pa_sessions WHERE origin!='演示夹具'")[0].n, 0)
@@ -98,7 +98,7 @@ test('真实报告组件渲染新旧原文，内部链接保留 embed，本机�
 })
 
 test('临时实例的 HTTP 路由处理器返回报告、用量、进展和自动任务，运行回报幂等', () => {
-  const source=`import assert from 'node:assert/strict';import {Hono} from 'hono';import {open} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();const {routes}=await import('./server/routes.ts');const {paRoutes}=await import('./server/modules/pa/routes.ts');const a=new Hono();a.route('/api',routes);a.route('/api/m/pa',paRoutes);const read=async(path)=>{const r=await a.request('http://localhost/api'+path);assert.equal(r.status,200,path);const j=await r.json();assert.equal(j.ok,true,path);return j.data};const usage=await read('/m/pa/usage/scopes');assert.equal(usage.projects.length,10);assert.equal(usage.assistants.length,4);const progress=await read('/m/pa/progress');assert.equal(progress.sessions.length,33);assert.ok(progress.sessions.every(s=>s.token_usage));assert.equal((await read('/m/pa/reports?kind=周报&period=2026-W49')).data,null);const tasks=await read('/automations');assert.equal(tasks.filter(t=>t.kind==='external').length,5);assert.equal(tasks[0].id,'demo.mail');assert.equal(tasks[0].failures,2);assert.equal(tasks.find(t=>t.id==='demo.news').status,'还没跑过');assert.ok(tasks.find(t=>t.id==='demo.wechat').token_usage);const body={run_key:'route-test',status:'成功',started_at:'2026-12-09T10:00:00+08:00',finished_at:'2026-12-09T10:01:00+08:00',rows_count:4};for(let i=0;i<2;i++){const r=await a.request('http://localhost/api/automations/demo.news/runs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);assert.equal((await r.json()).data.duplicate,!!i)}console.log('路由处理器通过；未监听端口')`
+  const source=`import assert from 'node:assert/strict';import {Hono} from 'hono';import {open} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();const {routes}=await import('./server/routes.ts');const {paRoutes}=await import('./server/modules/pa/routes.ts');const a=new Hono();a.route('/api',routes);a.route('/api/m/pa',paRoutes);const read=async(path)=>{const r=await a.request('http://localhost/api'+path);assert.equal(r.status,200,path);const j=await r.json();assert.equal(j.ok,true,path);return j.data};const usage=await read('/m/pa/usage/scopes');assert.equal(usage.projects.length,10);assert.equal(usage.assistants.length,4);const progress=await read('/m/pa/progress');assert.equal(progress.sessions.length,36);assert.ok(progress.sessions.filter(s=>s.tool!=='workbuddy').every(s=>s.token_usage));const wb=progress.sessions.filter(s=>s.tool==='workbuddy');assert.equal(wb.length,3);assert.ok(wb.every(s=>!s.token_usage&&s.turns===null&&!s.link&&!s.resume));assert.ok(wb.find(s=>s.id==='workbuddy:demo-workbuddy-1').assistant);assert.ok(wb.find(s=>s.id==='workbuddy:demo-workbuddy-2').object);assert.equal(wb.find(s=>s.id==='workbuddy:demo-workbuddy-3').object,null);assert.equal((await read('/m/pa/reports?kind=周报&period=2026-W49')).data,null);const tasks=await read('/automations');assert.equal(tasks.filter(t=>t.kind==='external').length,5);assert.equal(tasks[0].id,'demo.mail');assert.equal(tasks[0].failures,2);assert.equal(tasks.find(t=>t.id==='demo.news').status,'还没跑过');assert.ok(tasks.find(t=>t.id==='demo.wechat').token_usage);const body={run_key:'route-test',status:'成功',started_at:'2026-12-09T10:00:00+08:00',finished_at:'2026-12-09T10:01:00+08:00',rows_count:4};for(let i=0;i<2;i++){const r=await a.request('http://localhost/api/automations/demo.news/runs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);assert.equal((await r.json()).data.duplicate,!!i)}console.log('路由处理器通过；未监听端口')`
   ok(call(['--input-type=module','-e',source]))
 })
 
@@ -120,10 +120,10 @@ test('报告路由兼容 daily weekly monthly，未知 kind 安全回退', () =>
  ok(call(['--input-type=module','-e',source]))
 })
 
-test('全新虚构实例也可直接灌入 v3，拒绝未知版本且同版不写', () => {
+test('全新虚构实例也可直接灌入 v4，拒绝未知版本且同版不写', () => {
  const fresh=join(root,'fresh');mkdirSync(fresh)
  const args=[join(repo,'scripts/demo-seed.mjs'),'--instance',fresh,'--app',app,'--demo'];ok(call(args))
- const path=join(fresh,'工作台/演示/manifest.json');const manifest=JSON.parse(readFileSync(path,'utf8'));assert.equal(manifest.version,'ranjie-v3');assert.equal(manifest.previous_version,null);assert.equal(manifest.counts.sessions,33)
+ const path=join(fresh,'工作台/演示/manifest.json');const manifest=JSON.parse(readFileSync(path,'utf8'));assert.equal(manifest.version,'ranjie-v4');assert.equal(manifest.previous_version,null);assert.equal(manifest.counts.sessions,36)
  const dbfile=join(fresh,'工作台/数据/workbench.db'),before=digest(dbfile);assert.match(ok(call(args)),/未重复写入/);assert.equal(digest(dbfile),before)
  writeFileSync(path,JSON.stringify({...manifest,version:'unexpected'}));assert.notEqual(call(args).status,0);assert.equal(digest(dbfile),before)
 })
@@ -139,13 +139,13 @@ test('小红书新旧稿件只在内容中心：旧关注登记兼容、混合�
 })
 
 
-test('v3 档案、项目来源及对话时间用量：重灌不带错登记、逐条不同且量级分散', () => {
+test('v4 档案、项目来源及对话时间用量：重灌不带错登记、逐条不同且量级分散', () => {
   const fixture=JSON.parse(readFileSync(join(root,'工作台/演示/会话计数.json'),'utf8'))
-  const totals=fixture.sessions.map(s=>s.usage.reduce((n,u)=>n+u.fresh+u.cached+u.output,0))
+  const totals=fixture.sessions.filter(s=>s.usage.length).map(s=>s.usage.reduce((n,u)=>n+u.fresh+u.cached+u.output,0))
   const shown=totals.map(n=>n>=1e8?(n/1e8).toFixed(1)+'亿':n>=1e4?(n/1e4).toFixed(1)+'万':String(n))
   assert.equal(new Set(shown).size,33,'每条界面显示数也不同')
   assert.ok(Math.max(...totals)/Math.min(...totals)>100)
-  assert.equal(new Set(fixture.sessions.map(s=>s.last_at)).size,33)
+  assert.equal(new Set(fixture.sessions.map(s=>s.last_at)).size,36)
   const dates=fixture.sessions.map(s=>s.last_at.slice(0,10))
   for(const day of ['2026-12-09','2026-12-08','2026-12-07'])assert.ok(dates.includes(day),day)
   for(const s of fixture.sessions){assert.ok(s.started_at<=s.last_at);assert.ok(s.last_at<='2026-12-09T01:30:00.000Z');assert.ok(s.usage.every(u=>u.day<=s.last_at.slice(0,10)))}

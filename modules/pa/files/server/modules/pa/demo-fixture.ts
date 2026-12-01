@@ -6,12 +6,13 @@ import { ROOT, get, run, tx } from '../../db.ts'
 const fixturePath = '工作台/演示/会话计数.json'
 export function demoEnabled() { return get<{ value: string }>("SELECT value FROM settings WHERE key='pa_demo_fixture'")?.value === 'ranjie-v1' }
 export const demoNow = () => demoEnabled() ? Date.parse('2026-12-09T09:30:00+08:00') : null
-const session = z.object({ id: z.string().regex(/^(codex|claude):demo-[a-z0-9-]+$/), tool: z.enum(['codex', 'claude']), title: z.string(), cwd: z.string(), started_at: z.string().datetime(), last_at: z.string().datetime(), status: z.enum(['进行中', '在等我', '做完未读', '做完了']), usage: z.array(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fresh: z.number().int().nonnegative(), cached: z.number().int().nonnegative(), output: z.number().int().nonnegative() }).strict()), outputs: z.array(z.string()) }).strict()
+const session = z.object({ id: z.string().regex(/^(codex|claude|workbuddy):demo-[a-z0-9-]+$/), tool: z.enum(['codex', 'claude', 'workbuddy']), title: z.string(), cwd: z.string(), started_at: z.string().datetime(), last_at: z.string().datetime(), status: z.enum(['进行中', '在等我', '做完未读', '做完了']), usage: z.array(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fresh: z.number().int().nonnegative(), cached: z.number().int().nonnegative(), output: z.number().int().nonnegative() }).strict()), outputs: z.array(z.string()) }).strict()
 const schema = z.object({ demo: z.literal(true), version: z.literal(1), sessions: z.array(session) }).strict()
 export function scanDemo() {
   const file = join(ROOT, fixturePath)
   if (!existsSync(file) || !realpathSync(file).startsWith(realpathSync(ROOT) + sep)) throw new Error('演示夹具缺失或越出实例，已停止；不会改读真实对话')
   const data = schema.parse(JSON.parse(readFileSync(file, 'utf8')))
+  if (data.sessions.some((s) => s.tool === 'workbuddy' && (s.usage.length || s.outputs.length))) throw new Error('WorkBuddy 演示只包含元信息，不造 Token 或产出计数')
   tx(() => {
     for (const s of data.sessions) {
       const sid = s.id.split(':')[1]

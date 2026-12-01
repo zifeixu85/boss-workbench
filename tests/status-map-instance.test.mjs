@@ -10,7 +10,7 @@ test('临时实例：旧叫法正常出列表和详情；未匹配与缺字段�
   const tmp = mkdtempSync(join(tmpdir(), 'wb-status-instance-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const app = join(tmp, '程序'), kb = join(tmp, '知识库'), template = join(repo, 'template')
-  const env = { ...process.env, WORKBENCH_ROOT: kb, WORKBENCH_DB: join(tmp, '数据/workbench.db'), WORKBENCH_NO_START: '1', DEMO_TODAY: 'off', PA_CODEX_HOME: join(tmp, 'codex'), PA_CLAUDE_HOME: join(tmp, 'claude'), PA_CLAUDE_APP_DIR: join(tmp, 'claude-app') }
+  const env = { ...process.env, WORKBENCH_ROOT: kb, WORKBENCH_DB: join(tmp, '数据/workbench.db'), WORKBENCH_NO_START: '1', DEMO_TODAY: 'off', PA_CODEX_HOME: join(tmp, 'codex'), PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(tmp, 'claude'), PA_CLAUDE_APP_DIR: join(tmp, 'claude-app') }
   cpSync(template, app, { recursive: true, filter: (p) => !/[\\/](node_modules|dist|\.vite)([\\/]|$)/.test(p.slice(template.length)) })
   symlinkSync(join(template, 'node_modules'), join(app, 'node_modules'), 'junction')
   mkdirSync(join(kb, '客户'), { recursive: true })

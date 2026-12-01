@@ -1,11 +1,11 @@
 {
   "id": "pa",
   "name": "个人助理",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
-  "summary": "使用个人助理的工作台：一半按你关心的对象看（知识库“我关注的”有几类出几页），一半按 AI 做了什么看（进展、产出、报告、助理）。只读本机 Codex、Claude Code 的对话记录，只取标题、文件夹、时间和写文件的路径",
+  "summary": "使用个人助理的工作台：一半按你关心的对象看（知识库“我关注的”有几类出几页），一半按 AI 做了什么看（进展、产出、报告、助理）。只读本机 Codex、Claude Code、WorkBuddy 的对话记录，只取标题、文件夹、时间和写文件的路径",
   "needs": [],
   "nav": [
     {
@@ -151,7 +151,7 @@
       },
       {
         "command": "pa-progress",
-        "what": "本机 AI 对话做到哪了：标题、归到哪个对象、工具、时间、状态（状态是推断的）；没有对话内容"
+        "what": "本机 AI 对话做到哪了：标题、归到哪个对象、工具、时间、状态（状态是推断的）；没有对话内容；WorkBuddy 只取会话索引，轮数和 Token 未知留空；豆包工作暂未接入"
       },
       {
         "command": "pa-outputs",
@@ -189,7 +189,7 @@
       },
       {
         "command": "pa-scan",
-        "what": "现在扫一遍本机 Codex、Claude Code 的对话记录（只读；只存元信息）"
+        "what": "现在扫一遍本机 Codex、Claude Code、WorkBuddy 的对话记录（只读；只存元信息）"
       },
       {
         "command": "pa-report-add",

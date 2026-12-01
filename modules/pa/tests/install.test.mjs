@@ -89,7 +89,7 @@ function setup() {
   cpSync(TEMPLATE, APP, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|\.vite)([\\/]|$)/.test(src.slice(TEMPLATE.length)) })
   symlinkSync(join(TEMPLATE, 'node_modules'), join(APP, 'node_modules'), 'junction')
   const DB = join(tmp, '数据', 'workbench.db')
-  const env = { ...process.env, WORKBENCH_ROOT: KB, WORKBENCH_DB: DB, PA_CODEX_HOME: CODEX, PA_CLAUDE_HOME: CLAUDE, PA_CLAUDE_APP_DIR: join(tmp, 'claude-app'), DEMO_TODAY: 'off', NO_COLOR: '1' }
+  const env = { ...process.env, WORKBENCH_ROOT: KB, WORKBENCH_DB: DB, PA_CODEX_HOME: CODEX, PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: CLAUDE, PA_CLAUDE_APP_DIR: join(tmp, 'claude-app'), DEMO_TODAY: 'off', NO_COLOR: '1' }
   const sh = (cmd, args) => { const r = spawnSync(cmd, args, { cwd: APP, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` } }
   const cli = (...a) => sh(process.execPath, ['server/cli.ts', ...a])
   const json = (...a) => { const r = cli(...a, '--json'); assert.equal(r.code, 0, r.out); return JSON.parse(r.out) }
@@ -303,7 +303,7 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
 test('Codex 换了位置（设了 CODEX_HOME）：照样找得到它的对话记录', { skip: !ready && '先在 template/ 里 npm install' }, () => {
   const { tmp, KB, APP, DB, tool } = setup()
   assert.equal(tool('add', 'pa', '--from', PACK, '--no-build').code, 0)
-  const env = { ...process.env, WORKBENCH_ROOT: KB, WORKBENCH_DB: DB, CODEX_HOME: join(tmp, 'codex'), PA_CLAUDE_HOME: join(tmp, 'claude'), PA_CLAUDE_APP_DIR: join(tmp, 'claude-app'), DEMO_TODAY: 'off', NO_COLOR: '1' }
+  const env = { ...process.env, WORKBENCH_ROOT: KB, WORKBENCH_DB: DB, CODEX_HOME: join(tmp, 'codex'), PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(tmp, 'claude'), PA_CLAUDE_APP_DIR: join(tmp, 'claude-app'), DEMO_TODAY: 'off', NO_COLOR: '1' }
   delete env.PA_CODEX_HOME
   const r = spawnSync(process.execPath, ['server/cli.ts', 'pa-scan'], { cwd: APP, env, encoding: 'utf8' })
   assert.match(`${r.stdout}${r.stderr}`, /库里现在有 3 个对话/)

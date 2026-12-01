@@ -1,3 +1,5 @@
+import { syncWorkbuddy } from './workbuddy-sync.ts'
+import { workbuddyFile } from './workbuddy.ts'
 import { demoEnabled, scanDemo } from './demo-fixture.ts'
 // 只读扫描本机的对话记录和图片目录，把元信息存进工作台数据库（表 pa_sessions、pa_outputs）。
 // 记录文件只读不改；对话正文不存、不上传。文件的大小和修改时间没变就不再读（pa_files）。
@@ -313,14 +315,19 @@ export async function scan(opts: { budgetMs?: number; force?: boolean } = {}): P
     try { applyCodexTitles() } catch (err) { errors.push(`Codex 标题：${(err as Error).message}`) }
     try { applyCodexState() } catch (err) { errors.push(`Codex 已读记录：${(err as Error).message}`) }
     try { applyClaudeApp() } catch (err) { errors.push(`Claude 桌面版会话信息：${(err as Error).message}`) }
+    let workbuddyFiles = 0
+    try { workbuddyFiles = syncWorkbuddy() } catch (err) { errors.push(`WorkBuddy 索引：${(err as Error).message}`) }
     try { scanImages() } catch (err) { errors.push(`图片目录：${(err as Error).message}`) }
+    run("INSERT INTO pa_state (key, value) VALUES ('scan_errors', :v) ON CONFLICT(key) DO UPDATE SET value = :v", { v: JSON.stringify(errors) })
     const now = new Date().toISOString()
     run("INSERT INTO pa_state (key, value) VALUES ('scanned_at', :v) ON CONFLICT(key) DO UPDATE SET value = :v", { v: now })
     clearSessionCache()
-    return { files: files + archived.length, read, left: todo.length + archived.length - read, sessions: get<{ n: number }>('SELECT COUNT(*) AS n FROM pa_sessions')?.n ?? 0, ms: Date.now() - t0, errors }
+    return { files: files + archived.length + workbuddyFiles, read: read + workbuddyFiles, left: todo.length + archived.length - read, sessions: get<{ n: number }>('SELECT COUNT(*) AS n FROM pa_sessions')?.n ?? 0, ms: Date.now() - t0, errors }
   })()
   try { return await running } finally { running = null }
 }
+
+export const scanErrors = (): string[] => { try { return JSON.parse(get<{ value: string }>("SELECT value FROM pa_state WHERE key = 'scan_errors'")?.value ?? '[]') as string[] } catch { return [] } }
 
 export const scannedAt = () => get<{ value: string }>("SELECT value FROM pa_state WHERE key = 'scanned_at'")?.value ?? null
 
@@ -340,11 +347,12 @@ export async function scanIfStale(maxAgeMs = 60_000): Promise<ScanResult | null>
   return scan({ budgetMs: 3000 })
 }
 
-/** 本机有没有这两个工具的记录目录（页面上照实说） */
+/** 本机支持的工具来源；豆包工作尚未确认可读元信息，不登记空来源。 */
 export function sources() {
-  if (demoEnabled()) return [{ tool: 'codex', name: 'Codex（演示）', dir: '工作台/演示/会话计数.json', found: true }, { tool: 'claude', name: 'Claude Code（演示）', dir: '工作台/演示/会话计数.json', found: true }]
+  if (demoEnabled()) return [{ tool: 'codex', name: 'Codex（演示）', dir: '工作台/演示/会话计数.json', found: true }, { tool: 'claude', name: 'Claude Code（演示）', dir: '工作台/演示/会话计数.json', found: true }, { tool: 'workbuddy', name: 'WorkBuddy（演示）', dir: '工作台/演示/会话计数.json', found: true }]
   return [
     { tool: 'codex', name: 'Codex', dir: join(codexHome(), 'sessions'), found: existsSync(join(codexHome(), 'sessions')) },
     { tool: 'claude', name: 'Claude Code', dir: join(claudeHome(), 'projects'), found: existsSync(join(claudeHome(), 'projects')) },
+    ...(workbuddyFile() ? [{ tool: 'workbuddy', name: 'WorkBuddy', dir: workbuddyFile()!, found: existsSync(workbuddyFile()!) }] : []),
   ]
 }

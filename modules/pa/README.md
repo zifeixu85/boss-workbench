@@ -5,7 +5,7 @@
 | 分区 | 页面 | 数据从哪来 |
 |---|---|---|
 | 我关注的 | 知识库 `知识库档案.md` 的“我关注的”表启用了类型库里的哪几类就出几页（`/focus/<类名>`）：列表（状态 + 表里指定的两个字段）、详情抽屉（现在、下一步、时间线、相关对话、相关文件） | 知识库里的对象文件，现读，不存、不改 |
-| 我的助理 | 进展 `/progress` | 只读扫描本机 Codex（`~/.codex/sessions`）、Claude Code（`~/.claude/projects`）的对话记录；Codex、Claude 桌面版自己记的“看没看 / 在等你”标记。顶上是本周做完几件、产出几个、连续在用几天、在等你几个，和近 14 天每天做完几件的图（`/api/m/pa/pulse`） |
+| 我的助理 | 进展 `/progress` | 只读扫描本机 Codex（`~/.codex/sessions`）、Claude Code（`~/.claude/projects`）的对话记录，以及 WorkBuddy（`~/.workbuddy/workbuddy.db`）的会话索引；Codex、Claude 桌面版自己记的“看没看 / 在等你”标记。顶上是本周做完几件、产出几个、连续在用几天、在等你几个，和近 14 天每天做完几件的图（`/api/m/pa/pulse`） |
 | | 产出 `/outputs` | 图片目录（`~/.codex/generated_images`）+ 对话里写文件动作的路径。图片排成瀑布流（按宽高整张显示）；详情能在本机打开或在访达里显示（代码类只能在访达里显示）；已经不在原处的默认不列 |
 | | 报告 `/reports` | 知识库档案登记位置里的日报、周报和月报。点“查看本机统计”可另看本机索引 |
 | | 助理 `/roles` | 知识库 `01-关于我/助理/` 下每个助理一个文件夹（`总助-小茶`、`内容-小红`、`分身-<名字>`、`合伙人-法务`；总助一个，别的可以多个），三份文件 IDENTITY、SOUL、MEMORY 齐不齐、哪天更新、几行几条；深版分身多一份 `底稿.md`；`01-关于我/USER.md` 共用一份。旧的中文名（角色、规矩、记忆）还认，标“旧格式” |
@@ -72,7 +72,7 @@ node server/cli.ts pa-scan                                             # 第一�
 
 ## 测试
 
-`node --test modules/pa/tests/*.test.ts modules/pa/tests/install.test.mjs`（整体测试用假的对话记录，不碰本机真的）。
+`node --test modules/pa/tests/*.test.ts modules/pa/tests/*.test.mjs`（整体测试用假的对话记录，不碰本机真的）。
 
 ## 0.5.1 · 单独一份往来记录（2026-11-29）
 
@@ -89,3 +89,18 @@ node server/cli.ts pa-scan                                             # 第一�
 ### 0.6.3 · 首页卡片边界（2026-11-30）
 
 三张重点卡统一最多 4 条预览、固定“还有 N 条 / 看全部”入口；通用 Panel 自动继承首页 28rem 上限和正文滚动。助理实体卡增加裁切/长串换行，底部统计可换行。需配合核心 0.5.4。
+
+## 0.8.0 · WorkBuddy 本机会话元信息（2026-12-01）
+
+进展页“全部工具”可选 WorkBuddy，助理和项目的 AI 对话沿用花名册常驻编号、派单记录、项目工作目录与 cwd 的归属；冲突或无匹配留未归类。WorkBuddy 不从标题猜助理/项目，不读首句、正文、审计日志、附件或成果文件。
+
+- macOS 默认 `~/.workbuddy/workbuddy.db`；Windows 使用 `%USERPROFILE%\.workbuddy\workbuddy.db`。跨平台路径依据本机官方安装包 5.11.3 的 `resolveWorkbuddyConfigDir()` 与数据库路径构造，Windows 尚未实机测试。
+- `PA_WORKBUDDY_HOME` 指定包含 `workbuddy.db` 的目录，空字符串禁用；未覆盖时使用 `WORKBUDDY_CONFIG_DIR`，再回退主目录。`node --test` / `NODE_ENV=test` 默认不读真实 WorkBuddy；测试须显式指向虚构夹具。演示实例开启夹具后不进入任何真实来源。
+- 数据库只查询 `sessions` 的白名单列：id、cwd、custom_title/title、created_at、last_activity_at（缺失退回 updated_at）、status、unread、自动化标志。软删和云端 transport 不收录。无标题用编号短名；未知轮数返回 null，页面写“未提供可靠计数”。
+- 不给原库建立 SQLite 连接。复制稳定的 db/WAL 到私有临时目录，检查复制期间源文件未变，只在副本恢复 WAL 并打开 query_only，结束清理副本；数据库格式不支持或忙时报告错误并保留旧索引。完整扫描会移除原应用已删除的缓存，不删手动标记。
+- WorkBuddy completed 只代表本轮结束；error/terminated 显示“没做完”，新状态、pending、过期 running 显示“未知”，不会因为很久没动而算完成。只有应用的已读字段或工作台手动已读能确认看过。
+- `session_usage.used/size` 未确认是累计 Token；不接 Token，页面显示空值而非 0，不增虚构来源统计。没有可靠轮数、写文件动作和“在等你”元信息，也不推测。
+- 安装包注册了 workbuddy 协议，但未确认公开的按会话唤起参数；详情不显示“在 WorkBuddy 里打开”，演示同样不显示。
+- 豆包工作 2.38.3 的 `sdk_storage/<账号目录>/messages.db`、`im.db` 等副本无 SQLite 明文头，普通 SQLite 报 `file is not a database`。未确认可可靠读取的会话元信息、官方历史导出 API/CLI 或 Windows 索引位置，暂不接入，也不添加空筛选。调研依据与缺口见 [本机来源调查](../../references/WorkBuddy与豆包工作本机来源.md)。
+
+升级：先停止实例；用新模板 `upgrade.mjs --app <程序目录> --modules <本仓库>/modules --check` 预演，再按原升级流程执行。仅升级 PA 可在程序目录执行 `node scripts/module.mjs update pa --from <本仓库>/modules/pa`，自动迁移添加 source_status；无需清库。配套发行核心 0.5.11、PA 0.8.0、演示包 ranjie-v4。

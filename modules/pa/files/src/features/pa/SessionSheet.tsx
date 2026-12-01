@@ -12,7 +12,7 @@ import { OpenSession, SESSION_STATUSES, SessionBadge, when } from './parts'
 import type { Session } from './types'
 
 const AUTO = 'auto'
-const TITLE_FROM: Record<string, string> = { 索引: 'Codex 自己起的标题', 文件: '对话记录里的标题', 桌面版: 'Claude 桌面版里的标题', 第一句: '没有标题，用的是你说的第一句' }
+const TITLE_FROM: Record<string, string> = { 'WorkBuddy 索引': 'WorkBuddy 会话索引中的标题', 对话编号: '没有标题，用对话编号作短名', 演示: '虚构演示标题', 索引: 'Codex 自己起的标题', 文件: '对话记录里的标题', 桌面版: 'Claude 桌面版里的标题', 第一句: '没有标题，用的是你说的第一句' }
 
 export function SessionSheet({ id, objects, onClose }: { id: string | null; objects: { path: string; name: string; type: string }[]; onClose: () => void }) {
   const base = id ? `/m/pa/sessions/${encodeURIComponent(id)}` : null
@@ -47,11 +47,11 @@ export function SessionSheet({ id, objects, onClose }: { id: string | null; obje
               {s.first && s.first !== s.title && <ReadRow label="第一句">{s.first}</ReadRow>}
               <ReadRow label="所在文件夹"><span className="break-all">{s.cwd || '—'}</span></ReadRow>
               <ReadRow label="开始">{when(s.started_at)}</ReadRow>
-              <ReadRow label="你说了几轮">{s.turns || '—'}</ReadRow>
+              <ReadRow label="你说了几轮">{s.turns === null ? '未提供可靠计数' : s.turns || '—'}</ReadRow>
               <ReadRow label="产出">{s.outputs ? <Link className="text-primary hover:underline" to={`/outputs?session=${encodeURIComponent(s.id)}`}>{s.outputs} 个文件或图片</Link> : '没有记到写文件的动作'}</ReadRow>
               {s.resume && <ReadRow label="接着聊"><code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{s.resume}</code></ReadRow>}
             </dl>
-            <p className="mt-3 text-xs text-muted-foreground">{s.demo ? '演示数据，没有对应的真实对话。' : s.link ? `“在 ${s.tool_name} 里打开”用的是 ${s.tool === 'codex' ? 'codex://' : 'claude://'} 链接，要这台电脑装着${s.tool === 'codex' ? ' Codex' : ' Claude'} 桌面版。` : '这个对话不是在桌面版里开的，没有能直接跳回去的链接：到上面那个文件夹里，在终端运行“接着聊”那条命令。'}</p>
+            <p className="mt-3 text-xs text-muted-foreground">{s.demo ? '演示数据，没有对应的真实对话。' : s.link ? `“在 ${s.tool_name} 里打开”用的是 ${s.tool === 'codex' ? 'codex://' : 'claude://'} 链接，要这台电脑装着${s.tool === 'codex' ? ' Codex' : ' Claude'} 桌面版。` : s.resume ? '到上面那个文件夹里，在终端运行“接着聊”那条命令。' : '尚未确认这个工具按对话打开的官方方式，请在原应用中查找。'}</p>
           </SheetSection>
         </>
       )}

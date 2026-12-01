@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button'
 import { GoLink } from '@/features/today/parts'
 import type { CardData, Session, SessionStatus } from './types'
 
-export const SESSION_STATUSES: SessionStatus[] = ['做完未读', '在等我', '进行中', '没做完', '做完了']
-const TONE: Record<SessionStatus, 'primary' | 'warn' | 'info' | 'neutral' | 'ok'> = { 做完未读: 'primary', 在等我: 'warn', 进行中: 'info', 没做完: 'neutral', 做完了: 'ok' }
+export const SESSION_STATUSES: SessionStatus[] = ['做完未读', '在等我', '进行中', '没做完', '做完了', '未知']
+const TONE: Record<SessionStatus, 'primary' | 'warn' | 'info' | 'neutral' | 'ok'> = { 做完未读: 'primary', 在等我: 'warn', 进行中: 'info', 没做完: 'neutral', 做完了: 'ok', 未知: 'neutral' }
 
 /** 对话状态。推断出来的后面带一个“推”字的小点提示（鼠标移上去看依据） */
 export function SessionBadge({ s }: { s: Pick<Session, 'status' | 'why' | 'inferred'> }) {
@@ -31,6 +31,7 @@ export function OpenSession({ s, size = 'sm', prominent = false }: { s: Pick<Ses
   const read = useWrite(() => api.post(`/m/pa/sessions/${encodeURIComponent(s.id)}/read`, {}))
   const label = `在 ${s.tool_name} 里打开`
   const variant = prominent ? 'default' : 'outline'
+  if (!s.link && !s.resume && (!s.demo || s.tool_name === 'WorkBuddy')) return null
   if (s.demo) return <Button size={size} variant={variant} onClick={() => toast.info('演示数据，没有对应的真实对话')}>{label}<ExternalLink /></Button>
   if (s.link) return <Button asChild size={size} variant={variant}><a href={s.link} onClick={() => read.mutate(undefined)}>{label}<ExternalLink /></a></Button>
   return <Button size={size} variant={variant} title={s.resume ? '复制接着聊的命令，在终端运行' : '没有可用的对话地址'} onClick={async () => {

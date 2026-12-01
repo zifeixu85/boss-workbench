@@ -9,7 +9,7 @@ import { getOutput, imageFile, listOutputs, openOnMac, recentOutputs, thumbFile 
 import { buildPulse } from './pulse-calc.ts'
 import { now } from './store.ts'
 import { reportView } from './reports.ts'
-import { scan, scanSoon, scannedAt, sources, SCAN_DAYS } from './scan.ts'
+import { scan, scanSoon, scannedAt, scanErrors, sources, SCAN_DAYS } from './scan.ts'
 import { allObjects } from './kb.ts'
 import { DONE_HOURS, RUNNING_MIN, STALE_DAYS } from './status.ts'
 import { kbCheck, kbCheckText } from './check.ts'
@@ -34,7 +34,7 @@ paRoutes.get('/progress', async (c) => {
   const links = sessionAssistants(list)
   const consumption = new Map(scopedUsage().sessions.map((s) => [s.id, s.usage]))
   return c.json(ok({
-    sessions: list.map((s) => ({ ...s, assistant: links.get(s.id) ?? null, token_usage: consumption.get(s.id) })), counts: statusCounts(list), scanned_at: scannedAt(), scanning, left: 0, errors: [], sources: sources(),
+    sessions: list.map((s) => ({ ...s, assistant: links.get(s.id) ?? null, token_usage: consumption.get(s.id) })), counts: statusCounts(list), scanned_at: scannedAt(), scanning, left: 0, errors: scanErrors(), sources: sources(),
     rules: { running_min: RUNNING_MIN, stale_days: STALE_DAYS, done_hours: DONE_HOURS, scan_days: SCAN_DAYS },
     objects: allObjects().map((x) => ({ path: x.object.path, name: x.object.name, type: x.cls.name })),
   }))

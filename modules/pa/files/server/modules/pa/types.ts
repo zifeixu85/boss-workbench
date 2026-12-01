@@ -63,5 +63,5 @@ export type SessionMeta = {
   limits?: import('./usage-calc.ts').CodexLimits | null
 }
 
-export type Status = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完'
-export const STATUSES: Status[] = ['进行中', '在等我', '做完未读', '做完了', '没做完']
+export type Status = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完' | '未知'
+export const STATUSES: Status[] = ['进行中', '在等我', '做完未读', '做完了', '没做完', '未知']

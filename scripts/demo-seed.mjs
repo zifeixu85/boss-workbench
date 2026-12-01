@@ -34,9 +34,9 @@ const safe = (rel) => {
   return p
 }
 const manifest = safe('工作台/演示/manifest.json')
-const VERSION = 'ranjie-v3'
+const VERSION = 'ranjie-v4'
 const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
-if (previous && !['ranjie-v1', 'ranjie-v2', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
+if (previous && !['ranjie-v1', 'ranjie-v2', 'ranjie-v3', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
 if (previous?.complete && previous.version === VERSION) {
   console.log(readFileSync(manifest, 'utf8')); console.log('已灌过同一版，未重复写入。'); process.exit(0)
 }
@@ -59,6 +59,7 @@ process.env.WORKBENCH_DB = dbPath
 process.env.DEMO_TODAY = DAY
 // 就算配置漏读，脚本内也只指向实例里的空目录，绝不扫描真实 HOME。
 process.env.PA_CODEX_HOME = safe('工作台/演示/空Codex')
+process.env.PA_WORKBUDDY_HOME = safe('工作台/演示/空WorkBuddy')
 process.env.PA_CLAUDE_HOME = safe('工作台/演示/空Claude')
 process.env.PA_CLAUDE_APP_DIR = safe('工作台/演示/空ClaudeApp')
 process.env.PA_IMAGE_DIRS = safe('工作台/演示/空图片')
@@ -139,9 +140,13 @@ for (const [i,a] of assistants.entries()) {
   sessions.push(session(`demo-resident-${i+1}`,`${a[2]} ${a[1]}｜${a[3]}常驻`,root,i%2?'做完未读':'在等我',i+1))
 }
 put('演示资料/助理/花名册.md', `# 花名册（演示）\n\n| 名字 | 头像 | 职责 | 管什么 | 常驻对话 |\n|---|---|---|---|---|\n${assistants.map((a,i)=>`| [[演示资料/助理/${a[0]}/IDENTITY.md\\|${a[1]}]] | ${a[2]} | ${a[3]} | ${a[4]} | codex:demo-resident-${i+1} |`).join('\n')}\n`)
-put('演示资料/助理/总助-知秋/派单记录.md', `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| ${dayAgo(8)} | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
+put('演示资料/助理/总助-知秋/派单记录.md', `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| ${DAY} | 店庆海报素材清单 | 青禾 | 内容-青禾 | workbuddy:demo-workbuddy-1 | | 对方说做完了 | 素材清单 | 演示 |\n| ${dayAgo(8)} | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
 sessions.push(session('demo-unclassified','临时资料整理（尚未归类）',safe('演示资料/临时'),'做完未读',1))
 sessions.push(session('demo-claude-1','黄油规格复核',safe('演示资料/项目工作/黄油与面粉补货'),'做完未读',2,[safe('演示资料/项目工作/黄油与面粉补货/供应商询价记录.md')],'claude',dayAgo(8)))
+for (const [i, title] of ['店庆海报素材清单', '黄油到货核对', '临时文件归整'].entries()) {
+  const s = session(`demo-workbuddy-${i+1}`, title, i === 1 ? safe('演示资料/项目工作/黄油与面粉补货') : safe('演示资料/临时'), '做完未读', 1, [], 'workbuddy')
+  s.usage = []; sessions.push(s)
+}
 put('工作台/演示/会话计数.json', JSON.stringify({ demo:true, version:1, sessions },null,2)+'\n')
 // 演示实例只展示夹具；已有索引已随数据库备份，可恢复，真实源文件不动。
 tx(()=>{ for (const t of ['pa_marks','pa_outputs','pa_usage','pa_files','pa_sessions','pa_state']) run(`DELETE FROM ${t}`) })
@@ -198,7 +203,7 @@ for(const [i,p] of pieces.entries()) {
 }
 // 第四篇本周排期仍处于选题阶段，和三篇已有稿的待发布状态区分。
 run("UPDATE xhs_pieces SET status='已选',scheduled_date=:day,scheduled_time='12:00' WHERE id=:id",{id:pieces[8].id,day:dayAgo(-1)})
-put('工作台/演示/先读我.md',`# 然姐演示实例\n\n全部内容与数字虚构，固定日期 ${DAY}。对话和用量来自本目录“会话计数.json”，不读取真实 Codex/Claude 记录；不存在的夹具会报错，不回退。演示对话链接只打开工作台进展，不进入真实 Codex。内嵌 Codex 只保留入口，未生成对话。\n\n灌入前备份：${backup}\n\nv1 可直接升级到 v2，同一版重跑是空操作。小红书样例整体重建，旧收件箱收起，旧小红书数据源与规则移除；数据库和文件先备份。请在工作台停止时灌入。恢复请先停服务，用备份中的数据库和文件替换，并移除 manifest 后再重新准备；不要把此实例当生产库。\n`)
-const result={demo:true,version:VERSION,previous_version:previous?.version ?? null,complete:true,date:DAY,instance:root,app,backup,counts:{projects:projects.length,todos:20,events:10,weekly_reports:3,daily_reports:7,assistants:assistants.length,dispatch:dispatch.length+1,sessions:sessions.length,automations:automations.length,topics:pieces.length,drafts:6,versions:18,published:3},changed_files:changed}
+put('工作台/演示/先读我.md',`# 然姐演示实例\n\n全部内容与数字虚构，固定日期 ${DAY}。对话和用量来自本目录“会话计数.json”，不读取真实 Codex、Claude Code、WorkBuddy 记录；不存在的夹具会报错，不回退。演示对话链接只打开工作台进展，不进入真实 Codex。内嵌 Codex 只保留入口，未生成对话。\n\n灌入前备份：${backup}\n\nv1、v2、v3 可直接升级到 v4，同一版重跑是空操作。小红书样例整体重建，旧收件箱收起，旧小红书数据源与规则移除；数据库和文件先备份。请在工作台停止时灌入。恢复请先停服务，用备份中的数据库和文件替换，并移除 manifest 后再重新准备；不要把此实例当生产库。\n`)
+const result={demo:true,version:VERSION,previous_version:previous?.version ?? null,complete:true,date:DAY,instance:root,app,backup,counts:{projects:projects.length,todos:20,events:10,weekly_reports:3,daily_reports:7,assistants:assistants.length,dispatch:dispatch.length+2,sessions:sessions.length,automations:automations.length,topics:pieces.length,drafts:6,versions:18,published:3},changed_files:changed}
 put('工作台/演示/manifest.json',JSON.stringify(result,null,2)+'\n')
 console.log(JSON.stringify(result,null,2))

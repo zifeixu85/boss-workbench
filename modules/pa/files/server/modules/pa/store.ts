@@ -8,17 +8,20 @@ import { BadRequest, NotFound, type Actor } from '../../services/common.ts'
 import { allObjects } from './kb.ts'
 import { matchObject } from './match.ts'
 import { inferStatus } from './status.ts'
+import { workbuddyStatus } from './workbuddy.ts'
+import { usageRegistry } from './assistants.ts'
+import { attributeUsage } from './usage-attribution.ts'
 import { STATUSES, type Status } from './types.ts'
 
 type Row = {
   id: string; tool: string; sid: string; cwd: string; title: string; title_from: string; first: string; origin: string; kind: string
   started_at: string; last_at: string; last_role: string; turn_open: number; asks: number; aborted: number; turns: number; seen: number | null; archived: number; app_waiting: number | null; app_sid: string | null
-  read_at: string | null; m_status: string | null; status_at: string | null; m_object: string | null
+  source_status: string; read_at: string | null; m_status: string | null; status_at: string | null; m_object: string | null
 }
 export type SessionView = {
   demo: boolean
   id: string; tool: string; tool_name: string; kind: string; title: string; title_from: string; first: string; cwd: string; folder: string
-  started_at: string; last_at: string; turns: number
+  started_at: string; last_at: string; turns: number | null
   status: Status; why: string; inferred: boolean
   /** 状态是你手动改的（对话之后没再动过） */
   manual: boolean
@@ -29,11 +32,13 @@ export type SessionView = {
   outputs: number
 }
 
-export const TOOL_NAMES: Record<string, string> = { codex: 'Codex', claude: 'Claude Code' }
+export const TOOL_NAMES: Record<string, string> = { codex: 'Codex', claude: 'Claude Code', workbuddy: 'WorkBuddy' }
 export const now = () => (demoNow() ?? (process.env.PA_NOW ? Date.parse(process.env.PA_NOW) : Date.now()))
 
 function view(r: Row, outputs: number, objects = allObjects()): SessionView {
-  const st = inferStatus({ lastAt: r.last_at, turnOpen: !!r.turn_open, lastRole: r.last_role, asks: !!r.asks, aborted: !!r.aborted, seen: r.seen === null ? null : !!r.seen, archived: !!r.archived, ...(r.app_waiting === null ? {} : { appWaiting: !!r.app_waiting }) }, now(), { readAt: r.read_at, status: r.m_status, statusAt: r.status_at })
+  const st = r.tool === 'workbuddy' && r.origin !== '演示夹具'
+    ? workbuddyStatus({ status: r.source_status, lastAt: r.last_at, seen: r.seen === null ? null : !!r.seen }, now(), { readAt: r.read_at, status: r.m_status, statusAt: r.status_at })
+    : inferStatus({ lastAt: r.last_at, turnOpen: !!r.turn_open, lastRole: r.last_role, asks: !!r.asks, aborted: !!r.aborted, seen: r.seen === null ? null : !!r.seen, archived: !!r.archived, ...(r.app_waiting === null ? {} : { appWaiting: !!r.app_waiting }) }, now(), { readAt: r.read_at, status: r.m_status, statusAt: r.status_at })
   const title = r.title || r.first || '（没有标题）'
   let object: SessionView['object'] = null
   if (r.m_object && r.m_object !== '-') {
@@ -41,15 +46,18 @@ function view(r: Row, outputs: number, objects = allObjects()): SessionView {
     if (o) object = { path: o.object.path, name: o.object.name, type: o.cls.name, by: '手动' }
   }
   if (!object && r.m_object !== '-') {
-    const m = matchObject({ cwd: r.cwd, title: r.title, first: r.first }, objects.map((x) => x.object), homedir())
+    const registry = r.tool === 'workbuddy' ? usageRegistry() : null
+    const attributed = registry ? attributeUsage(r, registry.assistants, registry.dispatch, objects.map((x) => x.object), homedir()) : null
+    const m = attributed ? (attributed.project ? { path: attributed.project, by: attributed.project_reason } : null)
+      : matchObject({ cwd: r.cwd, title: r.title, first: r.first }, objects.map((x) => x.object), homedir())
     const o = m && objects.find((x) => x.object.path === m.path)
     if (m && o) object = { path: m.path, name: o.object.name, type: o.cls.name, by: m.by }
   }
   return {
     demo: r.origin === '演示夹具',
     id: r.id, tool: r.tool, tool_name: TOOL_NAMES[r.tool] ?? r.tool, kind: r.kind, title, title_from: r.title ? r.title_from : r.first ? '第一句' : '', first: r.first, cwd: r.cwd, folder: basename(r.cwd) || r.cwd,
-    started_at: r.started_at, last_at: r.last_at, turns: r.turns, ...st, manual: !!(r.m_status && r.status_at && r.status_at >= r.last_at), object,
-    link: r.origin === '演示夹具' ? null : r.tool === 'codex' ? `codex://threads/${r.sid}` : r.app_sid ? `claude://code/continue?session=${r.app_sid}` : null,
+    started_at: r.started_at, last_at: r.last_at, turns: r.tool === 'workbuddy' ? null : r.turns, ...st, manual: !!(r.m_status && r.status_at && r.status_at >= r.last_at), object,
+    link: r.origin === '演示夹具' ? null : r.tool === 'codex' ? `codex://threads/${r.sid}` : r.tool === 'claude' && r.app_sid ? `claude://code/continue?session=${r.app_sid}` : null,
     resume: r.origin !== '演示夹具' && r.tool === 'claude' ? `claude --resume ${r.sid}` : null,
     outputs,
   }

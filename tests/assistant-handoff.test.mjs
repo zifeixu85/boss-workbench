@@ -18,7 +18,7 @@ test('无关项目：只改内容拦安装 → 配模块 → 自定义叫法与�
   for (const p of [app, kb, elsewhere, codex]) mkdirSync(p, { recursive: true })
   cpSync(template, app, { recursive: true, filter: (p) => !/[\/](node_modules|dist|\.vite|Codex插件|数据)([\/]|$)/.test(p.slice(template.length)) })
   symlinkSync(join(template, 'node_modules'), join(app, 'node_modules'), 'junction')
-  const env = { ...process.env, HOME: join(temp, 'home'), USERPROFILE: join(temp, 'home'), CODEX_HOME: codex, PA_CODEX_HOME: codex, PA_CLAUDE_HOME: join(temp, 'claude'), WORKBENCH_ROOT: kb, WORKBENCH_DB: join(temp, '数据/workbench.db'), WORKBENCH_NO_START: '1', NO_COLOR: '1', DEMO_TODAY: 'off' }
+  const env = { ...process.env, HOME: join(temp, 'home'), USERPROFILE: join(temp, 'home'), CODEX_HOME: codex, PA_CODEX_HOME: codex, PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(temp, 'claude'), WORKBENCH_ROOT: kb, WORKBENCH_DB: join(temp, '数据/workbench.db'), WORKBENCH_NO_START: '1', NO_COLOR: '1', DEMO_TODAY: 'off' }
   let stop = async () => {}
   t.after(async () => { try { await stop() } finally { rmSync(temp, { recursive: true, force: true }) } })
   put(join(kb, 'AGENTS.md'), '# 然姐的资料\n助理看 团队/花名册.md。\n')

@@ -2,7 +2,7 @@
 // 属性读 IDENTITY 开头的固定项，缺的用花名册（约定 11.12 改的名，旧名“同事清单”也认）那一行补；两处不一致以 IDENTITY 为准，页面上说一句。
 // 对话归到哪个助理见 assistant-parse.ts 的 matchAssistant；用量按归到的对话加总（估的：只算这台电脑上的对话记录）。只读，不改文件。
 import { scopedUsage, USAGE_NOTE } from './scoped-usage.ts'
-import { threadMatches } from './usage-attribution.ts'
+import { attributeUsage, threadMatches } from './usage-attribution.ts'
 import type { TokenUsage } from '../../../shared/token-usage.ts'
 import { archiveFiles } from './archive-files.ts'
 import { join } from 'node:path'
@@ -99,11 +99,13 @@ const shown = (s: SessionView, dock: ReturnType<typeof dockThreads>) => (dock.ge
 /** 每个对话归哪个助理（进展、产出的“按助理”也用这个） */
 export function sessionAssistants(sessions: SessionView[], loaded = loadAssistants()): Map<string, SessionLink> {
   const keys = loaded.list.map((a) => ({ key: a.key, name: a.name, avatar: a.avatar, thread: a.thread, chief: a.chief }))
-  const dispatched = dispatchOf(loaded.list).map((d) => d.to).filter(Boolean)
+  const dispatch = dispatchOf(loaded.list)
+  const dispatched = dispatch.map((d) => d.to).filter(Boolean)
   const dock = dockThreads()
   const out = new Map<string, SessionLink>()
   for (const s of sessions) {
-    const m = matchAssistant({ title: s.title, first: s.first, dock: dock.has(s.id), persona: dock.get(s.id)?.persona }, keys, dispatched)
+    const registered = s.tool === 'workbuddy' ? attributeUsage(s, keys, dispatch, [], '') : null
+    const m = registered ? (registered.assistant ? { key: registered.assistant, by: (keys.some((a) => a.key === registered.assistant && threadMatches(a.thread, s)) ? '常驻对话' : '派单记录') as MatchBy } : null) : matchAssistant({ title: s.title, first: s.first, dock: dock.has(s.id), persona: dock.get(s.id)?.persona }, keys, dispatched)
     const a = m && loaded.list.find((x) => x.key === m.key)
     if (m && a) out.set(s.id, { key: a.key, name: a.name, avatar: a.avatar, by: m.by })
   }
@@ -173,7 +175,7 @@ export function assistantDetail(key: string) {
   const sessions = listSessions({ days: 30 })
   const links = sessionAssistants(sessions, loaded)
   const dock = dockThreads()
-  const mine = sessions.filter((s) => links.get(s.id)?.key === key).map((s) => ({ id: s.id, title: shown(s, dock), status: s.status, why: s.why, last_at: s.last_at, started_at: s.started_at, link: s.link, by: links.get(s.id)!.by, outputs: s.outputs, object: s.object }))
+  const mine = sessions.filter((s) => links.get(s.id)?.key === key).map((s) => ({ id: s.id, tool_name: s.tool_name, title: shown(s, dock), status: s.status, why: s.why, last_at: s.last_at, started_at: s.started_at, link: s.link, by: links.get(s.id)!.by, outputs: s.outputs, object: s.object }))
   const rank = (n: string) => { const i = FILE_ORDER.indexOf(n); return i < 0 ? 99 : i }
   const files = archiveFiles(ROOT, a.folder, readable).sort((x, y) => rank(x.name) - rank(y.name) || x.path.localeCompare(y.path, 'zh')).map((f) => {
     const check = a.role?.files.find((r) => r.path === f.path)

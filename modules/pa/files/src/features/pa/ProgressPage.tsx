@@ -36,7 +36,7 @@ export default function ProgressPage() {
   const rescan = useWrite(() => api.post<Scan>('/m/pa/scan', {}), (r) => (r.left ? `读了 ${r.read} 个记录文件，还剩 ${r.left} 个，再点一次接着读` : `扫完了，现在有 ${r.sessions} 个对话`))
   const set = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v === null) n.delete(k); else n.set(k, v); return n }, { replace: k !== 's' })
 
-  const head = <PageHeader eyebrow="我的助理" title="进展" desc="所有 AI 对话做到哪了。只读这台电脑上 Codex、Claude Code 的对话记录，只取标题、文件夹和时间，不存对话内容。"
+  const head = <PageHeader eyebrow="我的助理" title="进展" desc="所有 AI 对话做到哪了。只读这台电脑上 Codex、Claude Code、WorkBuddy 的对话记录，只取标题、文件夹和时间，不存对话内容。"
     actions={<Button variant="outline" onClick={() => rescan.mutate(undefined)} disabled={rescan.isPending}><RefreshCw className={rescan.isPending ? 'animate-spin' : ''} />重新扫一遍</Button>} />
   if (error && !data) return <>{head}<PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
   if (!data) return <>{head}<PageBody className="grid gap-3"><Skeleton className="h-9 w-96" /><Skeleton className="h-96" /></PageBody></>
@@ -90,7 +90,7 @@ export default function ProgressPage() {
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           状态大多是推断的：看最后一轮结束没有、最后一段话像不像在问你、多久没动（{data.rules.running_min} 分钟内还在动算进行中；做完两天多没动、或超过 {data.rules.stale_days} 天没动，按做完了算；最近一轮没跑完就断了的算没做完）。Codex 桌面版的对话，看没看用的是 Codex 自己记的。会有不准，点开一条可以手动改，改动只记在工作台里。
-          只读得到这台电脑上的对话，网页版和云端的读不到；只读近 {data.rules.scan_days} 天动过的记录。
+          WorkBuddy 只取会话索引中的标题、目录、时间和应用状态；轮数与 Token 未提供可靠计数时留空。只读本机记录，不拉取云端；Codex、Claude Code 扫描近 {data.rules.scan_days} 天动过的记录，WorkBuddy 读取本地会话索引，本页展示近 30 天。
           {data.scanned_at && ` 上次扫描 ${when(data.scanned_at)}。`}{data.left > 0 && ` 还有 ${data.left} 个记录文件没读完，点“重新扫一遍”接着读。`}
           {missing.length > 0 && ` 这台电脑上没找到 ${missing.map((m) => m.name).join('、')} 的记录目录。`}
           {data.errors.length > 0 && ` 有 ${data.errors.length} 个文件没读成。`}
