@@ -10,10 +10,20 @@ export type Report = {
   problems: string[]
 }
 
-export function parseReport(md: string, path: string): Report {
+/** 报告直接放在登记的报告文件夹里、没分 日报/ 周报/ 子文件夹时（比如登记的是现成的 工作/周报）：按文件名、文件夹名猜是哪种 */
+export function kindFromName(file: string, dir = ''): ReportKind | null {
+  const name = file.replace(/\.md$/i, '')
+  if (/^\d{4}-W\d{1,2}$/.test(name)) return '周报'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(name)) return '日报'
+  if (/^\d{4}-\d{2}$/.test(name)) return '月报'
+  return REPORT_KINDS.find((k) => dir.endsWith(k)) ?? null
+}
+
+export function parseReport(md: string, path: string, hint?: ReportKind | null): Report {
   const { meta, body } = front(md)
   const parts = path.split('/')
-  const folder = parts[parts.length - 2] as ReportKind
+  const dirName = parts[parts.length - 2] ?? ''
+  const folder = (REPORT_KINDS.includes(dirName as ReportKind) ? dirName : hint ?? dirName) as ReportKind
   const problems: string[] = []
   const t = str(meta['类型'])
   const kind = REPORT_KINDS.includes(t as ReportKind) ? (t as ReportKind) : folder

@@ -219,7 +219,10 @@ test('登记好了只差报告、收件箱文件夹：不再让人做升级检�
   assert.match(text, /只差文件夹/)
   assert.match(text, /“建报告”/)
   assert.match(text, /“建收件箱”/)
-  assert.doesNotMatch(text, /检查一下我的知识库|要先做升级检查/)
+  assert.doesNotMatch(text, /要先做升级检查/)
+  assert.match(text, /或者再说一次“检查一下我的知识库”，它会帮你建好/, 'boss-kb 3.1.3：两种说法都会建好')
+  assert.doesNotMatch(text, /只建一个空文件夹/)
+  assert.doesNotMatch(text, /90-日志与报告|00-收件箱/, '没登记的位置不写默认路径')
   // 只差收件箱：只说那一句
   const one = checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/a.md': 'x', '10-客户/b.md': 'x', '01-关于我/助理/': '', '90-日志与报告/': '' }))
   assert.deepEqual(one.says.map((s) => s.say), ['建收件箱'])
@@ -232,4 +235,15 @@ test('“我关注的”还有对不上的、或者根本没有档案：缺文�
   const none = checkKb(kb({ 'AGENTS.md': '# 库', '01-关于我/助理/': '' }))
   assert.equal(page(none, 'reports').fix, undefined)
   assert.deepEqual(none.says.map((s) => s.say), [NEXT_SAY])
+})
+
+test('没登记的位置不写默认路径（实际会建在哪由升级检查按库的习惯定，比如手册写法在 全局/…）；登记了的照写', () => {
+  const r = checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/a.md': 'x', '10-客户/b.md': 'x' }))
+  assert.equal(page(r, 'roles').need, '还没有助理。建第一个总助时会自动建好')
+  assert.equal(page(r, 'roles').where, undefined)
+  for (const id of ['reports', 'confirm']) assert.match(page(r, id).need, /按你的库来定位置/)
+  assert.doesNotMatch(checkText(r), /01-关于我\/助理|90-日志与报告|00-收件箱/)
+  const reg = checkKb(kb({ '知识库档案.md': `${PROFILE}\n## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 报告 | 全局/报告 |\n| 助理 | 全局/助理 |\n`, '02-项目/a.md': 'x', '10-客户/b.md': 'x' }))
+  assert.match(page(reg, 'reports').need, /全局\/报告/)
+  assert.match(page(reg, 'roles').need, /全局\/助理/)
 })

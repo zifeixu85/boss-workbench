@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { TYPE_LIBRARY, PAGE_TYPES } from '../files/server/modules/pa/type-library.ts'
 import { parseProfile } from '../files/server/modules/pa/profile.ts'
 import { parseObject, objectNameFromPath } from '../files/server/modules/pa/object-parse.ts'
-import { parseReport, periodOf, reportSummary } from '../files/server/modules/pa/report-parse.ts'
+import { kindFromName, parseReport, periodOf, reportSummary } from '../files/server/modules/pa/report-parse.ts'
 import { front, unlink } from '../files/server/modules/pa/text.ts'
 import { cardLines, memoryStats, CARD_MAX_LINES, MEMORY_MAX_LINES } from '../files/server/modules/pa/role-parse.ts'
 
@@ -309,4 +309,18 @@ test('自定义的一类（约定 11.8，比如“学员”）：类型库里没
   assert.ok(!r.problems.some((p) => /学员.*不在类型库/.test(p)))
   assert.ok(r.problems.some((p) => /讲师.*状态对照/.test(p)))
   assert.deepEqual(xy.fields, [])
+})
+
+test('报告文件夹登记的是现成的单个文件夹（工作/周报），报告直接放在里面：按文件名、文件夹名认出是哪种，不报“放错文件夹”（2026-12-01）', () => {
+  assert.equal(kindFromName('2026-W48.md'), '周报')
+  assert.equal(kindFromName('2026-12-01.md'), '日报')
+  assert.equal(kindFromName('2026-11.md'), '月报')
+  assert.equal(kindFromName('本周小结.md', '工作/周报'), '周报')
+  assert.equal(kindFromName('说明.md', '全局/报告'), null)
+  const r = parseReport('---\n期间: 2026-W48\n---\n\n## 做了什么\n- 一件\n', '工作/周报/2026-W48.md', kindFromName('2026-W48.md', '工作/周报'))
+  assert.equal(r.kind, '周报')
+  assert.equal(r.period, '2026-W48')
+  assert.ok(!r.problems.some((p) => p.includes('文件夹')), r.problems.join('；'))
+  const flat = parseReport('---\n类型: 周报\n期间: 2026-W48\n---\n\n## 做了什么\n', '全局/报告/2026-W48.md', '周报')
+  assert.deepEqual([flat.kind, flat.problems], ['周报', []])
 })

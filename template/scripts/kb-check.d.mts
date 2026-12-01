@@ -18,6 +18,7 @@ export const CONTINUE_SAY: string
 export function checkKb(root: string): KbCheck
 export function checkText(r: KbCheck): string
 export function folderLine(says: KbCheckSay[]): string
+export function registeredPositions(text: string, root?: string): Set<string>
 export type DerivedClass = { name: string; layer: string; folder: string; patterns: string[]; state: 'ok' | 'empty' | 'missing' }
 export function deriveClasses(text: string, probe: (folder: string, patterns: string[], type: string) => boolean | 'ok' | 'empty' | 'missing'): DerivedClass[]
 export function objectFiles(root: string, folder: string, patterns: string[] | undefined, type?: string, options?: { skip?: (path: string) => boolean }): string[]

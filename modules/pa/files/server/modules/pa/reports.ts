@@ -6,7 +6,7 @@ import { ROOT, all, get, run, logChange, nowIso } from '../../db.ts'
 import { canReadKbPath, writeKb } from '../../services/kb.ts'
 import { BadRequest, NotFound, type Actor } from '../../services/common.ts'
 import { readRel, reportSwitch } from './kb.ts'
-import { parseReport, periodOf, reportLine, reportSummary, weekOf, REPORT_KINDS, type Report, type ReportKind } from './report-parse.ts'
+import { kindFromName, parseReport, periodOf, reportLine, reportSummary, weekOf, REPORT_KINDS, type Report, type ReportKind } from './report-parse.ts'
 import { listSessions, now } from './store.ts'
 import { outputStats } from './outputs.ts'
 import { places } from './places.ts'
@@ -56,13 +56,18 @@ function indexedPeriod(from: string, to: string) {
 }
 
 /** 某一种报告有哪些（按期间从新到旧） */
+const mdFiles = (dir: string) => (existsSync(dir) && canReadKbPath(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('.') && !/^readme\.md$/i.test(f) && f !== TEMPLATE_FILE) : [])
+
+/** 某一种报告有哪些（按期间从新到旧）。放在 <报告文件夹>/<日报|周报|月报>/ 里的照读；
+ *  报告文件夹登记的是现成的单个文件夹、报告直接放在里面（比如 工作/周报/2026-W48.md）也读（2026-12-01）：按开头的“类型”，没写就按文件名、文件夹名认 */
 export function listReports(kind: ReportKind): Report[] {
   const REPORT_DIR = reportDir()
-  const dir = join(ROOT, REPORT_DIR, kind)
-  if (!existsSync(dir) || !canReadKbPath(dir)) return []
-  return readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('.') && !/^readme\.md$/i.test(f))
+  const nested = mdFiles(join(ROOT, REPORT_DIR, kind))
     .flatMap((f) => { try { return [parseReport(readRel(`${REPORT_DIR}/${kind}/${f}`), `${REPORT_DIR}/${kind}/${f}`)] } catch { return [] } })
-    .sort((a, b) => b.period.localeCompare(a.period))
+  const flat = mdFiles(join(ROOT, REPORT_DIR))
+    .flatMap((f) => { try { return [parseReport(readRel(`${REPORT_DIR}/${f}`), `${REPORT_DIR}/${f}`, kindFromName(f, REPORT_DIR))] } catch { return [] } })
+    .filter((r) => r.kind === kind && !r.problems.some((p) => p.includes('认不出来')))
+  return [...nested, ...flat].sort((a, b) => b.period.localeCompare(a.period))
 }
 
 const localDay = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
@@ -142,11 +147,12 @@ export function registerReport(path: string, actor: Actor) {
   const rel = path.replace(/\\/g, '/').replace(/^\.?\//, '')
   const REPORT_DIR = reportDir()
   const esc = REPORT_DIR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const m = rel.match(new RegExp(`^${esc}/(日报|周报|月报)/[^/]+\\.md$`))
-  if (!m) throw new BadRequest(`报告要放在知识库的 ${REPORT_DIR}/日报|周报|月报/ 下，写从知识库根目录起的路径，比如 ${REPORT_DIR}/周报/2026-W48.md`)
+  // 一般放在 <报告文件夹>/<日报|周报|月报>/ 下；报告文件夹是现成的单个文件夹时，直接放在里面也行
+  const m = rel.match(new RegExp(`^${esc}/((日报|周报|月报)/)?[^/]+\\.md$`))
+  if (!m) throw new BadRequest(`报告要放在知识库的 ${REPORT_DIR}/日报|周报|月报/ 下（或直接放在 ${REPORT_DIR}/ 里），写从知识库根目录起的路径，比如 ${REPORT_DIR}/周报/2026-W48.md`)
   const abs = join(ROOT, rel)
   if (!existsSync(abs) || !canReadKbPath(abs)) throw new NotFound(`知识库里没有这个文件：${rel}（先把报告写进知识库，再登记）`)
-  const r = parseReport(readRel(rel), rel)
+  const r = parseReport(readRel(rel), rel, m[2] ? null : kindFromName(rel.split('/').pop() ?? '', REPORT_DIR))
   if (r.problems.length) throw new BadRequest(`这份报告的格式还不对：${r.problems.join('；')}`)
   if (!r.sections.length) throw new BadRequest('这份报告没有正文小节（用“## 做了什么”这样的二级标题）')
   run('INSERT INTO pa_reports (path, kind, period, by, registered_at) VALUES (:path, :kind, :period, :by, :at) ON CONFLICT(path) DO UPDATE SET kind = :kind, period = :period, by = :by, registered_at = :at',

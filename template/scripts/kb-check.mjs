@@ -145,6 +145,14 @@ export function readPositions(text, root) {
   return out
 }
 
+/** “位置”小节里真登记了的几样（没登记的用的是默认位置，说给老板听时不写那个默认路径：实际建在哪由升级检查按库的习惯定，2026-12-01） */
+export function registeredPositions(text, root) {
+  const out = new Set()
+  if (!text && root && isFile(join(root, '助理', '花名册.md'))) { out.add('助理'); out.add('报告') }
+  for (const [what, where] of table(text, '位置')?.rows ?? []) { const key = what === '往来记录' ? LOG_KEY : what; if (clean(where)) out.add(key) }
+  return out
+}
+
 /** 档案：按顺序找到的第一份（根目录的优先）和它的全文 */
 export function readProfile(root) {
   const found = PROFILES.find((p) => isFile(join(root, p.path)))
@@ -174,6 +182,7 @@ export function checkKb(rootIn) {
   const found = readProfile(root)
   const text = found?.text ?? ''
   const positions = readPositions(text, root)
+  const registered = registeredPositions(text, root)
   const at = (rel) => join(root, rel)
 
   // 我关注的：档案里的表（文件怎么认那一列按表头找），每一类的文件夹在不在、认得出几份、是不是类型库里有页面的类
@@ -204,7 +213,9 @@ export function checkKb(rootIn) {
   const folderPage = (id, label, what, does, missing) => {
     const where = positions[what]
     const ok = isDir(at(where))
-    return { id, label, status: ok ? '能用' : missing.status, where, does, ...(ok ? {} : { need: missing.need(where), ...(registeredOk && FOLDER_SAY[id] ? { fix: FOLDER_SAY[id] } : {}) }) }
+    // 没登记的位置是默认值，不一定就建在那：不把它说出来
+    const shown = registered.has(what) || ok ? where : null
+    return { id, label, status: ok ? '能用' : missing.status, ...(shown ? { where } : {}), does, ...(ok ? {} : { need: missing.need(shown), ...(registeredOk && FOLDER_SAY[id] ? { fix: FOLDER_SAY[id] } : {}) }) }
   }
   const pages = [
     { id: 'progress', label: '进展', status: '能用', does: '所有 AI 对话做到哪了', kb: false },
@@ -212,9 +223,9 @@ export function checkKb(rootIn) {
     { id: 'focus', label: '我关注的', status: focusNeed ? '要升级检查' : '能用', does: '项目、客户这些对象的列表和详情', classes, ...(focusNeed ? { need: focusNeed } : {}),
       ...(!focusNeed && derived.length ? { note: `按建库档案的“目录对应”推出来的（${okClasses.map((c) => `${c.name}：${c.folder}`).join('，')}），待确认${derived.filter((d) => d.state !== 'ok').map((d) => `；${d.name}没推出来（${lost(d)}）`).join('')}` } : {}) },
     // 助理和知识库分开：还没建助理不是知识库的问题，下一步是建总助，不是升级检查
-    folderPage('roles', '助理', '助理', '总助、内容助理、分身的文件齐不齐', { status: '还没建助理', need: (w) => `还没有助理（助理放在 ${w}）。建第一个总助时会自动建好` }),
-    folderPage('reports', '报告', '报告', '日报、周报', { status: '要升级检查', need: (w) => `还没有放报告的文件夹（${w}）` }),
-    folderPage('confirm', '驾驶舱里“要你确认的资料”', '收件箱', '收件箱里等你看的材料', { status: '要升级检查', need: (w) => `还没有收件箱文件夹（${w}）` }),
+    folderPage('roles', '助理', '助理', '总助、内容助理、分身的文件齐不齐', { status: '还没建助理', need: (w) => `还没有助理${w ? `（助理放在 ${w}）` : ''}。建第一个总助时会自动建好` }),
+    folderPage('reports', '报告', '报告', '日报、周报', { status: '要升级检查', need: (w) => (w ? `还没有放报告的文件夹（${w}）` : '还没有放报告的文件夹（建的时候按你的库来定位置）') }),
+    folderPage('confirm', '驾驶舱里“要你确认的资料”', '收件箱', '收件箱里等你看的材料', { status: '要升级检查', need: (w) => (w ? `还没有收件箱文件夹（${w}）` : '还没有收件箱文件夹（建的时候按你的库来定位置）') }),
   ]
   const kbReady = pages.every((p) => p.status !== '要升级检查') && classes.every((c) => c.ok && !c.derived)
   const assistantMissing = pages.some((p) => p.status === '还没建助理')
@@ -228,11 +239,10 @@ export function checkKb(rootIn) {
   return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
 }
 
-/** 只差文件夹时的那句话：想要哪页就说哪一句；知识库工具只建空文件夹并登记 */
+/** 只差文件夹时的那句话（boss-kb 3.1.3 起：说“建报告”“建收件箱”，或再说一次“检查一下我的知识库”，都会建好并登记） */
 export function folderLine(says) {
   if (!says.length) return ''
-  const what = { reports: '报告页', confirm: '驾驶舱里“要你确认的资料”' }
-  return `想要${says.map((x) => `${what[x.page]}，对 AI 说“${x.say}”`).join('；想要')}（知识库工具只建一个空文件夹并登记，别的不动，不用再做升级检查）。`
+  return `跟我说${says.map((x) => `“${x.say}”`).join('')}，或者再说一次“${NEXT_SAY}”，它会帮你建好。`
 }
 
 /** 一屏说清：现在就能用的、要先做升级检查才能用的（各缺什么）、还没建的助理、下一步说哪一句 */
