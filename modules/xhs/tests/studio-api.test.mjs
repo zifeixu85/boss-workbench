@@ -57,7 +57,7 @@ test('账号接口严格验证并留痕，命令和助理产出同步；恢复�
     assert.equal(pieceRow(p.id).created_by, '阿柚')
     assert.equal(findPieces({ account: 'ABC茶社' }).some(x => x.id === p.id), true)
     assert.equal(findPieces({ account: '木槿花艺' }).some(x => x.id === p.id), false)
-    assert.equal(xhsHooks.works().find(x => x.id === 'xhs:' + p.id).kind, '小红书 · ABC茶社')
+    assert.equal(xhsHooks.works, undefined, '内容中心管理稿件，不登记为助理通用产出')
     const cli = spawnSync(process.execPath, ['server/cli.ts', 'xhs-pieces', '--account', 'ABC茶社', '--json'], { encoding: 'utf8' })
     assert.equal(cli.status, 0, cli.stderr)
     assert.equal(JSON.parse(cli.stdout).some(x => x.id === p.id && x.account === 'ABC茶社'), true)

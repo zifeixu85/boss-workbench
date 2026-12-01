@@ -55,7 +55,7 @@ test('写一篇：内容页多一篇草稿，知识库多一份作品；改稿�
   const piece = b.json('xhs').plan // 命令能读
   assert.ok(piece)
   const kbText = readFileSync(join(b.KB, r.kb), 'utf8')
-  assert.match(kbText, /^---\n类型: 作品\n名称: "第一次买茶，最容易踩的三个坑"\n状态: 草稿\n平台: 小红书\n日期: \d{4}-\d{2}-\d{2}\n/, '名称按 YAML 加引号（约定 11.9：标题里有冒号、# 也不坏）')
+  assert.match(kbText, /^---\n类型: 小红书稿件\n名称: "第一次买茶，最容易踩的三个坑"\n状态: 草稿\n平台: 小红书\n日期: \d{4}-\d{2}-\d{2}\n/, '名称按 YAML 加引号（约定 11.9：标题里有冒号、# 也不坏）')
   assert.match(kbText, new RegExp(`工作台: xhs-piece:${r.id}`))
   assert.match(kbText, /确认: 待确认/)
   assert.match(kbText, /## 现在\n写给第一次买茶送人的上班族/)
@@ -102,3 +102,15 @@ test('知识库档案里没登记作品（2026-11-27 改）：稿子照样存进
   assert.ok(b.json('capabilities').write.some((w) => w.command === 'xhs-draft-save'))
 })
 
+
+
+test('新位置登记存稿：不需要关注作品类型，版本仍可读', { skip }, () => {
+  const b=bench()
+  writeFileSync(join(b.KB,'知识库档案.md'),'## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 小红书稿件 | 内容/小红书稿件 |\n')
+  const r=b.json('xhs-draft-save','--draft',JSON.stringify(DRAFT),'--by','阿柚')
+  assert.match(r.kb,/^内容\/小红书稿件\//)
+  assert.match(readFileSync(join(b.KB,r.kb),'utf8'),/类型: 小红书稿件/)
+  assert.doesNotMatch(readFileSync(join(b.KB,'知识库档案.md'),'utf8'),/我关注的/)
+  const again=b.json('xhs-draft-save','--id',r.id,'--draft',JSON.stringify(DRAFT),'--by','阿柚')
+  assert.equal(again.version,2);assert.equal(again.kb,r.kb)
+})

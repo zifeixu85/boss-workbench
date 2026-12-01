@@ -69,6 +69,5 @@ test('存选题 → 存稿 → 改稿 → 放图 → 找到；都记着是阿柚
     console.log(JSON.stringify(hs.flatMap((x) => x.hooks.works?.() ?? [])))`)
   assert.equal(works.code, 0, works.out)
   const w = JSON.parse(works.out.trim().split('\n').pop())
-  assert.equal(w.length, 1)
-  assert.equal(w[0].kind, '小红书'); assert.equal(w[0].status, '草稿'); assert.ok(w[0].by.includes('阿柚')); assert.equal(w[0].to, `/content/studio/${t.id}`)
+  assert.equal(w.length, 0, '稿件只留在内容中心，不重复作为助理产出')
 })

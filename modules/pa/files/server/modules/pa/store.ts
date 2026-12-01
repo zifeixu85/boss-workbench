@@ -1,3 +1,4 @@
+import { isContentDraftFile } from './content-owned.ts'
 import { demoNow } from './demo-fixture.ts'
 // 进展：数据库里的对话元信息 + 用户点过的标记 → 带状态、带归类的清单。状态和归类每次现算（知识库、时间都会变）。
 import { homedir } from 'node:os'
@@ -68,7 +69,8 @@ export function listSessions(opts: { days?: number; all?: boolean } = {}): Sessi
   if (hit && Date.now() - hit.at < 3000) return hit.list
   const since = new Date(now() - (opts.days ?? 30) * 864e5).toISOString()
   const rows = all<Row>(`${SELECT} WHERE s.last_at >= :since ${opts.all ? '' : "AND s.kind = '对话'"} ORDER BY s.last_at DESC LIMIT 500`, { since })
-  const counts = new Map(all<{ session_id: string; n: number }>("SELECT session_id, COUNT(*) AS n FROM pa_outputs WHERE session_id IS NOT NULL AND action <> '修改' AND kind <> '代码' GROUP BY session_id").map((r) => [r.session_id, r.n]))
+  const counts = new Map<string, number>()
+  for (const r of all<{ session_id: string; path: string }>("SELECT session_id, path FROM pa_outputs WHERE session_id IS NOT NULL AND action <> '修改' AND kind <> '代码'")) if (!isContentDraftFile(r.path)) counts.set(r.session_id, (counts.get(r.session_id) ?? 0) + 1)
   // 对象清单取一次（它每次都要核对一遍知识库文件的修改时间，原来每个对话取一次）
   const objects = allObjects()
   const list = rows.map((r) => view(r, counts.get(r.id) ?? 0, objects))
@@ -79,7 +81,7 @@ export function listSessions(opts: { days?: number; all?: boolean } = {}): Sessi
 export function getSession(id: string): SessionView {
   const r = get<Row>(`${SELECT} WHERE s.id = :id`, { id })
   if (!r) throw new NotFound('找不到这个对话（可能记录文件已经不在了）')
-  return view(r, get<{ n: number }>("SELECT COUNT(*) AS n FROM pa_outputs WHERE session_id = :id AND action <> '修改' AND kind <> '代码'", { id })?.n ?? 0)
+  return view(r, all<{ path: string }>("SELECT path FROM pa_outputs WHERE session_id = :id AND action <> '修改' AND kind <> '代码'", { id }).filter((r) => !isContentDraftFile(r.path)).length)
 }
 
 /** 各状态几个（页签上的数、今日页的卡、菜单角标共用） */

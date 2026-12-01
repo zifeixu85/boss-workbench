@@ -1,4 +1,5 @@
 // 读知识库这一半：知识库档案里的“我关注的”、各类对象文件、角色文件、收件箱。只读，都走核心的知识库范围检查（不读 / 只读照样生效）。
+import { focusProfileText, isContentDraft } from './content-owned.ts'
 import { existsSync, readdirSync, statSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from '../../db.ts'
@@ -23,7 +24,7 @@ export function profile(): Profile {
   if ('error' in file) return { classes: [], problems: [`读不了 ${file.path}：${file.error}`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: true }
   // 老板知识库工具建的档案（01-AI协作/建库档案.md）：新建的库建库时就写好了“我关注的”，照它读；老库没有这张表，按目录对应推
   if (file.path === OLD_PROFILE && !/^##\s*我关注的\s*$/m.test(file.text)) return oldProfile(file.text)
-  const parsed = parseProfile(file.text, file.path)
+  const parsed = parseProfile(focusProfileText(file.text), file.path)
   const mapping = objectMapping()
   return { ...parsed, classes: parsed.classes.map((c) => ({ ...c, sections: mapping.classes.find((m) => m.type === c.name)?.names.sections })), hasProfile: true }
 }
@@ -58,6 +59,7 @@ export function objectsOf(cls: FocusClass): { objects: KbObject[]; problems: str
     if (!readable(rel)) continue
     try {
       const read = readObjectParts(rel, mapped)
+      if (isContentDraft(read.text)) continue
       const parsed = { ...parseObject(read.text, rel, read.parts, !!read.logPath, cls), logPath: read.logPath }
       parsed.warnings.push(...read.problems)
       problems.push(...read.problems.map((p) => `${rel}：${p}`))

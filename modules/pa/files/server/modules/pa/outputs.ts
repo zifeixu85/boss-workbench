@@ -1,4 +1,5 @@
 // 产出：AI 生成的图片和对话里写出来的文件。数据库里只有路径；图片要看时现读原文件，别的文件只告诉你在哪。文件只读不搬。
+import { isContentDraftFile } from './content-owned.ts'
 import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -28,7 +29,7 @@ export function listOutputs(opts: { days?: number; kind?: string; object?: strin
   const since = new Date(now() - (opts.days ?? 30) * 864e5).toISOString()
   const sessions = new Map<string, SessionView>(listSessions({ days: 3650, all: true }).map((s) => [s.id, s]))
   const rows = all<Row>(`SELECT * FROM pa_outputs WHERE at >= :since ${opts.edits ? '' : "AND action <> '修改'"} ORDER BY at DESC LIMIT 5000`, { since })
-  const every = rows.map((r) => toView(r, sessions))
+  const every = rows.filter((r) => !isContentDraftFile(r.path)).map((r) => toView(r, sessions))
   const views = opts.gone ? every : every.filter((v) => v.exists)
   const match = (v: OutputView, skip?: string) => (skip === 'kind' || !opts.kind || v.kind === opts.kind) && (!opts.tool || v.tool === opts.tool) && (!opts.session || v.session?.id === opts.session) && (!opts.sessionIn || (!!v.session && opts.sessionIn.has(v.session.id)))
     && (!opts.object || (opts.object === '-' ? !v.object : v.object?.path === opts.object))
@@ -50,7 +51,7 @@ function toView(r: Row, sessions: Map<string, SessionView>): OutputView {
     exists: existsSync(r.path),
   }
 }
-const row = (id: string): Row => { const r = get<Row>('SELECT * FROM pa_outputs WHERE id = :id', { id }); if (!r) throw new NotFound('清单里没有这个文件'); return r }
+const row = (id: string): Row => { const r = get<Row>('SELECT * FROM pa_outputs WHERE id = :id', { id }); if (!r || isContentDraftFile(r.path)) throw new NotFound('清单里没有这个文件'); return r }
 
 /** 一个产出的详情：按编号直接取，不受列表条数和筛选的限制 */
 export function getOutput(id: string): OutputView {
@@ -88,13 +89,13 @@ export function imageFile(id: string): { path: string; type: string; size: numbe
 /** 某段时间里的产出数（报告页顶上的数）：图片几张、新写的文件几个 */
 /** 近几天的产出（给进展的图用）：只要时间和类型 */
 export function recentOutputs(days: number): { at: string; kind: string }[] {
-  return all<{ at: string; kind: string }>("SELECT at, kind FROM pa_outputs WHERE action <> '修改' AND at >= :since", { since: new Date(now() - days * 864e5).toISOString() })
+  return all<{ at: string; kind: string; path: string }>("SELECT at, kind, path FROM pa_outputs WHERE action <> '修改' AND at >= :since", { since: new Date(now() - days * 864e5).toISOString() }).filter((r) => !isContentDraftFile(r.path)).map(({ at, kind }) => ({ at, kind }))
 }
 
 export function outputStats(from: string, to: string) {
-  const rows = all<{ kind: string; n: number }>("SELECT kind, COUNT(*) AS n FROM pa_outputs WHERE action <> '修改' AND kind <> '代码' AND at >= :a AND at < :b GROUP BY kind", { a: from, b: to })
-  const images = rows.find((r) => r.kind === '图片')?.n ?? 0
-  const total = rows.reduce((s, r) => s + r.n, 0)
+  const rows = all<{ kind: string; path: string }>("SELECT kind, path FROM pa_outputs WHERE action <> '修改' AND kind <> '代码' AND at >= :a AND at < :b", { a: from, b: to }).filter((r) => !isContentDraftFile(r.path))
+  const images = rows.filter((r) => r.kind === '图片').length
+  const total = rows.length
   return { total, images, files: total - images }
 }
 
