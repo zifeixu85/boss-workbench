@@ -5,6 +5,7 @@ export type ReportKind = '日报' | '周报' | '月报'
 export const REPORT_KINDS: ReportKind[] = ['日报', '周报', '月报']
 export type Report = {
   path: string; kind: ReportKind; period: string; by: string; updated: string; confirm: string; privacy: string
+  body: string
   sections: { title: string; text: string }[]
   problems: string[]
 }
@@ -20,7 +21,7 @@ export function parseReport(md: string, path: string): Report {
   else if (t !== folder && REPORT_KINDS.includes(folder)) problems.push(`开头写的是“${t}”，却放在“${folder}”文件夹里`)
   const period = str(meta['期间']) || parts[parts.length - 1].replace(/\.md$/i, '')
   if (!periodOf(kind, period)) problems.push(`期间“${period}”认不出来（日报写 2026-11-25，周报写 2026-W48，月报写 2026-11）`)
-  return { path, kind, period, by: str(meta['写的人']), updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']), sections: sections(body), problems }
+  return { path, kind, period, by: str(meta['写的人']), updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']), body: body.trim(), sections: sections(body), problems }
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)

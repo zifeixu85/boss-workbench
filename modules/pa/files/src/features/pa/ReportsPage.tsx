@@ -1,6 +1,7 @@
 // 报告：总助、分身写在知识库报告文件夹里的日报、周报、月报，可以前后翻。
 // 有哪几节、每节用哪种块按“报告模板.md”（2026-11-26 A梦 定：提纲可改、样式通用、要有图）：来源是工作台的节现算现画，
 // 报告先显示原文件里的内容。老板点“查看本机统计”，才另看本机已收录的全部项目。这一页只读。
+import { Markdown } from '@/components/markdown'
 import { Link, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useApi } from '@/lib/api'
@@ -31,22 +32,21 @@ export default function ReportsPage() {
   const { data: d, error, refetch } = useApi<ReportView>(`/m/pa/reports?${new URLSearchParams({ ...(asked ? { kind: asked } : {}), ...(period ? { period } : {}), ...(local ? { stats: 'local' } : {}) })}`)
   const go = (next: Record<string, string | null>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(next)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: true })
 
-  const head = <PageHeader eyebrow="我的助理" title="报告" desc="总助、分身写的日报、周报、月报，放在知识库里。有哪几节按报告模板来，想加一节、去掉一节，在对话里跟总助说。" />
+  const head = <PageHeader eyebrow="我的助理" title="报告" desc="总助写在知识库里的日报和周报，一期一份，从上到下看完。" />
   if (error && !d) return <>{head}<PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
   if (!d) return <>{head}<PageBody className="grid gap-3"><Skeleton className="h-9 w-72" /><Skeleton className="h-24" /><Skeleton className="h-72" /></PageBody></>
   if (!d.kind) return <>{head}<PageBody><Panel><EmptyNote>日报、周报、月报都关着。要看哪种，在知识库档案.md 的“报告”表里把它改成“开”（比如“| 周报 | 开 | 每周五 18:00 |”），刷新这一页就有。</EmptyNote></Panel></PageBody></>
-  const sections = d.report?.sections ?? []
   const localData = d.data
   const localSections = d.template.sections.filter((t) => t.source !== 'AI' && t.data.length)
   return (
     <>
       {head}
-      <PageBody className="grid gap-4">
+      <PageBody className="grid min-w-0 gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <ViewTabs label="哪一种报告" value={d.kind} onChange={(v) => go({ kind: v, period: null })} items={KINDS.filter((k) => d.on.includes(k)).map((k) => ({ value: k, label: k, count: d.counts[k] ?? 0 }))} />
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" aria-label="上一期" onClick={() => go({ period: d.prev })}><ChevronLeft /></Button>
-            <span className="min-w-40 px-2 text-center text-sm font-medium">{periodName(d.kind, d.period, d.range)}</span>
+            <span className="min-w-0 px-2 text-center text-sm font-medium">{periodName(d.kind, d.period, d.range)}</span>
             <Button variant="outline" size="icon" aria-label="下一期" disabled={!d.next} onClick={() => d.next && go({ period: d.next })}><ChevronRight /></Button>
           </div>
           {(d.periods.length > 1 || (!d.report && d.periods.length > 0)) && (
@@ -65,6 +65,10 @@ export default function ReportsPage() {
           <Panel><EmptyNote>这一期还没有{d.kind}。总助按报告模板写进知识库 {d.template.path.replace(/\/[^/]+$/, '')}/{d.kind}/ 下、用 pa-report-add 登记以后，读对话写的那几节就会出现在这里。</EmptyNote></Panel>
         )}
         {d.report && (
+          <article aria-label="报告正文" className="min-w-0 overflow-hidden rounded-xl border bg-card">
+          <header className="grid gap-2 border-b px-4 py-4 sm:px-6">
+          <h2 className="font-semibold">{d.kind} · {d.period}</h2>
+          <p className="text-sm text-muted-foreground">{d.range.from} — {d.range.to}</p>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {d.report.by && <span>写的人：{d.report.by}</span>}
             {d.report.updated && <span>更新 {shortDate(d.report.updated)}</span>}
@@ -72,11 +76,13 @@ export default function ReportsPage() {
             <StatusBadge value={d.report.registered_at ? `已登记 ${when(d.report.registered_at)}` : '文件在知识库里，还没登记'} tone="neutral" />
             <Link className="text-primary hover:underline" to={kbLink(d.report.path)}>看知识库原文</Link>
           </div>
+          </header>
+          <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-7 [overflow-wrap:anywhere] [&_pre]:overflow-x-auto">
+            <Markdown source={d.report.body} basePath={d.report.path} className="text-base leading-8" />
+          </div>
+          </article>
         )}
         {d.report && d.report.problems.length > 0 && <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">这份报告的格式有几处不对：{d.report.problems.join('；')}</p>}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {sections.map((s, i) => <ReportSection key={i} title={s.title} sec={d.template.sections.find((t) => t.title === s.title)} text={s.text.trim()} basePath={d.report?.path} />)}
-        </div>
         <div>
           <Button variant="outline" aria-expanded={local} onClick={() => go({ stats: local ? null : 'local' })}>{local ? '收起本机统计' : '查看本机统计'}</Button>
         </div>
@@ -88,7 +94,7 @@ export default function ReportsPage() {
             : <Panel><EmptyNote>这一期的本机数据未核，暂时没有可展示的统计。</EmptyNote></Panel>}
         </section>}
         <p className="text-xs text-muted-foreground">
-          有哪几节、每节怎么显示，按{d.template.exists ? <Link className="mx-1 text-primary hover:underline" to={kbLink(d.template.path)}>报告模板</Link> : '默认的报告模板'}来{d.template.exists ? '' : '（想改就跟总助说“周报里加一节……”，它会先把模板写进知识库）'}。
+          新报告的提纲按{d.template.exists ? <Link className="mx-1 text-primary hover:underline" to={kbLink(d.template.path)}>报告模板</Link> : '默认的报告模板'}来；旧报告保留原文与顺序{d.template.exists ? '' : '（想改就跟总助说“周报里加一节……”，它会先把模板写进知识库）'}。
 
         </p>
       </PageBody>

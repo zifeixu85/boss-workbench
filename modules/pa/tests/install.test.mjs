@@ -135,7 +135,7 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   // 报告模板：没有文件用默认；-init 写进知识库报告文件夹，再跑不覆盖；这一期的数
   const tpl = json('pa-report-template')
   assert.equal(tpl.exists, false)
-  assert.equal(tpl.kinds['周报'].length, 9)
+  assert.equal(tpl.kinds['周报'].length, 6)
   assert.ok(tpl.help.data.some((x) => x.name === '按天对话'))
   assert.match(cli('pa-report-template-init').out, /写好了：90-日志与报告\/报告模板\.md/)
   assert.ok(existsSync(join(KB, '90-日志与报告', '报告模板.md')))

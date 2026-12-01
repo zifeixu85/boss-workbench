@@ -4,16 +4,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_TEMPLATE, parseTemplate, templateFor, BLOCKS, DATA } from '../files/server/modules/pa/report-template.ts'
 
-test('默认模板：周报九节（七节总助写，两节有分身才写），以对话为主；日报、月报也有', () => {
+test('默认日报周报：一句话及四段正文，本机统计另点查看', () => {
   const t = parseTemplate(DEFAULT_TEMPLATE)
   assert.deepEqual(t.problems, [])
-  assert.deepEqual(t.kinds['周报'].map((s) => s.title), ['一句话', '这周在推进什么', '做成了什么', '卡在哪', '用 AI 的情况', '使用习惯', '说了但没沉淀的', '这周的你', '目标对照'])
-  const use = t.kinds['周报'].find((s) => s.title === '用 AI 的情况')!
-  assert.deepEqual([use.source, use.blocks], ['工作台', ['数字卡', '柱图']])
-  assert.deepEqual(use.data, ['对话数', '做完', 'token', '连续天数', '按天对话'])
-  assert.equal(t.kinds['周报'].find((s) => s.title === '这周的你')!.who, '分身')
-  assert.equal(t.kinds['周报'].find((s) => s.title === '说了但没沉淀的')!.blocks[0], '待你点头')
-  assert.ok(t.kinds['日报'].length >= 3 && t.kinds['月报'].length >= 4)
+  for (const kind of ['日报', '周报'] as const) {
+    assert.deepEqual(t.kinds[kind].map((s) => s.title), ['一句话', '要你定的事', '这一期的进展（按项目）', '卡住的和风险', '下一期要做的', '本机用量（另点查看）'])
+    assert.ok(t.kinds[kind].slice(0, 5).every((s) => s.source === 'AI'))
+    assert.equal(t.kinds[kind][5].source, '工作台')
+  }
 })
 
 test('老板改过的模板：加节、去掉、改名都照着来；块和数据名写错的说出来、那一项不用；没写的那种报告用默认', () => {
@@ -32,10 +30,18 @@ test('一节只写了标题：按 AI 写的一段话算；中英文冒号、顿�
   const t = parseTemplate('# 周报\n\n## 随手记\n\n## 混合\n- 块: 数字卡, 要点\n- 来源：工作台＋AI\n- 数据：做完、出图\n')
   assert.deepEqual([t.kinds['周报'][0].blocks, t.kinds['周报'][0].source], [['一段话'], 'AI'])
   assert.deepEqual([t.kinds['周报'][1].blocks, t.kinds['周报'][1].source, t.kinds['周报'][1].data], [['数字卡', '要点'], '工作台+AI', ['做完', '出图']])
-  assert.equal(templateFor(null, '周报').length, 9, '没有模板文件：默认')
+  assert.equal(templateFor(null, '周报').length, 6, '没有模板文件：默认')
 })
 
 test('块和数据的清单：六种块（图表分柱图、线图、占比），数据名都有说明', () => {
   assert.deepEqual(BLOCKS, ['一段话', '要点', '数字卡', '柱图', '线图', '占比', '表格', '待你点头'])
   for (const d of Object.values(DATA)) assert.ok(d.what && d.kind)
+})
+
+test('报告保留完整 Markdown 正文：旧标题、开场白、项目及对话链接不丢失', async () => {
+  const { parseReport } = await import('../files/server/modules/pa/report-parse.ts')
+  const body = '# 本期总结\n\n开场白\n\n## 旧标题\n\n- [项目](../../02-项目/礼盒.md) · [原对话](codex://threads/demo)\n\n### 补充\n\n| 指标 | 数字 |\n|---|---|\n| 件数 | 3 |'
+  const r = parseReport(`---\n类型: 日报\n期间: 2026-12-01\n---\n\n${body}\n`, '90-日志与报告/日报/2026-12-01.md')
+  assert.equal(r.body, body)
+  assert.deepEqual(r.problems, [])
 })

@@ -55,7 +55,7 @@ export type Stats = { from: string; to: string; sessions: number; done: number; 
 export type ReportView = { on: string[]; kind: null } | {
   on: string[]; kind: string; period: string; range: { from: string; to: string }; prev: string; next: string | null
   counts: Record<string, number>; periods: string[]
-  report: { path: string; by: string; updated: string; confirm: string; sections: { title: string; text: string }[]; problems: string[]; registered_at: string | null } | null
+  report: { path: string; by: string; updated: string; confirm: string; body: string; sections: { title: string; text: string }[]; problems: string[]; registered_at: string | null } | null
   stats: Stats | null; prev_stats: Stats | null
   /** 报告模板：这种报告有哪几节、每节用哪种块（按它显示，不认死标题） */
   template: { path: string; exists: boolean; sections: TemplateSection[]; problems: string[] }
