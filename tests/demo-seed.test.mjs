@@ -34,18 +34,39 @@ test('演示灌入默认不写入；未标演示的现有知识库和符号链�
   rmSync(join(root, '符号链接.md'))
 })
 
+test('从 5ad0433 的真实 v1 灌入结果直接升级：旧模块示例和收件箱确实在场', () => {
+  const legacy=join(root,'legacy-seed');mkdirSync(legacy)
+  for(const file of ['demo-seed.mjs','demo-data.mjs']) {
+    const old=spawnSync('git',['show',`5ad0433:scripts/${file}`],{cwd:repo,encoding:'utf8'})
+    writeFileSync(join(legacy,file),ok(old))
+  }
+  ok(call(['--input-type=module','-e',`import {open,run} from './server/db.ts';open();const {xhsSeed}=await import('./server/modules/xhs/seed/content.ts');xhsSeed.seed();run("INSERT INTO inbox(id,text,source,created_at) VALUES ('old-orange','交给橙子起草一版','演示','2026-10-27')")`]))
+  ok(call([join(legacy,'demo-seed.mjs'),'--instance',root,'--demo']))
+  assert.equal(query('SELECT count(*) AS n FROM xhs_account')[0].n,2)
+  assert.ok(query('SELECT count(*) AS n FROM xhs_pieces')[0].n>12)
+  assert.equal(query("SELECT count(*) AS n FROM data_sources WHERE id='src_xhs_notes'")[0].n,1)
+  assert.equal(query("SELECT count(*) AS n FROM inbox WHERE done_at IS NULL AND text LIKE '%橙子%'")[0].n,1)
+  const oldManifest=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(oldManifest.version,'ranjie-v1')
+  ok(seed())
+  const upgraded=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(upgraded.version,'ranjie-v2');assert.equal(upgraded.previous_version,'ranjie-v1')
+  assert.equal(JSON.parse(readFileSync(join(upgraded.backup,'文件/工作台/演示/manifest.json'),'utf8')).version,'ranjie-v1')
+  const backupDb=new DatabaseSync(join(upgraded.backup,'workbench.db'),{readOnly:true});assert.equal(backupDb.prepare('SELECT count(*) AS n FROM xhs_account').get().n,2);backupDb.close()
+})
+
 test('显式演示实例完整灌入、备份旧文、四位助理与十个项目均有用量，同版重跑不重复', () => {
   ok(seed())
   const manifestPath = join(root, '工作台/演示/manifest.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  assert.deepEqual(manifest.counts, { projects: 10, todos: 20, events: 10, weekly_reports: 3, daily_reports: 7, assistants: 4, dispatch: 21, sessions: 26, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
-  assert.match(readFileSync(join(manifest.backup, '文件/知识库档案.md'), 'utf8'), /旧演示/)
-  for (const [table, count] of Object.entries({ projects: 10, todos: 20, events: 10, pa_sessions: 26, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(`SELECT count(*) AS n FROM ${table}`)[0].n, count, table)
+  assert.deepEqual(manifest.counts, { projects: 10, todos: 20, events: 10, weekly_reports: 3, daily_reports: 7, assistants: 4, dispatch: 28, sessions: 33, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
+  assert.ok(existsSync(join(manifest.backup, 'workbench.db')))
+  for (const [table, count] of Object.entries({ projects: 10, todos: 20, events: 10, pa_sessions: 33, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(`SELECT count(*) AS n FROM ${table}`)[0].n, count, table)
   assert.equal(query("SELECT count(*) AS n FROM job_runs WHERE status='失败'")[0].n, 2)
   assert.equal(query("SELECT count(*) AS n FROM job_runs WHERE job_id='external:demo.news'")[0].n, 0)
   assert.equal(query("SELECT count(*) AS n FROM pa_sessions WHERE origin!='演示夹具'")[0].n, 0)
   const source = `import assert from 'node:assert/strict';import {open} from './server/db.ts';open(); const {scopedUsage}=await import('./server/modules/pa/scoped-usage.ts'); const {assistantDetail}=await import('./server/modules/pa/assistants.ts'); const {listSessions}=await import('./server/modules/pa/store.ts');const u=scopedUsage();assert.equal(u.assistants.length,4);assert.equal(u.projects.length,10); for(const a of u.assistants){assert.ok(a.usage.sources[0].d7>0);assert.ok(assistantDetail(a.key).resident?.id)};for(const p of u.projects)assert.ok(p.usage.sources[0].d7>0);assert.equal(u.unclassified.assistant.sessions,1);assert.equal(u.unclassified.project.sessions,5);assert.ok(u.total.sources.find(s=>s.tool==='claude').total>0);const statuses=listSessions({days:30}).map(s=>s.status);for(const s of ['在等我','做完未读','进行中'])assert.ok(statuses.filter(x=>x===s).length>=3,s);console.log('归属及状态通过')`
   ok(call(['--input-type=module', '-e', source]))
+  const fixture = JSON.parse(readFileSync(join(root,'工作台/演示/会话计数.json'),'utf8'))
+  for(const session of fixture.sessions) { assert.ok(session.started_at<=session.last_at);assert.ok(session.usage.every(u=>u.day<=session.last_at.slice(0,10))) }
   const before = [digest(db), digest(manifestPath)]
   assert.match(ok(seed()), /未重复写入/)
   assert.deepEqual([digest(db), digest(manifestPath)], before)
@@ -72,6 +93,32 @@ test('真实报告组件渲染新旧原文，内部链接保留 embed，本机�
 })
 
 test('临时实例的 HTTP 路由处理器返回报告、用量、进展和自动任务，运行回报幂等', () => {
-  const source=`import assert from 'node:assert/strict';import {Hono} from 'hono';import {open} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();const {routes}=await import('./server/routes.ts');const {paRoutes}=await import('./server/modules/pa/routes.ts');const a=new Hono();a.route('/api',routes);a.route('/api/m/pa',paRoutes);const read=async(path)=>{const r=await a.request('http://localhost/api'+path);assert.equal(r.status,200,path);const j=await r.json();assert.equal(j.ok,true,path);return j.data};const usage=await read('/m/pa/usage/scopes');assert.equal(usage.projects.length,10);assert.equal(usage.assistants.length,4);const progress=await read('/m/pa/progress');assert.equal(progress.sessions.length,26);assert.ok(progress.sessions.every(s=>s.token_usage));assert.equal((await read('/m/pa/reports?kind=周报&period=2026-W49')).data,null);const tasks=await read('/automations');assert.equal(tasks.filter(t=>t.kind==='external').length,5);assert.equal(tasks[0].id,'demo.mail');assert.equal(tasks[0].failures,2);assert.equal(tasks.find(t=>t.id==='demo.news').status,'还没跑过');assert.ok(tasks.find(t=>t.id==='demo.wechat').token_usage);const body={run_key:'route-test',status:'成功',started_at:'2026-12-09T10:00:00+08:00',finished_at:'2026-12-09T10:01:00+08:00',rows_count:4};for(let i=0;i<2;i++){const r=await a.request('http://localhost/api/automations/demo.news/runs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);assert.equal((await r.json()).data.duplicate,!!i)}console.log('路由处理器通过；未监听端口')`
+  const source=`import assert from 'node:assert/strict';import {Hono} from 'hono';import {open} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();const {routes}=await import('./server/routes.ts');const {paRoutes}=await import('./server/modules/pa/routes.ts');const a=new Hono();a.route('/api',routes);a.route('/api/m/pa',paRoutes);const read=async(path)=>{const r=await a.request('http://localhost/api'+path);assert.equal(r.status,200,path);const j=await r.json();assert.equal(j.ok,true,path);return j.data};const usage=await read('/m/pa/usage/scopes');assert.equal(usage.projects.length,10);assert.equal(usage.assistants.length,4);const progress=await read('/m/pa/progress');assert.equal(progress.sessions.length,33);assert.ok(progress.sessions.every(s=>s.token_usage));assert.equal((await read('/m/pa/reports?kind=周报&period=2026-W49')).data,null);const tasks=await read('/automations');assert.equal(tasks.filter(t=>t.kind==='external').length,5);assert.equal(tasks[0].id,'demo.mail');assert.equal(tasks[0].failures,2);assert.equal(tasks.find(t=>t.id==='demo.news').status,'还没跑过');assert.ok(tasks.find(t=>t.id==='demo.wechat').token_usage);const body={run_key:'route-test',status:'成功',started_at:'2026-12-09T10:00:00+08:00',finished_at:'2026-12-09T10:01:00+08:00',rows_count:4};for(let i=0;i<2;i++){const r=await a.request('http://localhost/api/automations/demo.news/runs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);assert.equal((await r.json()).data.duplicate,!!i)}console.log('路由处理器通过；未监听端口')`
   ok(call(['--input-type=module','-e',source]))
+})
+
+test('验收七项数据：唯一账号、支柱排期指标、项目字段、首页、近三周趋势及停用旧任务', () => {
+  const source=`import assert from 'node:assert/strict';import {open,all,run} from './server/db.ts';open();const {loadHooks}=await import('./server/module-hooks.ts');await loadHooks();
+  const {centerToday}=await import('./server/modules/xhs/center.ts');const {listAccounts}=await import('./server/modules/xhs/accounts.ts');const {noteRows,reminders}=await import('./server/modules/xhs/stats.ts');
+  const c=centerToday();assert.equal(c.account.name,'山野小铺');assert.equal(c.account.followers,3268);assert.equal(listAccounts().length,1);assert.equal(c.main.piece.status,'待发布');assert.equal(c.main.piece.scheduled_date,'2026-12-09');assert.equal(c.main.versions.length,3);assert.equal(c.week.days.flatMap(d=>d.items).length,4);assert.equal(all('SELECT * FROM content_pillars').length,4);assert.ok(all('SELECT * FROM xhs_pieces').every(p=>p.pillar_id));assert.equal(noteRows().length,3);assert.ok(noteRows().every(n=>n.organic.reads>0&&n.organic.saves>0&&n.pillar_name));assert.doesNotMatch(JSON.stringify(c),/ABC茶社|null」|小艾|10[/]25/);
+  // 非演示笔记缺支柱时也不能露出 null，并给出能用的选题依据。
+  run('UPDATE xhs_notes SET pillar_id=NULL');const hints=reminders();assert.doesNotMatch(JSON.stringify(hints),/null」/);assert.ok(hints.find(h=>h.id==='pillar').action.value);
+  const {objectKnowledge}=await import('./server/modules/pa/object-knowledge.ts');for(const p of all('SELECT kb_path FROM projects')) assert.deepEqual(objectKnowledge(p.kb_path).warnings,[],p.kb_path);
+  const {overview}=await import('./server/services/today.ts');const home=overview();assert.equal(home.events.length,3);assert.equal(home.inbox_open,3);assert.doesNotMatch(JSON.stringify(home.inbox_brief),/橙子/);assert.doesNotMatch(JSON.stringify(home.alerts),/10[/]25|小艾/);assert.equal(home.home_stats.find(s=>s.label==='连续在用').value,21);
+  const {listSessions,now}=await import('./server/modules/pa/store.ts');const {recentOutputs}=await import('./server/modules/pa/outputs.ts');const {buildPulse}=await import('./server/modules/pa/pulse-calc.ts');const pulse=buildPulse(listSessions({days:28}),recentOutputs(28),now());assert.ok(pulse.week.done>0);assert.ok(pulse.week.last.done>0);assert.ok(pulse.days.filter(d=>d.done>0).length>=12);assert.ok(new Set(pulse.days.map(d=>d.done)).size>1);assert.ok(new Set(pulse.days.map(d=>d.files)).size>1);
+  const {automationList}=await import('./server/jobs/registry.ts');const tasks=await automationList();assert.equal(tasks.filter(t=>t.kind==='external').length,5);assert.ok(tasks.filter(t=>t.kind==='builtin').every(t=>!t.enabled));assert.doesNotMatch(JSON.stringify(tasks),/小艾|src_xhs_notes/);console.log(JSON.stringify({home:home.home_stats,days:pulse.days,tasks:tasks.map(t=>({id:t.id,enabled:t.enabled}))}));`
+  ok(call(['--input-type=module','-e',source]))
+})
+
+test('报告路由兼容 daily weekly monthly，未知 kind 安全回退', () => {
+ const source=`import assert from 'node:assert/strict';import {Hono} from 'hono';import {open} from './server/db.ts';open();const {readFileSync,writeFileSync}=await import('node:fs');const {join}=await import('node:path');const profile=join(process.env.WORKBENCH_ROOT,'知识库档案.md');writeFileSync(profile,readFileSync(profile,'utf8').replace('| 月报 | 关 |','| 月报 | 开 |'));const {paRoutes}=await import('./server/modules/pa/routes.ts');const app=new Hono();app.route('/m/pa',paRoutes);for(const [alias,kind] of [['daily','日报'],['weekly','周报'],['monthly','月报']]) {const read=async k=>{const r=await app.request('http://localhost/m/pa/reports?kind='+encodeURIComponent(k));assert.equal(r.status,200);return (await r.json()).data};assert.deepEqual(await read(alias),await read(kind));assert.equal((await read(alias)).kind,kind)}const r=await app.request('http://localhost/m/pa/reports?kind=nonsense');assert.equal(r.status,200);assert.equal((await r.json()).data.kind,'周报');`
+ ok(call(['--input-type=module','-e',source]))
+})
+
+test('全新虚构实例也可直接灌入 v2，拒绝未知版本且同版不写', () => {
+ const fresh=join(root,'fresh');mkdirSync(fresh)
+ const args=[join(repo,'scripts/demo-seed.mjs'),'--instance',fresh,'--app',app,'--demo'];ok(call(args))
+ const path=join(fresh,'工作台/演示/manifest.json');const manifest=JSON.parse(readFileSync(path,'utf8'));assert.equal(manifest.version,'ranjie-v2');assert.equal(manifest.previous_version,null);assert.equal(manifest.counts.sessions,33)
+ const dbfile=join(fresh,'工作台/数据/workbench.db'),before=digest(dbfile);assert.match(ok(call(args)),/未重复写入/);assert.equal(digest(dbfile),before)
+ writeFileSync(path,JSON.stringify({...manifest,version:'unexpected'}));assert.notEqual(call(args).status,0);assert.equal(digest(dbfile),before)
 })

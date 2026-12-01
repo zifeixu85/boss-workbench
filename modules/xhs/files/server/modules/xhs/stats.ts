@@ -225,7 +225,7 @@ export function reminders() {
   if (best) {
     const age = through ? daysBetween(best.date, through) + 1 : null
     const paidNote = best.paid ? `另有投流 ${best.paid.reads.toLocaleString('zh-CN')}（${Math.round(best.paid.spend)} 元）` : '没投流'
-    out.push({ id: 'pillar', tone: 'info', title: `「${best.pillar_name}」最近两周自然阅读最高`, detail: `「${best.title}」发出${age ? ` ${age} 天` : ''}，自然阅读 ${best.organic!.reads.toLocaleString('zh-CN')}、收藏 ${best.organic!.saves}，${paidNote}。`, action: { label: '围绕它出选题', kind: 'topics', value: best.pillar_name ?? '' } })
+    out.push({ id: 'pillar', tone: 'info', title: `「${best.pillar_name || best.title}」最近两周自然阅读最高`, detail: `「${best.title}」发出${age ? ` ${age} 天` : ''}，自然阅读 ${best.organic!.reads.toLocaleString('zh-CN')}、收藏 ${best.organic!.saves}，${paidNote}。`, action: { label: '围绕它出选题', kind: 'topics', value: best.pillar_name || best.title } })
   }
   const paidOne = [...recent].filter((n) => n.paid && n.total).sort((a, b) => (b.paid!.reads / b.total!.reads) - (a.paid!.reads / a.total!.reads))[0]
   if (paidOne && medRate != null) {

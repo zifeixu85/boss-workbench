@@ -97,13 +97,14 @@ const shift = (kind: ReportKind, period: string, n: number): string => {
 const currentPeriod = (kind: ReportKind) => { const day = localDay(now()); return kind === '日报' ? day : kind === '周报' ? weekOf(day) : day.slice(0, 7) }
 
 /** 报告页要的全部：这一种报告的清单、选中的这一期（没有这一期的文件也给数）、上一期的数、前后翻页 */
-export function reportView(asked: ReportKind | undefined, period?: string, localStats = false) {
+export function reportView(asked: string | undefined, period?: string, localStats = false) {
   const sw = reportSwitch()
   const archives = Object.fromEntries(REPORT_KINDS.map((k) => [k, listReports(k)])) as Record<ReportKind, Report[]>
   const on = REPORT_KINDS.filter((k) => sw[k] || archives[k].length > 0)
-  if (asked && !REPORT_KINDS.includes(asked)) throw new BadRequest(`报告只有：${REPORT_KINDS.join('、')}`)
+  const normalized = ({ daily:'日报', weekly:'周报', monthly:'月报' } as Record<string, ReportKind>)[asked?.trim().toLowerCase() ?? ''] ?? asked
+  const requested = REPORT_KINDS.find(k => k === normalized)
   // 开关决定以后是否出报告。已有的存档随时可读。
-  const kind = asked && on.includes(asked) ? asked : on.includes('周报') ? '周报' : on[0]
+  const kind = requested && on.includes(requested) ? requested : on.includes('周报') ? '周报' : on[0]
   if (!kind) return { on, kind: null }
   const list = archives[kind]
   const cur = period && periodOf(kind, period) ? period : list[0]?.period && periodOf(kind, list[0].period) ? list[0].period : currentPeriod(kind)

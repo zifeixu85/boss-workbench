@@ -6,7 +6,7 @@ import { resolve, join, dirname, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
-import { DAY, assistants, projects, topics } from './demo-data.mjs'
+import { DAY, assistants, projects, topics, pillars, topicPillars } from './demo-data.mjs'
 const { values: args } = parseArgs({ options: { instance: { type: 'string' }, app: { type: 'string' }, demo: { type: 'boolean' } } })
 if (!args.instance || !args.demo) { console.log('未写入。仅演示实例：node scripts/demo-seed.mjs --instance /绝对路径/然姐演示库 --demo [--app /绝对路径/程序]'); process.exit(0) }
 const root = realpathSync(resolve(args.instance))
@@ -34,8 +34,10 @@ const safe = (rel) => {
   return p
 }
 const manifest = safe('工作台/演示/manifest.json')
-if (existsSync(manifest) && JSON.parse(readFileSync(manifest, 'utf8')).complete) {
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== 'ranjie-v1') throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
+const VERSION = 'ranjie-v2'
+const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
+if (previous && !['ranjie-v1', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
+if (previous?.complete && previous.version === VERSION) {
   console.log(readFileSync(manifest, 'utf8')); console.log('已灌过同一版，未重复写入。'); process.exit(0)
 }
 const oldProfile = existsSync(safe('知识库档案.md')) ? readFileSync(safe('知识库档案.md'), 'utf8') : ''
@@ -66,8 +68,20 @@ const { run, get, all, tx } = db
 const setting = (key, value) => run('INSERT INTO settings(key,value) VALUES (:key,:value) ON CONFLICT(key) DO UPDATE SET value=:value', { key, value })
 for (const [key, value] of Object.entries({ demo_today: DAY, pa_demo_fixture: 'ranjie-v1', owner: '然姐', business: '山野小铺 · 麦穗烘焙', assistant_on: '1', assistant_engine: 'codex', remind_on: '0', calendar_source: 'off', nav_mode: 'dual' })) setting(key, value)
 const { allJobs } = await imp('server/jobs/service.ts')
+// 模块 jobs 依赖已加载的 hooks；同时关闭数据源登记和导入规则。
+const { loadHooks } = await imp('server/module-hooks.ts'); await loadHooks()
 for (const j of await allJobs()) setting(`job_off:${j.id}`, '1')
-put('知识库档案.md', `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 助理 | 演示资料/助理 |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 00-收件箱 |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=搁着；收尾=收尾；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n| 作品 | 13-作品 | 已确认 | *.md | 名称 | 状态 | |\n| 小红书账号 | 02-关于我/小红书账号 | 已确认 | *.md | 名称 | 状态 | |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`)
+run("DELETE FROM import_rules WHERE source_id='src_xhs_notes'")
+run("DELETE FROM data_sources WHERE id='src_xhs_notes'")
+// 明确的虚构演示包拥有整套小红书样例；先备份再重建，避免 ABC 茶社与山野小铺混用。
+const { xhsSeed } = await imp('server/modules/xhs/seed/content.ts')
+tx(() => { for (const table of xhsSeed.tables) run(`DELETE FROM ${table}`) })
+setting('xhs_name', '山野小铺')
+// 旧开放收件箱收起，保留历史记录；新演示条目在后面幂等写入。
+run("UPDATE inbox SET done_at=:at,result='演示包升级：旧待处理条目已收起' WHERE done_at IS NULL", { at: DAY+'T09:00:00+08:00' })
+// 先记未完成状态；中断后可重跑，不能误认为旧 v1 仍然完整。
+put('工作台/演示/manifest.json', JSON.stringify({ demo:true, version:VERSION, complete:false, previous_version:previous?.version ?? null, backup },null,2)+'\n')
+put('知识库档案.md', `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 助理 | 演示资料/助理 |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 演示资料/收件箱 |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=进行中；收尾=进行中；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n| 作品 | 13-作品 | 已确认 | *.md | 名称 | 状态 | |\n| 小红书账号 | 02-关于我/小红书账号 | 已确认 | *.md | 名称 | 状态 | |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`)
 put('02-关于我/USER.md', `---\n类型: 我的档案\n更新: ${DAY}\n确认: 已确认\n示例: 是\n---\n## 我是谁，做什么生意\n然姐（许然），同时经营山野小铺和麦穗烘焙。\n## 现在最看重的两三件事\n知道哪些事等我决定；让两边团队各有负责人。\n## 我的边界：不做什么、哪些不要碰\n不把待确认需求写成对外承诺。\n## 我的说话习惯\n先说结果和需要我决定的事，语气自然。\n`)
 put('04-客户/远山科技.md', `---\n类型: 客户\n名称: 远山科技\n阶段: 方案中\n联系人: 王姐\n更新: ${DAY}\n确认: 已确认\n示例: 是\n---\n## 当前判断与下一步\n80份年货团购需求已提出，预算与交期待确认，尚未签约。\n## 往来记录\n- 2026-12-08｜电话｜王姐询问少糖曲奇能否搭配。\n`)
 const { createProject, updateProject } = await imp('server/services/projects.ts')
@@ -75,26 +89,36 @@ const { createTodo, createEvent } = await imp('server/services/schedule.ts')
 const sessions = []; const dispatch = []; const ids = []
 const iso = (day, hm = '09:20') => new Date(`${day}T${hm}:00+08:00`).toISOString()
 const usage = (factor) => Array.from({ length: 21 }, (_, i) => { const day = new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0,10); return { day, fresh: (12000 + (i % 4) * 3500) * factor, cached: (60000 + (i % 5) * 13000) * factor, output: (1800 + (i % 3) * 450) * factor } })
-const session = (id, title, cwd, state, factor, outputs = [], tool = 'codex') => ({ id: `${tool}:${id}`, tool, title, cwd, status: state, started_at: iso('2026-11-19'), last_at: iso(DAY, state === '进行中' ? '09:29' : '09:15'), usage: usage(factor), outputs })
+const dayAgo = (n) => new Date(Date.parse(DAY+'T12:00:00Z') - n*864e5).toISOString().slice(0,10)
+const session = (id, title, cwd, state, factor, outputs = [], tool = 'codex', day = DAY) => ({ id: `${tool}:${id}`, tool, title, cwd, status: state, started_at: iso('2026-11-19', '08:00'), last_at: iso(day, state === '进行中' ? '09:29' : '09:15'), usage: usage(factor).filter(u => u.day <= day), outputs })
 for (const [i, p] of projects.entries()) {
   const [team, name, status, owner, due, current, next, logs, out1, out2] = p
   const path = `06-在办的事/${team}/${name}.md`; const workdir = safe(`演示资料/项目工作/${name}`)
   mkdirSync(workdir, { recursive: true })
-  put(path, `---\n类型: 项目\n名称: ${name}\n状态: ${status}\n负责人: ${owner}\n截止: ${due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${name}\n\n## 现在怎样\n${current}\n\n## 下一步\n- ${next}\n\n## 往来记录\n${logs.map((l,k) => `- 2026-12-${String(3+k*2).padStart(2,'0')}｜团队沟通｜${l}`).join('\n')}\n\n## 来源\n- [[演示资料/项目工作/${name}/${out1}]]\n- [[演示资料/项目工作/${name}/${out2}]]\n`)
+  put(path, `---\n类型: 项目\n名称: ${name}\n状态: ${status}\n负责人: ${owner}\n来源:\n  - ${JSON.stringify('[[演示资料/项目工作/'+name+'/'+out1+']]')}\n  - ${JSON.stringify('[[演示资料/项目工作/'+name+'/'+out2+']]')}\n截止: ${due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${name}\n\n## 现在怎样\n${current}\n\n## 下一步\n- ${next}\n\n## 往来记录\n${logs.map((l,k) => `- 2026-12-${String(3+k*2).padStart(2,'0')}｜团队沟通｜${l}`).join('\n')}\n\n## 来源\n- [[演示资料/项目工作/${name}/${out1}]]\n- [[演示资料/项目工作/${name}/${out2}]]\n`)
   const existing = get('SELECT id FROM projects WHERE kb_path=:path OR name=:name ORDER BY CASE WHEN kb_path=:path THEN 0 ELSE 1 END LIMIT 1', {path,name})
   const input = { name, stage: ['等待','收尾'].includes(status) ? status === '收尾' ? '收尾' : '进行中' : status, owner, due, kb_path: path, next_step: next, waiting_on: status === '等待' ? owner : null, risk: status === '等待' ? current : null, goal: `把${name}推进到下一节点（虚构演示）` }
   const project = existing ? updateProject(existing.id,input,'Codex').project : createProject(input,'Codex').project; ids.push(project.id)
   for (const [k, output] of [out1, out2].entries()) {
     const rel = `演示资料/项目工作/${name}/${output}.md`
-    put(rel, `---\n类型: 产出\n示例: 是\n更新: ${DAY}\n---\n# ${output}\n\n${current}\n\n## 已核对的内容\n${logs.slice(0,3).map((l) => '- '+l).join('\n')}\n\n## 下一步\n${next}\n\n这是课堂虚构产出，尚不代表真实业务执行。\n`)
+    put(rel, `---\n类型: 产出\n示例: 是\n更新: ${dayAgo(20-i*2-k)}\n---\n# ${output}\n\n${current}\n\n## 已核对的内容\n${logs.slice(0,3).map((l) => '- '+l).join('\n')}\n\n## 下一步\n${next}\n\n这是课堂虚构产出，尚不代表真实业务执行。\n`)
     const a = assistants[(i+k)%4]; const sid = `demo-task-${i+1}-${k+1}`
-    sessions.push(session(sid, `${a[2]} ${a[1]}｜${name} · ${output}`, workdir, ['在等我','做完未读','进行中'][(i+k)%3], 1+(i%5), [safe(rel)]))
-    dispatch.push(`| 2026-12-08 | [[${path.replace(/\.md$/,'')}]] · ${output} | ${a[1]} | ${a[0]} | codex:${sid} | ${path} | ${k ? '对方说做完了' : '对方已接手'} | 给出可核对的文件 | 演示记录 |`)
+    sessions.push(session(sid, `${a[2]} ${a[1]}｜${name} · ${output}`, workdir, k ? '做完未读' : '做完了', 1+(i%5), [safe(rel)], 'codex', dayAgo(20-i*2-k)))
+    dispatch.push(`| ${dayAgo(20-i*2-k)} | [[${path.replace(/\.md$/,'')}]] · ${output} | ${a[1]} | ${a[0]} | codex:${sid} | ${path} | 对方说做完了 | 给出可核对的文件 | 演示记录 |`)
     const todoTitle = `${name}：${k ? '核对'+output : next.replace(/[。，].*$/,'')}`
     if (!get('SELECT id FROM todos WHERE source=:source AND title=:title', { source:'然姐演示包 v1', title:todoTitle })) createTodo({ title:todoTitle, project_id:project.id, owner:k ? '然姐' : owner, due:`2026-12-${String(10+(i%10)).padStart(2,'0')}`, priority:i<3?'重要':'普通', status:['待办','进行中','等别人'][i%3], source:'然姐演示包 v1', note:'虚构课堂演示' },'Codex')
   }
   const title = `${name} · 进度碰头`
-  if (!get('SELECT id FROM events WHERE title=:title AND note=:note', { title, note:'然姐演示包 v1' })) createEvent({ title, project_id:project.id, start:`2026-12-${String(10+i).padStart(2,'0')}T${i%2?'15:00':'10:00'}`, end:`2026-12-${String(10+i).padStart(2,'0')}T${i%2?'15:30':'10:30'}`, kind:'内部', location:team==='实体店'?'麦穗烘焙后场':'线上', note:'然姐演示包 v1' },'Codex')
+  const event = { title, project_id:project.id, start:`${i<3?DAY:dayAgo(-(i-2))}T${i<3?['10:00','14:00','16:00'][i]:'10:00'}`, end:`${i<3?DAY:dayAgo(-(i-2))}T${i<3?['10:30','14:30','16:30'][i]:'10:30'}`, kind:'内部', location:team==='实体店'?'麦穗烘焙后场':'线上', note:'然姐演示包 v1' }
+  const oldEvent = get('SELECT id FROM events WHERE title=:title AND note=:note', { title, note:event.note })
+  if (oldEvent) { const { updateEvent } = await imp('server/services/schedule.ts'); updateEvent(oldEvent.id,event,'Codex') }
+  else createEvent(event,'Codex')
+  // 近期跟进独立于已做完的历史产出；历史用量不延伸到会话结束之后。
+  if (i<7) {
+    const a=assistants[i%4], sid=`demo-followup-${i+1}`
+    sessions.push(session(sid, `${a[2]} ${a[1]}｜${name} · 后续核对`,workdir,i%2?'在等我':'进行中',i+1))
+    dispatch.push(`| ${DAY} | ${name}后续核对 | ${a[1]} | ${a[0]} | codex:${sid} | ${path} | 对方已接手 | 核对下一步 | 演示记录 |`)
+  }
 }
 for (const [i,a] of assistants.entries()) {
   const base = `演示资料/助理/${a[0]}`
@@ -104,9 +128,9 @@ for (const [i,a] of assistants.entries()) {
   sessions.push(session(`demo-resident-${i+1}`,`${a[2]} ${a[1]}｜${a[3]}常驻`,root,i%2?'做完未读':'在等我',i+1))
 }
 put('演示资料/助理/花名册.md', `# 花名册（演示）\n\n| 名字 | 头像 | 职责 | 管什么 | 常驻对话 |\n|---|---|---|---|---|\n${assistants.map((a,i)=>`| [[演示资料/助理/${a[0]}/IDENTITY.md\\|${a[1]}]] | ${a[2]} | ${a[3]} | ${a[4]} | codex:demo-resident-${i+1} |`).join('\n')}\n`)
-put('演示资料/助理/总助-知秋/派单记录.md', `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| 2026-12-08 | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
+put('演示资料/助理/总助-知秋/派单记录.md', `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| ${dayAgo(8)} | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
 sessions.push(session('demo-unclassified','临时资料整理（尚未归类）',safe('演示资料/临时'),'做完未读',1))
-sessions.push(session('demo-claude-1','黄油规格复核',safe('演示资料/项目工作/黄油与面粉补货'),'做完未读',2,[],'claude'))
+sessions.push(session('demo-claude-1','黄油规格复核',safe('演示资料/项目工作/黄油与面粉补货'),'做完未读',2,[safe('演示资料/项目工作/黄油与面粉补货/供应商询价记录.md')],'claude',dayAgo(8)))
 put('工作台/演示/会话计数.json', JSON.stringify({ demo:true, version:1, sessions },null,2)+'\n')
 // 演示实例只展示夹具；已有索引已随数据库备份，可恢复，真实源文件不动。
 tx(()=>{ for (const t of ['pa_marks','pa_outputs','pa_usage','pa_files','pa_sessions','pa_state']) run(`DELETE FROM ${t}`) })
@@ -129,10 +153,22 @@ for(const [i,[key,name,schedule,source,scope]] of automations.entries()) {
  const hm=['08:00','08:30','09:00','18:00'][i]; const end=['08:03','08:33','09:03','18:03'][i]
  for(let day=7;day<=(i===3?8:9);day++) recordAutomation(id,{run_key:`demo-${DAY}-${day}`,status:i===1&&day>=8?'失败':'成功',started_at:iso(`2026-12-0${day}`,hm),finished_at:iso(`2026-12-0${day}`,end),rows_count:i===1&&day>=8?0:5+i*7,note:i===1&&day>=8?'演示失败：邮箱连接超时，待执行方重新连接':'演示回报：已整理新增记录',session_ids:[`codex:demo-task-${i+1}-1`],next_run_at:next})
 }
-const { saveAccount }=await imp('server/modules/xhs/accounts.ts');saveAccount({name:'山野小铺',handle:'shanye_demo_only',positioning:'把伴手礼和日常零食挑得明白',audience:'准备年末礼物的上班族',persona:'小铺里愿意把细节说清的人',style:'自然聊天，具体，不夸大',avoid:'虚假功效、编造实测、冒充真实用户'},'青禾（演示）')
+// 首页三件待确认事项均对应当前人物和项目。
+for (const [i,text] of ['知秋：双12两档活动价等然姐确认，阿杰已补齐备货表。','青禾：山野小铺今天的送同事礼物稿已排18:00，等然姐看第三版。','砚舟：黄油规格对照已整理，请然姐确认采购范围。'].entries()) {
+  put(`演示资料/收件箱/${['双12活动价待确认','山野小铺今日稿待看','黄油采购范围待确认'][i]}.md`, `---\n类型: 待确认\n示例: 是\n更新: ${DAY}\n---\n${text}\n`)
+  run(`INSERT INTO inbox(id,text,source,kind,project_id,created_at) VALUES (:id,:text,'然姐演示包 v2','材料',:project,:at)
+    ON CONFLICT(id) DO UPDATE SET text=:text,project_id=:project,done_at=NULL,result=NULL,created_at=:at`, { id:`demo-inbox-${i+1}`,text,project:ids[[0,8,7][i]],at:iso(DAY,`09:0${i}`) })
+}
+for (const [i,[id,name,description]] of pillars.entries()) run('INSERT INTO content_pillars(id,name,description,sort) VALUES (:id,:name,:description,:sort)',{id,name,description,sort:i})
+const { listAccounts } = await imp('server/modules/xhs/accounts.ts')
+for (const account of listAccounts()) if (account.name !== '山野小铺') {
+  const text=readFileSync(safe(account.path),'utf8')
+  put(account.path,/^状态:/m.test(text) ? text.replace(/^状态:.*$/m,'状态: 停用') : text.replace(/^---\n/,'---\n状态: 停用\n'))
+}
+put('02-关于我/小红书账号/山野小铺.md', `---\n类型: 账号\n平台: 小红书\n名称: 山野小铺\n小红书号: shanye_demo_only\n定位: 把伴手礼和日常零食挑得明白\n写给谁看: 准备年末礼物的上班族\n人设: 小铺里愿意把细节说清的人\n风格: 自然聊天，具体，不夸大\n不碰: 虚假功效、编造实测、冒充真实用户\n状态: 在用\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n---\n# 山野小铺（课堂虚构）\n\n## 四个内容支柱\n${pillars.map(([,name,description])=>'- '+name+'：'+description).join('\n')}\n`)
 run(`INSERT INTO xhs_account(id,name,red_id,bio,positioning,followers,likes_saves,owner,updated_at) VALUES ('demo-ranjie','山野小铺','shanye_demo_only','课堂虚构账号','伴手礼与日常零食',3268,18240,'青禾',:day) ON CONFLICT(id) DO NOTHING`,{day:DAY})
 const { addTopics }=await imp('server/modules/xhs/topics.ts');const { saveWork }=await imp('server/modules/xhs/works.ts')
-const added=addTopics(topics.map((title)=>({title,source:'自己想的',reason:'来自课堂虚构小铺的常见问题',angle:'用具体场景讲清楚'})),{date:DAY,by:'青禾',actor:'Codex',scoped:true,account:'山野小铺'})
+const added=addTopics(topics.map((title,i)=>({title,pillar:pillars[topicPillars[i]][1],source:['知识库客户常问','评论区问题','复盘建议','热点和节气'][topicPillars[i]],reason:'来自课堂虚构小铺的常见问题',angle:'用具体场景讲清楚'})),{date:DAY,by:'青禾',actor:'Codex',scoped:true,account:'山野小铺'})
 const pieces=[...added.added,...added.reused]
 for(const [i,p] of pieces.entries()) {
  if(i>=6) continue
@@ -140,15 +176,18 @@ for(const [i,p] of pieces.entries()) {
   if(get('SELECT id FROM xhs_versions WHERE piece_id=:id AND version=:v',{id:p.id,v}))continue
   saveWork({title:p.title,summary:'虚构演示稿，保留从初稿到改稿的过程',cover_text:p.title,pages:[{role:'封面',text:p.title},{role:'内容',text:'先想清楚送给谁，再看怎么分、怎么带。'},{role:'内容',text:v===1?'列出选择清单。':v===2?'把清单换成三个日常问题。':'补上收纳与物流提醒，语气再轻一点。'}],body:`最近小铺常遇到一个问题：${p.title}。\n\n我们会先问，你准备放在哪里、和几个人一起吃、有没有需要单独照顾的口味。想清这三件事，再挑规格就省心很多。\n\n${v===1?'第一版先把要点列清。':v===2?'第二版：减少产品介绍，多讲办公室分装的例子。':'第三版：补充小包装的收纳提醒；照片和具体规格发布前还需核对。'}\n\n课堂虚构演示文案，不代表真实发布。`,tags:['年货礼盒','小铺日常','伴手礼'],sources:['06-在办的事/电商/年货坚果礼盒上新']},{id:p.id,by:'青禾',actor:'Codex',account:'山野小铺'})
  }
+ if(i>=3) run("UPDATE xhs_pieces SET status='待发布',scheduled_date=:day,scheduled_time='18:00',memo='青禾负责，课堂虚构排期' WHERE id=:id",{id:p.id,day:dayAgo(-(i-3)*2)})
  if(i<3) {
   const note=`demo-note-${i+1}`;const published=`2026-12-0${3+i}T18:00`
   run("UPDATE xhs_pieces SET status='已发布',published_at=:published,note_id=:note,memo='虚构演示发布记录，无真实发布链接' WHERE id=:id",{id:p.id,published,note})
-  run("INSERT INTO xhs_notes(id,title,kind,published_at,cover_text,summary,tags) VALUES (:id,:title,'图文',:published,:title,'课堂虚构数据','[]') ON CONFLICT(id) DO NOTHING",{id:note,title:p.title,published})
+  run("INSERT INTO xhs_notes(id,title,kind,published_at,pillar_id,cover_text,summary,tags) VALUES (:id,:title,'图文',:published,:pillar,:title,'课堂虚构数据','[]') ON CONFLICT(id) DO NOTHING",{id:note,title:p.title,published,pillar:pillars[topicPillars[i]][0]})
   run("INSERT OR REPLACE INTO xhs_note_stats(note_id,traffic,impressions,reads,likes,saves,comments,shares,new_followers,spend,stats_date) VALUES (:id,'自然',:impressions,:reads,:likes,:saves,:comments,:shares,:followers,0,:day)",{id:note,impressions:12000+i*8600,reads:2400+i*1750,likes:142+i*86,saves:89+i*70,comments:17+i*12,shares:11+i*8,followers:23+i*14,day:DAY})
   for(let d=1;d<=4;d++)run("INSERT OR REPLACE INTO xhs_note_daily(note_id,traffic,day,date,impressions,reads,likes,saves,comments,new_followers,spend) VALUES (:id,'自然',:d,:date,:impressions,:reads,:likes,:saves,:comments,:followers,0)",{id:note,d,date:`2026-12-${String(2+i+d).padStart(2,'0')}`,impressions:(3000+i*2100)*d,reads:(600+i*430)*d,likes:(35+i*21)*d,saves:(22+i*17)*d,comments:(4+i*3)*d,followers:(5+i*3)*d})
  }
 }
-const result={demo:true,version:'ranjie-v1',complete:true,date:DAY,instance:root,app,backup,counts:{projects:projects.length,todos:20,events:10,weekly_reports:3,daily_reports:7,assistants:assistants.length,dispatch:dispatch.length+1,sessions:sessions.length,automations:automations.length,topics:pieces.length,drafts:6,versions:18,published:3},changed_files:changed}
+// 第四篇本周排期仍处于选题阶段，和三篇已有稿的待发布状态区分。
+run("UPDATE xhs_pieces SET status='已选',scheduled_date=:day,scheduled_time='12:00' WHERE id=:id",{id:pieces[8].id,day:dayAgo(-1)})
+put('工作台/演示/先读我.md',`# 然姐演示实例\n\n全部内容与数字虚构，固定日期 ${DAY}。对话和用量来自本目录“会话计数.json”，不读取真实 Codex/Claude 记录；不存在的夹具会报错，不回退。演示对话链接只打开工作台进展，不进入真实 Codex。内嵌 Codex 只保留入口，未生成对话。\n\n灌入前备份：${backup}\n\nv1 可直接升级到 v2，同一版重跑是空操作。小红书样例整体重建，旧收件箱收起，旧小红书数据源与规则移除；数据库和文件先备份。请在工作台停止时灌入。恢复请先停服务，用备份中的数据库和文件替换，并移除 manifest 后再重新准备；不要把此实例当生产库。\n`)
+const result={demo:true,version:VERSION,previous_version:previous?.version ?? null,complete:true,date:DAY,instance:root,app,backup,counts:{projects:projects.length,todos:20,events:10,weekly_reports:3,daily_reports:7,assistants:assistants.length,dispatch:dispatch.length+1,sessions:sessions.length,automations:automations.length,topics:pieces.length,drafts:6,versions:18,published:3},changed_files:changed}
 put('工作台/演示/manifest.json',JSON.stringify(result,null,2)+'\n')
-put('工作台/演示/先读我.md',`# 然姐演示实例\n\n全部内容与数字虚构，固定日期 ${DAY}。对话和用量来自本目录“会话计数.json”，不读取真实 Codex/Claude 记录；不存在的夹具会报错，不回退。演示对话链接只打开工作台进展，不进入真实 Codex。内嵌 Codex 只保留入口，未生成对话。\n\n灌入前备份：${backup}\n\n同一版重跑是空操作。请在工作台停止时灌入。恢复请先停服务，用备份中的数据库和文件替换，并移除 manifest 后再重新准备；不要把此实例当生产库。\n`)
 console.log(JSON.stringify(result,null,2))

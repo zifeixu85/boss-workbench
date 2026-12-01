@@ -12,7 +12,6 @@ import { reportView } from './reports.ts'
 import { scan, scanSoon, scannedAt, sources, SCAN_DAYS } from './scan.ts'
 import { allObjects } from './kb.ts'
 import { DONE_HOURS, RUNNING_MIN, STALE_DAYS } from './status.ts'
-import type { ReportKind } from './report-parse.ts'
 import { kbCheck, kbCheckText } from './check.ts'
 import { scopedUsage } from './scoped-usage.ts'
 import { usage } from './usage.ts'
@@ -83,7 +82,7 @@ paRoutes.get('/usage', async (c) => {
 paRoutes.get('/reports', (c) => {
   const local = c.req.query('stats') === 'local'
   if (local) scanSoon()
-  return c.json(ok(reportView((c.req.query('kind') || undefined) as ReportKind | undefined, c.req.query('period') || undefined, local)))
+  return c.json(ok(reportView(c.req.query('kind') || undefined, c.req.query('period') || undefined, local)))
 })
 paRoutes.get('/roles', (c) => c.json(ok(roles())))
 // 助理页（约定 11.11）：一张助理清单；一个助理自己的页

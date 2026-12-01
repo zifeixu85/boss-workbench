@@ -1,6 +1,7 @@
 // 报告：总助、分身写在知识库报告文件夹里的日报、周报、月报，可以前后翻。
 // 有哪几节、每节用哪种块按“报告模板.md”（2026-11-26 A梦 定：提纲可改、样式通用、要有图）：来源是工作台的节现算现画，
 // 报告先显示原文件里的内容。老板点“查看本机统计”，才另看本机已收录的全部项目。这一页只读。
+import { useEffect } from 'react'
 import { Markdown } from '@/components/markdown'
 import { Link, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -31,6 +32,15 @@ export default function ReportsPage() {
   const local = sp.get('stats') === 'local'
   const { data: d, error, refetch } = useApi<ReportView>(`/m/pa/reports?${new URLSearchParams({ ...(asked ? { kind: asked } : {}), ...(period ? { period } : {}), ...(local ? { stats: 'local' } : {}) })}`)
   const go = (next: Record<string, string | null>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(next)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: true })
+
+  const canonicalKind = d?.kind
+  const canonicalPeriod = d?.kind ? d.period : null
+  // 别名、未知类型及已关闭的类型统一到实际显示的地址，保留 embed 等参数。
+  useEffect(() => {
+    if (asked && canonicalKind && canonicalPeriod && asked !== canonicalKind) setSp(p => {
+      const next = new URLSearchParams(p); next.set('kind',canonicalKind); next.set('period',canonicalPeriod); return next
+    }, { replace:true })
+  }, [asked,canonicalKind,canonicalPeriod,setSp])
 
   const head = <PageHeader eyebrow="我的助理" title="报告" desc="总助写在知识库里的日报和周报，一期一份，从上到下看完。" />
   if (error && !d) return <>{head}<PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
