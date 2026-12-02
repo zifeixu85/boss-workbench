@@ -4,7 +4,9 @@ import type { ObjectLayout } from './object-layout.ts'
 export type ObjectRef = { kind?: 'project' | 'client'; id?: string; path?: string }
 export type ObjectTimeline = { id: string; at: string; text: string; source: string; basePath?: string; to?: string; pending?: boolean }
 export type ObjectFile = { name: string; path?: string; to?: string; note?: string }
+export type ArtifactLink = { name:string; href:string; folderHref:string; draft:boolean; related:number }
 export type KnowledgeObject = {
+  artifacts?: ArtifactLink[]
   token_usage?: TokenUsage
   path: string; name: string; type: string; status: string; updated: string; fields: Record<string, string>
   sectionNames?: Record<string, string>

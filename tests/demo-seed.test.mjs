@@ -48,7 +48,7 @@ test('从 5ad0433 的真实 v1 灌入结果直接升级：旧模块示例和收�
   assert.equal(query("SELECT count(*) AS n FROM inbox WHERE done_at IS NULL AND text LIKE '%橙子%'")[0].n,1)
   const oldManifest=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(oldManifest.version,'ranjie-v1')
   ok(seed())
-  const upgraded=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(upgraded.version,'ranjie-v5');assert.equal(upgraded.previous_version,'ranjie-v1')
+  const upgraded=JSON.parse(readFileSync(join(root,'工作台/演示/manifest.json'),'utf8'));assert.equal(upgraded.version,'ranjie-v6');assert.equal(upgraded.previous_version,'ranjie-v1')
   assert.equal(JSON.parse(readFileSync(join(upgraded.backup,'文件/工作台/演示/manifest.json'),'utf8')).version,'ranjie-v1')
   const backupDb=new DatabaseSync(join(upgraded.backup,'workbench.db'),{readOnly:true});assert.equal(backupDb.prepare('SELECT count(*) AS n FROM xhs_account').get().n,2);backupDb.close()
 })
@@ -169,10 +169,22 @@ test('报告路由兼容 daily weekly monthly，未知 kind 安全回退', () =>
  ok(call(['--input-type=module','-e',source]))
 })
 
-test('全新虚构实例也可直接灌入 v5，拒绝未知版本且同版不写', () => {
+test('全新虚构实例也可直接灌入 v6，拒绝未知版本且同版不写', () => {
  const fresh=join(root,'fresh');mkdirSync(fresh)
  const args=[join(repo,'scripts/demo-seed.mjs'),'--instance',fresh,'--app',app,'--demo'];ok(call(args))
- const path=join(fresh,'工作台/演示/manifest.json');const manifest=JSON.parse(readFileSync(path,'utf8'));assert.equal(manifest.version,'ranjie-v5');assert.equal(manifest.previous_version,null);assert.equal(manifest.counts.sessions,36)
+ const path=join(fresh,'工作台/演示/manifest.json');const manifest=JSON.parse(readFileSync(path,'utf8'));assert.equal(manifest.version,'ranjie-v6');assert.equal(manifest.previous_version,null);assert.equal(manifest.counts.sessions,36)
+ assert.ok(existsSync(join(fresh,'助理/总助-知秋/AGENTS.md')))
+ ok(call(['--input-type=module','-e',`
+   process.env.WORKBENCH_ROOT = process.argv[1]
+   process.env.WORKBENCH_DB = process.argv[1] + '/工作台/数据/workbench.db'
+   const {open}=await import('./server/db.ts');open()
+   const {allObjects}=await import('./server/modules/pa/kb.ts')
+   const {objectKnowledge}=await import('./server/modules/pa/object-knowledge.ts')
+   const p=allObjects().find(o=>o.cls.name==='项目')
+   const items=objectKnowledge(p.object.path).artifacts
+   if(items.length!==2) throw Error('演示项目应有两份成果')
+ `,fresh]))
+
  const dbfile=join(fresh,'工作台/数据/workbench.db'),before=digest(dbfile);assert.match(ok(call(args)),/未重复写入/);assert.equal(digest(dbfile),before)
  writeFileSync(path,JSON.stringify({...manifest,version:'unexpected'}));assert.notEqual(call(args).status,0);assert.equal(digest(dbfile),before)
 })
@@ -188,7 +200,7 @@ test('小红书新旧稿件只在内容中心：旧关注登记兼容、混合�
 })
 
 
-test('v5 登记、项目来源及对话时间用量：重灌不带错登记、逐条不同且量级分散', () => {
+test('v6 登记、项目来源及对话时间用量：重灌不带错登记、逐条不同且量级分散', () => {
   const fixture=JSON.parse(readFileSync(join(root,'工作台/演示/会话计数.json'),'utf8'))
   const totals=fixture.sessions.filter(s=>s.usage.length).map(s=>s.usage.reduce((n,u)=>n+u.fresh+u.cached+u.output,0))
   const shown=totals.map(n=>n>=1e8?(n/1e8).toFixed(1)+'亿':n>=1e4?(n/1e4).toFixed(1)+'万':String(n))

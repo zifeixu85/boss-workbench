@@ -34,7 +34,7 @@ const OLD_RULES = ['每次开始先读什么', '我能自己做的', '要先问�
 /** 开头“角色”这一项的写法：内容助理写“内容助理”“内容”都认 */
 const KIND_WORDS: Record<string, string[]> = { 总助: ['总助'], 内容: ['内容', '内容助理'], 分身: ['分身'], 合伙人: ['合伙人'] }
 
-const readable = (rel: string) => { const abs = join(ROOT, rel); return existsSync(abs) && canReadKbPath(abs) }
+const readable = (rel: string) => { const abs = join(ROOT, rel); return existsSync(abs) && canReadKbPath(abs) && statSync(abs).isFile() }
 const readRel = (rel: string) => readKbTextFile(join(ROOT, rel))
 const missingOf = (body: string, want: string[]) => { const have = sections(body).map((x) => x.title); return want.filter((t) => !have.includes(t)) }
 const updatedOf = (meta: Record<string, MetaValue>, path: string) => str(meta['更新']) || statSync(join(ROOT, path)).mtime.toISOString().slice(0, 10)
@@ -82,7 +82,7 @@ function roleAt(dir: string, BASE = base()): Role | null {
   const has = (n: string) => readable(`${folder}/${n}.md`)
   // 旧的四种前缀不带文件也认（好说清缺什么）；别的文件夹要有助理文件才算
   const m = dir.match(/^(总助|内容|分身|合伙人)(?:[-－—·\s]+(.+))?$/) ?? ([...NEW_FILES, ...OLD_FILES, '身份', '性格'].some(has) ? dir.match(/^(.+?)(?:[-－—·](.+))?$/) : null)
-  if (!m) return null
+  if (!m) return { kind: dir, name: dir, display: dir, folder, files: [], complete:false, updated:'', legacy:false, problems:[] }
   const kind = m[1] as RoleKind
   const hasNew = NEW_FILES.some(has)
   const v01 = !hasNew && (has('身份') || has('性格'))
@@ -121,15 +121,14 @@ function userFile(): UserFile {
 export function roles(): Roles {
   const BASE = base()
   const dir = join(ROOT, BASE)
-  const exists = existsSync(dir) && canReadKbPath(dir)
+  const exists = existsSync(dir) && statSync(dir).isDirectory() && canReadKbPath(dir)
   const user = userFile()
   if (!exists) return { base: BASE, exists, roles: [], problems: [], user }
-  const dirs = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name)
+  const dirs = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && canReadKbPath(join(dir,e.name))).map((e) => e.name)
   const list = dirs.map((d) => roleAt(d, BASE)).filter((r): r is Role => !!r)
     .sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || Number(a.legacy) - Number(b.legacy) || a.name.localeCompare(b.name, 'zh'))
   const chiefs = list.filter((r) => r.kind === '总助')
   const problems = [
-    ...dirs.filter((d) => !roleAt(d, BASE)).map((d) => `“${d}”里没有助理的文件（IDENTITY.md、SOUL.md、MEMORY.md）`),
     ...(chiefs.length > 1 ? [`总助只能有一个，现在有 ${chiefs.length} 个：${chiefs.map((r) => r.folder.split('/').pop()).join('、')}`] : []),
   ]
   return { base: BASE, exists, roles: list, problems, user }

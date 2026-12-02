@@ -1,4 +1,5 @@
 // 个人助理模块的接口：核心挂在 /api/m/pa/ 下。读的居多；写的只有三种标记（标已看、改状态、归类），都只记在工作台数据库里。
+import { artifactResponse } from './artifacts.ts'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { moduleApp, ok, body } from '../../module-kit.ts'
@@ -20,6 +21,7 @@ import type { UsageRange } from './usage-calc.ts'
 
 export const paRoutes = moduleApp()
 
+paRoutes.get('/artifacts/*', c => artifactResponse(new URL(c.req.url)))
 paRoutes.get('/focus', (c) => c.json(ok(focusClasses())))
 paRoutes.get('/focus/:name', (c) => c.json(ok(focusList(decodeURIComponent(c.req.param('name'))))))
 paRoutes.get('/object', (c) => c.json(ok(focusObject(c.req.query('path') ?? ''))))

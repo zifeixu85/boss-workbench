@@ -30,7 +30,7 @@ export function agendaItems<T extends { status: string }, E extends { status: st
 
 export function countedTabs(d: UnifiedObject, agenda: ReturnType<typeof agendaItems>): DetailTab[] {
   const counts: Record<string, number | undefined> = {
-    往来记录: d.timeline.length, 来源: d.knowledge?.files.length ?? 0,
+    往来记录: d.timeline.length, 来源: (d.knowledge?.files.length ?? 0) + (d.knowledge?.artifacts?.length ?? 0),
     待办: agenda.todos.active.length, 日程: agenda.events.active.length,
     里程碑: agenda.milestones.active.length, 答应的事: agenda.promises.active.length,
   }

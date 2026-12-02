@@ -211,7 +211,7 @@ export function checkKb(rootIn) {
   const registeredOk = !!found && !focusNeed
   const folderPage = (id, label, what, does, missing) => {
     const where = positions[what]
-    const ok = isDir(at(where)) && !(id === "roles" && handbookFormat(text) && !registered.has("助理"))
+    const ok = isDir(at(where)) && (id !== "roles" || !handbookFormat(text) || readdirSync(at(where), {withFileTypes:true}).some(e => e.isDirectory() && !e.name.startsWith(".")))
     // 没登记的位置是默认值，不一定就建在那：不把它说出来
     const shown = registered.has(what) || ok ? where : null
     return { id, label, status: ok ? '能用' : missing.status, ...(shown ? { where } : {}), does, ...(ok ? {} : { need: missing.need(shown), ...(registeredOk && FOLDER_SAY[id] ? { fix: FOLDER_SAY[id] } : {}) }) }

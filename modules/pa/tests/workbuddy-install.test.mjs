@@ -59,5 +59,5 @@ test('旧 PA 升级后 WorkBuddy 扫描、进展/助理/项目归属、失败保
     assert.doesNotMatch(JSON.stringify(all('SELECT * FROM pa_sessions')),/PRIVATE-BODY/);
   `])
   assert.match(call(['server/cli.ts', 'capabilities', '--json']), /WorkBuddy/)
-  assert.equal(JSON.parse(readFileSync(join(app, 'modules/pa/module.json'),'utf8')).version, '0.9.0')
+  assert.equal(JSON.parse(readFileSync(join(app, 'modules/pa/module.json'),'utf8')).version, JSON.parse(readFileSync(join(repo,'modules/pa/module.json'),'utf8')).version)
 })

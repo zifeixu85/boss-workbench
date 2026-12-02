@@ -127,7 +127,7 @@ export type AssistantList = {
   /** 不用了的助理（文件夹留着）：收在页面最下面 */
   retired: { key: string; name: string; avatar: string; duty: string; day: string; why: string }[] }
 export type Dispatch = { basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
-export type AssistantDetail = AssistantBase & {
+export type AssistantDetail = { artifacts?: import("@shared/object-detail").ArtifactLink[] } & AssistantBase & {
   token_usage: TokenUsage
   retired: boolean; stopped: { name: string; day: string; why: string } | null
   files: { name: string; path: string; call: string; problems: string[] }[]; folder_problems: string[]

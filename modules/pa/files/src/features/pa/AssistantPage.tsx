@@ -1,3 +1,4 @@
+import { ArtifactLinks } from '@/components/artifact-links'
 import { TokenUsageView } from '@/components/token-usage'
 // 一个助理自己的页（约定 11.11，2026-11-27 A梦：“点他的 SOUL 文件就不应该跳转了，而是在这里直接能看到，包括他消耗了多少 token，
 // 大概做了哪些事情，他的定位是什么”）。都在页内看：定位、档案（IDENTITY、SOUL、MEMORY 和文件夹里别的文件）、做了哪些事、用量、常驻对话。
@@ -77,6 +78,7 @@ export default function AssistantPage() {
                 : a.thread ? <EmptyNote>花名册里登记的是“{a.thread}”，这台电脑近 30 天没读到这个对话。</EmptyNote>
                 : <EmptyNote>花名册里还没登记它的常驻对话。</EmptyNote>}
             </Panel>
+            {!!a.artifacts?.length && <Panel title="成果文件"><ArtifactLinks files={a.artifacts} /></Panel>}
             <Panel title="产出" desc={`${a.name}存下的选题、稿子等，按时间倒序`}>
               {a.works.length ? (
                 <ul className="-mx-2 grid">

@@ -36,14 +36,21 @@ const safe = (rel) => {
   return p
 }
 const manifest = safe('工作台/演示/manifest.json')
-const VERSION = 'ranjie-v5'
+const VERSION = 'ranjie-v6'
 const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
-if (previous && !['ranjie-v1', 'ranjie-v2', 'ranjie-v3', 'ranjie-v4', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
+if (previous && !['ranjie-v1', 'ranjie-v2', 'ranjie-v3', 'ranjie-v4', 'ranjie-v5', VERSION].includes(previous.version)) throw new Error('已有其他版本演示包，请另建独立副本，避免混写')
 if (previous?.complete && previous.version === VERSION) {
   console.log(readFileSync(manifest, 'utf8')); console.log('已灌过同一版，未重复写入。'); process.exit(0)
 }
 const oldProfile = resolveRegistration(root).text
 if (oldProfile && !/示例:\s*是|课堂虚构|演示数据/.test(oldProfile)) throw new Error('已有知识库未明确标记为虚构示例，拒绝灌入；请使用专用演示副本')
+// 老演示包按原登记续写。全新的演示库把助理放在根目录。
+const team = oldProfile.match(/^\|\s*助理\s*\|\s*([^|]+?)\s*\|/m)?.[1] || (existsSync(safe('演示资料/助理')) ? '演示资料/助理' : '助理')
+if (!team.split('/').every(s => s && !s.startsWith('.') && !/[\\:]/.test(s))) throw new Error('演示助理登记位置无效')
+for (const a of assistants) {
+  const folder = safe(team + '/' + a[0])
+  if (existsSync(folder) && !/示例:\s*是/.test(existsSync(join(folder,'IDENTITY.md')) ? readFileSync(join(folder,'IDENTITY.md'),'utf8') : '')) throw new Error('同名助理已有其他资料，请另选演示副本')
+}
 const agents = existsSync(safe('AGENTS.md')) ? readFileSync(safe('AGENTS.md'), 'utf8') : ''
 putRegistration(agents, '') // Validate the marker pair before changing demo data.
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
@@ -86,7 +93,7 @@ setting('xhs_name', '山野小铺')
 run("UPDATE inbox SET done_at=:at,result='演示包升级：旧待处理条目已收起' WHERE done_at IS NULL", { at: DAY+'T09:00:00+08:00' })
 // 先记未完成状态；中断后可重跑，不能误认为旧 v1 仍然完整。
 put('工作台/演示/manifest.json', JSON.stringify({ demo:true, version:VERSION, complete:false, previous_version:previous?.version ?? null, backup },null,2)+'\n')
-put('AGENTS.md', putRegistration(agents, `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 小红书账号 | 02-关于我/小红书账号 |\n| 小红书稿件 | 13-作品 |\n| 助理 | 演示资料/助理 |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 演示资料/收件箱 |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=进行中；收尾=进行中；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`))
+put('AGENTS.md', putRegistration(agents, `---\n类型: 建库档案\n格式: 老板知识库/2\n示例: 是\n演示日期: ${DAY}\n更新: ${DAY}\n确认: 已确认\n---\n# 然姐的演示知识库\n\n演示数据，全部虚构。两摊生意：山野小铺与麦穗烘焙。旧档案及被覆盖文件已备份。\n\n## 位置\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 小红书账号 | 02-关于我/小红书账号 |\n| 小红书稿件 | 13-作品 |\n| 助理 | ${team} |\n| 报告 | 90-持续生长 |\n| 原件 | 99-原始材料 |\n| 收件箱 | 演示资料/收件箱 |\n\n## 成果\n| 项目 | 内容 |\n|---|---|\n| 成果文件夹 | output |\n\n## 我关注的\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 06-在办的事 | 已确认 | */*.md；*/*/*.md | 名称 | 状态 | 进行中=进行中；等待=进行中；收尾=进行中；已完成=已结束 |\n| 客户 | 04-客户 | 已确认 | *.md | 名称 | 阶段 | 方案中=在谈 |\n\n## 叫法：项目\n| 标准 | 我的叫法 |\n|---|---|\n| 现在 | 现在怎样 |\n| 下一步 | 下一步 |\n| 往来记录 | 往来记录 |\n\n## 报告\n| 报告 | 开关 | 什么时候出 |\n|---|---|---|\n| 日报 | 开 | 每天18:00 |\n| 周报 | 开 | 每周日18:00 |\n| 月报 | 关 | 月底 |\n`))
 for (const rel of legacyProfiles(root)) {
   const dest = join(backup, '文件', rel)
   mkdirSync(dirname(dest), { recursive: true }); renameSync(safe(rel), dest)
@@ -115,12 +122,14 @@ for (const [i, p] of projects.entries()) {
   const [team, name, status, owner, due, current, next, logs, out1, out2] = p
   const path = `06-在办的事/${team}/${name}.md`; const workdir = safe(`演示资料/项目工作/${name}`)
   mkdirSync(workdir, { recursive: true })
-  put(path, `---\n类型: 项目\n名称: ${name}\n状态: ${status}\n负责人: ${owner}\n来源:\n  - ${JSON.stringify('[[演示资料/项目工作/'+name+'/'+out1+']]')}\n  - ${JSON.stringify('[[演示资料/项目工作/'+name+'/'+out2+']]')}\n截止: ${due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${name}\n\n## 现在怎样\n${current}\n\n## 下一步\n- ${next}\n\n## 往来记录\n${logs.map((l,k) => `- 2026-12-${String(3+k*2).padStart(2,'0')}｜团队沟通｜${l}`).join('\n')}\n\n## 来源\n- [[演示资料/项目工作/${name}/${out1}]]\n- [[演示资料/项目工作/${name}/${out2}]]\n`)
+  const oldOutputs = [out1,out2].some(title => existsSync(join(workdir,title+'.md')))
+  const outputDir = '演示资料/项目工作/' + name + (oldOutputs ? '' : '/output')
+  put(path, `---\n类型: 项目\n名称: ${name}\n状态: ${status}\n负责人: ${owner}\n来源:\n  - ${JSON.stringify('[['+outputDir+'/'+out1+']]')}\n  - ${JSON.stringify('[['+outputDir+'/'+out2+']]')}\n截止: ${due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${name}\n\n## 现在怎样\n${current}\n\n## 下一步\n- ${next}\n\n## 往来记录\n${logs.map((l,k) => `- 2026-12-${String(3+k*2).padStart(2,'0')}｜团队沟通｜${l}`).join('\n')}\n\n## 来源\n- [[${outputDir}/${out1}]]\n- [[${outputDir}/${out2}]]\n`)
   const existing = get('SELECT id FROM projects WHERE kb_path=:path OR name=:name ORDER BY CASE WHEN kb_path=:path THEN 0 ELSE 1 END LIMIT 1', {path,name})
   const input = { name, stage: ['等待','收尾'].includes(status) ? status === '收尾' ? '收尾' : '进行中' : status, owner, due, kb_path: path, next_step: next, waiting_on: status === '等待' ? owner : null, risk: status === '等待' ? current : null, goal: `把${name}推进到下一节点（虚构演示）` }
   const project = existing ? updateProject(existing.id,input,'Codex').project : createProject(input,'Codex').project; ids.push(project.id)
   for (const [k, output] of [out1, out2].entries()) {
-    const rel = `演示资料/项目工作/${name}/${output}.md`
+    const rel = `${outputDir}/${output}.md`
     put(rel, `---\n类型: 产出\n示例: 是\n更新: ${dayAgo(20-i*2-k)}\n---\n# ${output}\n\n${current}\n\n## 已核对的内容\n${logs.slice(0,3).map((l) => '- '+l).join('\n')}\n\n## 下一步\n${next}\n\n这是课堂虚构产出，尚不代表真实业务执行。\n`)
     const a = assistants[(i+k)%4]; const sid = `demo-task-${i+1}-${k+1}`
     sessions.push(session(sid, `${a[2]} ${a[1]}｜${name} · ${output}`, workdir, k ? '做完未读' : '做完了', 1+(i%5), [safe(rel)], 'codex', dayAgo(20-i*2-k)))
@@ -141,14 +150,15 @@ for (const [i, p] of projects.entries()) {
   }
 }
 for (const [i,a] of assistants.entries()) {
-  const base = `演示资料/助理/${a[0]}`
+  const base = `${team}/${a[0]}`
+  put(`${base}/AGENTS.md`, `你是${a[1]}，然姐的${a[3]}。依次读 [身份](./IDENTITY.md)、[做事规则](./SOUL.md)、[记忆](./MEMORY.md)。\n`)
   put(`${base}/IDENTITY.md`, `---\n类型: 角色\n名称: ${a[1]}\n头像: ${a[2]}\n职责: ${a[3]}\n管什么: ${a[4]}\n不管什么: 未确认的商务承诺\n怎么叫: 叫${a[1]}\n能做什么: 读取资料、写草稿、登记进展\n总协调: ${a[5]}\n更新: ${DAY}\n确认: 已确认\n示例: 是\n---\n## 我是谁\n我是然姐的${a[3]}${a[1]}。\n## 我怎么称呼你\n然姐。\n## 我管什么，不管什么\n${a[4]}；需要然姐定的先列清楚。\n`)
   put(`${base}/SOUL.md`, `---\n类型: 角色\n更新: ${DAY}\n示例: 是\n---\n${['我怎么想','我怎么说话','我会说的，和我绝不说的','什么时候我会反对你','每次开始先读什么','我能自己做的','要先问你的','我不做的'].map((x)=>`## ${x}\n先查对应项目和来源，再说结论；没有证据的留待确认。`).join('\n\n')}\n\n## 定期要做的\n任务由执行方运行，工作台只登记。每次结束用 automation-record 回报实际时间、结果、条数和本次对话编号；改时刻到 Codex 自动化里改。\n`)
   put(`${base}/MEMORY.md`, `---\n类型: 记忆\n更新: ${DAY}\n示例: 是\n---\n- 2026-12-03｜电商先找阿杰，门店先找芳芳。\n- 2026-12-06｜礼盒需求要写清数量与交期是否已确认。\n- 2026-12-08｜给然姐的汇总先说待定事项。\n`)
   sessions.push(session(`demo-resident-${i+1}`,`${a[2]} ${a[1]}｜${a[3]}常驻`,root,i%2?'做完未读':'在等我',i+1))
 }
-put('演示资料/助理/花名册.md', `# 花名册（演示）\n\n| 名字 | 头像 | 职责 | 管什么 | 常驻对话 |\n|---|---|---|---|---|\n${assistants.map((a,i)=>`| [[演示资料/助理/${a[0]}/IDENTITY.md\\|${a[1]}]] | ${a[2]} | ${a[3]} | ${a[4]} | codex:demo-resident-${i+1} |`).join('\n')}\n`)
-put('演示资料/助理/总助-知秋/派单记录.md', `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| ${DAY} | 店庆海报素材清单 | 青禾 | 内容-青禾 | workbuddy:demo-workbuddy-1 | | 对方说做完了 | 素材清单 | 演示 |\n| ${dayAgo(8)} | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
+put(`${team}/花名册.md`, `# 花名册（演示）\n\n| 名字 | 头像 | 职责 | 管什么 | 常驻对话 |\n|---|---|---|---|---|\n${assistants.map((a,i)=>`| [[${team}/${a[0]}/IDENTITY.md\\|${a[1]}]] | ${a[2]} | ${a[3]} | ${a[4]} | codex:demo-resident-${i+1} |`).join('\n')}\n`)
+put(`${team}/总助-知秋/派单记录.md`, `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| ${DAY} | 店庆海报素材清单 | 青禾 | 内容-青禾 | workbuddy:demo-workbuddy-1 | | 对方说做完了 | 素材清单 | 演示 |\n| ${dayAgo(8)} | 黄油规格复核 | 砚舟 | 采购-砚舟 | claude:demo-claude-1 | 06-在办的事/实体店/黄油与面粉补货.md | 对方说做完了 | 规格清单 | 演示 |\n`)
 sessions.push(session('demo-unclassified','临时资料整理（尚未归类）',safe('演示资料/临时'),'做完未读',1))
 sessions.push(session('demo-claude-1','黄油规格复核',safe('演示资料/项目工作/黄油与面粉补货'),'做完未读',2,[safe('演示资料/项目工作/黄油与面粉补货/供应商询价记录.md')],'claude',dayAgo(8)))
 for (const [i, title] of ['店庆海报素材清单', '黄油到货核对', '临时文件归整'].entries()) {
@@ -169,7 +179,7 @@ const reportBody = (kind,period,index) => {
 for (const [i,period] of ['2026-W47','2026-W48','2026-W49'].entries()) { const rel=`90-持续生长/周报/${period}.md`;put(rel,reportBody('周报',period,i));registerReport(rel,'Codex') }
 for (let n=3;n<=9;n++) { const period=`2026-12-${String(n).padStart(2,'0')}`;const rel=`90-持续生长/日报/${period}.md`;put(rel,reportBody('日报',period,n-3));registerReport(rel,'Codex') }
 const { registerAutomation, recordAutomation } = await imp('server/jobs/registry.ts')
-const automations=[['lark','飞书日程和妙记','每天 08:00','飞书日程与妙记',{folders:['门店排班','团队周会']}],['mail','邮件整理','每天 08:30','演示邮箱',{folders:['采购报价','订单通知']}],['wechat','微信聊天读取','每天 09:00、17:30','本机微信快照',{people:['阿杰','芳芳','王姐','周总'],groups:['山野小铺运营','麦穗门店班组']}],['report','日报周报','每天 18:00；周日 18:30 周报','项目、派单与报告',{folders:['06-在办的事','演示资料/助理']}],['news','行业资讯','每天 07:30','零售与烘焙资讯',{note:'虚构资讯来源，未联网采集'}]]
+const automations=[['lark','飞书日程和妙记','每天 08:00','飞书日程与妙记',{folders:['门店排班','团队周会']}],['mail','邮件整理','每天 08:30','演示邮箱',{folders:['采购报价','订单通知']}],['wechat','微信聊天读取','每天 09:00、17:30','本机微信快照',{people:['阿杰','芳芳','王姐','周总'],groups:['山野小铺运营','麦穗门店班组']}],['report','日报周报','每天 18:00；周日 18:30 周报','项目、派单与报告',{folders:['06-在办的事',team]}],['news','行业资讯','每天 07:30','零售与烘焙资讯',{note:'虚构资讯来源，未联网采集'}]]
 for(const [i,[key,name,schedule,source,scope]] of automations.entries()) {
  const id=`demo.${key}`;const next=['2026-12-10T08:00:00+08:00','2026-12-10T08:30:00+08:00','2026-12-09T17:30:00+08:00','2026-12-09T18:00:00+08:00','2026-12-10T07:30:00+08:00'][i]
  registerAutomation({id,name,runner:'Codex 自动化（演示登记）',source,schedule:`${schedule}（Asia/Shanghai）`,scope,stale_hours:30,next_run_at:next})
