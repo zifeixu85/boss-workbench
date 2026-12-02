@@ -1,0 +1,50 @@
+// 在临时安装的工作台中读取相邻 boss-kb 实际新建的库。同一个库同时走三个正常读取入口。
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cpSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { checkKb } from '../template/scripts/kb-check.mjs'
+import { scanKnowledgeBase } from '../scripts/kb_scan.mjs'
+
+const repo = dirname(dirname(fileURLToPath(import.meta.url)))
+const scripts = join(repo, '../boss-kb/scripts')
+test('手册库直接接入 kb-check、kb_scan 和已安装的个人助理模块', { skip: !existsSync(join(scripts, 'init.mjs')) }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'workbench-handbook-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const kb = (script, ...args) => execFileSync(process.execPath, [join(scripts, script), root, ...args])
+  kb('init.mjs', '--how', '采访', '--focus', '客户')
+  const entries = ['工作/产品/冬季试吃/README.md', '客户/山野小铺/README.md']
+  kb('new-item.mjs', '--type', '项目', '--domain', '产品', '--name', '冬季试吃', '--source', '虚构采访')
+  kb('new-item.mjs', '--type', '客户', '--name', '山野小铺', '--source', '虚构采访')
+  writeFileSync(join(root, '工作/产品/冬季试吃/动态.md'), '# 动态\n\n## 2026-12-02\n样品备齐。\n')
+  const check = checkKb(root)
+  assert.equal(check.kbReady, true)
+  assert.equal(check.building, '快速版进行中')
+  assert.deepEqual(check.pages.find(p => p.id === 'focus').classes.map(c => c.count), [1, 1])
+  assert.equal(check.pages.find(p => p.id === 'roles').status, '还没建助理')
+  const scan = await scanKnowledgeBase(root)
+  assert.equal(scan.format, '老板知识库/4')
+  assert.equal(scan.build, '快速版进行中')
+  assert.deepEqual(scan.objects.map(o => o.file).sort(), [...entries].sort())
+  assert.equal(scan.positions.报告, '全局/报告')
+  assert.equal(scan.positions.原件, 'data/原始资料')
+  const app = join(root, '工作台/程序')
+  mkdirSync(app, { recursive: true })
+  cpSync(join(repo, 'template'), app, { recursive: true, filter: p => !/\/(node_modules|dist|\.vite|\.git)(\/|$)/.test(p) })
+  symlinkSync(join(repo, 'template/node_modules'), join(app, 'node_modules'))
+  const run = args => execFileSync(process.execPath, args, { cwd: app, env: { ...process.env, WORKBENCH_ROOT: root, WORKBENCH_DB: join(root, '工作台/数据/test.db') } })
+  run(['scripts/module.mjs', 'add', 'pa', '--from', join(repo, 'modules/pa'), '--no-build'])
+  const results = JSON.parse(run(['--input-type=module', '-e', `
+    import { open } from './server/db.ts'
+    import { allObjects, reportSwitch } from './server/modules/pa/kb.ts'
+    open()
+    console.log(JSON.stringify({objects: allObjects().map(({object:o}) => [o.path, o.name, o.logPath]), reports: reportSwitch()}))
+  `]))
+  assert.deepEqual(results.objects.map(row => row[0]).sort(), [...entries].sort())
+  assert.deepEqual(results.objects.map(row => row[1]).sort(), ['冬季试吃','山野小铺'].sort())
+  for (const [file,,log] of results.objects) assert.equal(log, file.replace('README.md','动态.md'))
+  assert.ok(results.reports.周报)
+})

@@ -11,7 +11,7 @@
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { sectionTable } from './kb-mapping.mjs'
+import { handbookFormat, sectionTable } from './kb-mapping.mjs'
 // 对象小节的登记和追加顺序也从这里接入；副本原样来自 boss-kb，见 scripts/sync-kb-rules.mjs。
 export { readMapping, sections as objectSections, SECTION_KEYS, DATED_HEADINGS, writable, safeRel, isNewSkeleton } from './kb-mapping.mjs'
 export { appendLogText, logOrder } from './object-log.mjs'
@@ -110,7 +110,7 @@ export function objectFiles(root, folder, patterns, type, { skip = () => false }
 const LAYERS = [{ name: '客户', layer: '04-客户', patterns: ['*.md', '*/*.md'] }, { name: '项目', layer: '06-项目', patterns: ['*.md', '*/README.md'] }]
 
 /**
- * 档案里没有“我关注的”表时，按“目录对应”推出客户、项目在哪（约定 9.1，2026-11-25 A梦 定）。probe(folder, patterns, type) 看那个文件夹：
+ * 知识库登记中没有“我关注的”表时，按“目录对应”推出客户、项目在哪（约定 9.1，2026-11-25 A梦 定）。probe(folder, patterns, type) 看那个文件夹：
  * true / 'ok' 有对象文件；'empty' 文件夹在但认不出对象文件；false / 'missing' 没有这个文件夹。推出来的都要用户确认（待确认）。
  */
 export function deriveClasses(text, probe) {
@@ -131,6 +131,7 @@ export function deriveClasses(text, probe) {
 /** “位置”小节：登记的优先，没登记的用默认（“往来记录”一行左边带不带括号里的说明都认） */
 export function readPositions(text, root) {
   const out = { ...DEFAULT_POSITIONS }
+  if (handbookFormat(text)) Object.assign(out, { 助理: "全局/助理", 你是谁这一页: "全局/USER.md" })
   // 先建总助、后建知识库时，沿用总助已经在当前项目留下的位置。
   if (!text && root && isFile(join(root, '助理', '花名册.md'))) {
     out['助理'] = '助理'
@@ -201,8 +202,8 @@ export function checkKb(rootIn) {
   const okClasses = classes.filter((c) => c.ok)
   const lost = (d) => (d.state === 'missing' ? `${d.folder} 没有` : `${d.folder} 里没有文件`)
   const focusNeed = !found ? '还没有 AGENTS.md 里的登记，不知道项目、客户这些放在哪'
-    : derived.length && !okClasses.length ? `档案里没有“我关注的”表，按目录对应也推不出来：${derived.map(lost).join('；')}。客户、项目要是放在别处或散在几个地方，先做一次升级检查`
-    : !focusTable && !derived.length ? '档案里没有“我关注的”表，不知道项目、客户这些放在哪'
+    : derived.length && !okClasses.length ? `知识库登记中没有“我关注的”表，按目录对应也推不出来：${derived.map(lost).join('；')}。客户、项目要是放在别处或散在几个地方，先做一次升级检查`
+    : !focusTable && !derived.length ? '知识库登记中没有“我关注的”表，不知道项目、客户这些放在哪'
     : !okClasses.length ? `“我关注的”表里登记的类都对不上：${classes.map((c) => c.why).join('；') || '表是空的'}`
     : ''
 
@@ -210,7 +211,7 @@ export function checkKb(rootIn) {
   const registeredOk = !!found && !focusNeed
   const folderPage = (id, label, what, does, missing) => {
     const where = positions[what]
-    const ok = isDir(at(where))
+    const ok = isDir(at(where)) && !(id === "roles" && handbookFormat(text) && !registered.has("助理"))
     // 没登记的位置是默认值，不一定就建在那：不把它说出来
     const shown = registered.has(what) || ok ? where : null
     return { id, label, status: ok ? '能用' : missing.status, ...(shown ? { where } : {}), does, ...(ok ? {} : { need: missing.need(shown), ...(registeredOk && FOLDER_SAY[id] ? { fix: FOLDER_SAY[id] } : {}) }) }
@@ -228,7 +229,7 @@ export function checkKb(rootIn) {
   const kbReady = pages.every((p) => p.status !== '要升级检查') && classes.every((c) => c.ok && !c.derived)
   const assistantMissing = pages.some((p) => p.status === '还没建助理')
   // 建库还没做完（梳理、采访做到一半）：先说“继续建库”做完，再谈升级检查和助理
-  const way = (text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1].match(/^建库方式\s*[:：]\s*(.+?)\s*$/m)?.[1] ?? '').trim()
+  const way = sectionTable(text, '建库信息')?.rows.find(([key]) => key === '建库方式')?.[1] ?? (text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1].match(/^建库方式\s*[:：]\s*(.+?)\s*$/m)?.[1] ?? '').trim()
   const building = BUILDING.test(way) ? way : null
   // 只差文件夹（每一页缺的都有 fix，各类也都登记好了）：说“建报告”“建收件箱”；别的对不上才说“检查一下我的知识库”
   const folderOnly = !kbReady && pages.every((p) => p.status !== '要升级检查' || p.fix) && classes.every((c) => c.ok && !c.derived)

@@ -38,8 +38,8 @@ function oldProfile(text: string): Profile {
     return def ? [{ name: d.name, folder: d.folder, ...classStates(def, {}, '', []), statusField: '状态', fields: def.fields, links: def.links, icon: def.icon, rename: {}, confirmed: false, match: d.patterns }] : []
   })
   const problems = classes.length
-    ? [`档案里没有“我关注的”表：${classes.map((c) => `${c.name}按目录对应推的是 ${c.folder}`).join('，')}，待确认。对 AI 说“检查一下我的知识库”就能登记下来`]
-    : [`档案里没有“我关注的”表，按目录对应也找不到客户、项目（${derived.map((d) => d.folder).join('、')}）。对 AI 说“检查一下我的知识库”`]
+    ? [`知识库登记中没有“我关注的”表：${classes.map((c) => `${c.name}按目录对应推的是 ${c.folder}`).join('，')}，待确认。对 AI 说“检查一下我的知识库”就能登记下来`]
+    : [`知识库登记中没有“我关注的”表，按目录对应也找不到客户、项目（${derived.map((d) => d.folder).join('、')}）。对 AI 说“检查一下我的知识库”`]
   return { classes, problems, candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: true }
 }
 export const focusClasses = () => profile()

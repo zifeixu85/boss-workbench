@@ -1,12 +1,12 @@
 {
-  "ref": "a0cc567fe1b0138084a18325cdbebf88f544505e",
+  "ref": "9bd9964832071e97ed5027954ea6b0c306f2cb44",
   "files": [
     {
       "source": "scripts/mapping.mjs",
       "targets": [
         "template/scripts/kb-mapping.mjs"
       ],
-      "sha256": "92cacc07dee72b0d29f31d5abe5264d855cc845516e9cad34003741799674281"
+      "sha256": "f5462d8e01d8c4af503eadb43fcaa59cfd61dc75b0d46726f01a213fcd8803b4"
     },
     {
       "source": "scripts/object-log.mjs",
@@ -43,7 +43,7 @@
       "targets": [
         "template/scripts/registration.mjs"
       ],
-      "sha256": "7f12d7228fd775dbb09d96cab0cdc3e0bd6660e80d9858721965c271d9de5961"
+      "sha256": "e5c9652f4381a30b1c3085222d29dd79a9860d1f9abf58b9131fb372d927d348"
     },
     {
       "source": "scripts/registration.d.mts",

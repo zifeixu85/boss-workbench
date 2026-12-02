@@ -22,7 +22,7 @@ import { join, relative, resolve, sep, posix as pathPosix } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { knowledgeBaseIdentity, objectFiles } from '../template/scripts/kb-check.mjs'
-import { readMapping, objectName } from '../template/scripts/kb-mapping.mjs'
+import { sectionTable, readMapping, objectName } from '../template/scripts/kb-mapping.mjs'
 
 const SKIP_DIRS = new Set(['工作台', 'node_modules', '.git', '.obsidian', '.trash', '.claude', '.codex', '.agents'])
 const ENTRY_NAMES = ['AGENTS.md', '知识库说明.md', 'CLAUDE.md', 'README.md']
@@ -253,7 +253,7 @@ async function readArchive(profile) {
   if (!profile) return out
   out.path = profile.path
   const text = profile.text
-  const meta = frontmatter(text)
+  const meta = { ...frontmatter(text), ...Object.fromEntries(sectionTable(text, "建库信息")?.rows ?? []) }
   out.exists = true
   out.format = pick(meta, '格式') || (text.match(/格式\s*[:：]\s*(\S+)/) || [])[1] || null
   out.structure = pick(meta, '结构') || (text.match(/^\s*结构\s*[:：]\s*(\S+)/m) || [])[1] || '标准'
