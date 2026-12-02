@@ -1,8 +1,8 @@
 import { TokenUsageSummary } from '@/components/token-usage'
 import { sumTokenUsage, usageTotal } from '@shared/token-usage'
 import { KbInline } from '@/components/kb-inline'
-// “我关注的”里的一页：知识库档案里有几类就出几页，都用这一个页面（/focus/<类名>）。
-// 列表：状态标签 + 知识库档案里“列表上显示”点到的两个字段；点一行在右侧抽屉看详情（地址栏 ?o=<路径>）。只读，不改知识库。
+// “我关注的”里的一页：知识库登记里有几类就出几页，都用这一个页面（/focus/<类名>）。
+// 列表：状态标签 + 知识库登记里“列表上显示”点到的两个字段；点一行在右侧抽屉看详情（地址栏 ?o=<路径>）。只读，不改知识库。
 // /focus/-?o=<路径>：只知道对象、不知道它是哪一类（对话里 workbench_open 打开对象用的），先查出类名再换成 /focus/<类名>?o=<路径>，别的参数（embed=1）照带。
 // 对象文件一改（对话里 pa-update、或在 Obsidian 里改），工作台盯着知识库文件，打开着的列表和详情自己刷新。
 import { useEffect } from 'react'
@@ -43,7 +43,7 @@ export default function FocusPage() {
   const cls = data.class
   // 分阶段的类（约定 10.2）：页签按阶段（未开始、进行中、已结束，再加未归类、没标），格子里显示自己的叫法
   const stages = data.stages
-  // 不分阶段的类（案例）：页签按知识库档案里写的可选值排；对象上写了别的状态也列出来，最多 6 个
+  // 不分阶段的类（案例）：页签按知识库登记里写的可选值排；对象上写了别的状态也列出来，最多 6 个
   const order = stages ? Object.keys(stages).filter((k) => stages[k]) : [...cls.statuses, ...Object.keys(data.counts).filter((s) => !cls.statuses.includes(s))].filter((s) => data.counts[s]).slice(0, 5)
   const items = status === 'all' ? [...data.items] : data.items.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
   const usageSort = sp.get('sort')
@@ -58,7 +58,7 @@ export default function FocusPage() {
       <PageBody className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {cls.name === '项目' && <Panel title="全部项目 AI 消耗"><TokenUsageSummary usage={sumTokenUsage(data.items.map((o) => o.token_usage))} inline /></Panel>}
         {!cls.confirmed && (
-          <Alert><AlertTitle>这一类还没确认</AlertTitle><AlertDescription>“{cls.name}”是 AI 按你的资料提的分类，知识库档案里还标着待确认。看着对就在对话里说一声“{cls.name}这一类确认”。</AlertDescription></Alert>
+          <Alert><AlertTitle>这一类还没确认</AlertTitle><AlertDescription>“{cls.name}”是 AI 按你的资料提的分类，知识库登记里还标着待确认。看着对就在对话里说一声“{cls.name}这一类确认”。</AlertDescription></Alert>
         )}
         {data.problems.length > 0 && (
           <Alert className="border-warn/30 bg-warn-soft/50"><AlertTitle>知识库这边有几处要看一下</AlertTitle><AlertDescription>{data.problems.join('；')}</AlertDescription></Alert>

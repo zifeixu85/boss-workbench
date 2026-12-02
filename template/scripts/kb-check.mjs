@@ -21,9 +21,7 @@ export const ASSISTANT_SAY = '认识一下我的总助'
 /** 已经登记好的库只差放报告、收件箱的文件夹时，不用再做一遍升级检查：点名建这一处就行（boss-kb 3.1.2 升级检查里的“建报告”“建收件箱”，只建一个空文件夹并登记） */
 export const FOLDER_SAY = { reports: '建报告', confirm: '建收件箱' }
 
-/** 档案按顺序找：根目录 知识库档案.md；老板知识库工具建的 01-AI协作/建库档案.md（约定 9.1） */
-// 叫法中性（2026-11-26）：知识库工具新建的库也用 知识库档案.md，不是个人助理才有
-const PROFILES = [{ path: '知识库档案.md', kind: '知识库档案' }, { path: '01-AI协作/建库档案.md', kind: '旧结构的建库档案' }]
+import { resolveRegistration } from './registration.mjs'
 /** 建库还没做完：知识库档案开头“建库方式”的这几个值（知识库工具 b577aec） */
 export const BUILDING = /^(梳理进行中|快速版进行中|完整版进行中)$/
 export const CONTINUE_SAY = '继续建库'
@@ -155,16 +153,16 @@ export function registeredPositions(text, root) {
 
 /** 档案：按顺序找到的第一份（根目录的优先）和它的全文 */
 export function readProfile(root) {
-  const found = PROFILES.find((p) => isFile(join(root, p.path)))
-  return found ? { ...found, text: readFileSync(join(root, found.path), 'utf8') } : null
+  const source = resolveRegistration(root)
+  return source.path ? { ...source, kind: source.old ? '旧结构的建库档案' : '知识库登记' } : null
 }
 
 /** 扫描和页面检查共用的身份判断；认出知识库不代表每一页资料都齐。 */
 export function knowledgeBaseIdentity(root) {
   const profile = readProfile(root)
-  const registered = profile?.path === '知识库档案.md'
+  const registered = profile && !profile.old
     && ['位置', '我关注的'].some((name) => sectionTable(profile.text, name)?.head.length > 0)
-  const oldProfile = isFile(join(root, '01-AI协作/建库档案.md'))
+  const oldProfile = profile?.old
   const legacy = isFile(join(root, '知识库说明.md'))
   let marked = false
   try { marked = /<!--\s*老板知识库 v\d+/.test(readFileSync(join(root, 'AGENTS.md'), 'utf8')) } catch { /* 没有入口 */ }
@@ -202,7 +200,7 @@ export function checkKb(rootIn) {
   for (const d of derived.filter((x) => x.state === 'ok')) classes.push({ name: d.name, folder: d.folder, ok: true, derived: true, count: objectFiles(root, d.folder, d.patterns, d.name).length })
   const okClasses = classes.filter((c) => c.ok)
   const lost = (d) => (d.state === 'missing' ? `${d.folder} 没有` : `${d.folder} 里没有文件`)
-  const focusNeed = !found ? '还没有知识库档案（知识库档案.md），不知道项目、客户这些放在哪'
+  const focusNeed = !found ? '还没有 AGENTS.md 里的登记，不知道项目、客户这些放在哪'
     : derived.length && !okClasses.length ? `档案里没有“我关注的”表，按目录对应也推不出来：${derived.map(lost).join('；')}。客户、项目要是放在别处或散在几个地方，先做一次升级检查`
     : !focusTable && !derived.length ? '档案里没有“我关注的”表，不知道项目、客户这些放在哪'
     : !okClasses.length ? `“我关注的”表里登记的类都对不上：${classes.map((c) => c.why).join('；') || '表是空的'}`
@@ -236,7 +234,7 @@ export function checkKb(rootIn) {
   const folderOnly = !kbReady && pages.every((p) => p.status !== '要升级检查' || p.fix) && classes.every((c) => c.ok && !c.derived)
   const kbSays = kbReady || building ? [] : folderOnly ? pages.filter((p) => p.fix).map((p) => ({ say: p.fix, for: '知识库', page: p.id })) : [{ say: NEXT_SAY, for: '知识库' }]
   const says = [...(building ? [{ say: CONTINUE_SAY, for: '知识库' }] : []), ...kbSays, ...(assistantMissing ? [{ say: ASSISTANT_SAY, for: '助理' }] : [])]
-  return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
+  return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, warnings: found?.warnings ?? resolveRegistration(root).warnings, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
 }
 
 /** 只差文件夹时的那句话（boss-kb 3.1.3 起：说“建报告”“建收件箱”，或再说一次“检查一下我的知识库”，都会建好并登记） */
@@ -248,7 +246,8 @@ export function folderLine(says) {
 /** 一屏说清：现在就能用的、要先做升级检查才能用的（各缺什么）、还没建的助理、下一步说哪一句 */
 export function checkText(r) {
   if (!r.exists) return `找不到这个文件夹：${r.root}\n请老板确认知识库放在哪个文件夹，再检测一次。`
-  if (r.ready) return `知识库：${r.root}\n档案：${r.profile.path}\n结构对得上，个人助理的页面都能用。`
+  const notes = (r.warnings ?? []).join("\n")
+  if (r.ready) return `知识库：${r.root}\n档案：${r.profile.path}\n结构对得上，个人助理的页面都能用。${notes ? "\n" + notes : ""}`
   const ok = r.pages.filter((p) => p.status === '能用')
   const need = r.pages.filter((p) => p.status === '要升级检查')
   const helper = r.pages.filter((p) => p.status === '还没建助理')
@@ -260,7 +259,8 @@ export function checkText(r) {
     : `想用助理，对 AI 说“${s.say}”（会问你几件事，建好第一个总助）。`)
   return [
     `知识库：${r.root}`,
-    `档案：${r.profile.path ? `${r.profile.path}${r.profile.kind && r.profile.kind !== '知识库档案' ? `（${r.profile.kind}）` : ''}` : '还没有'}${r.kbReady ? '；知识库对得上' : ''}`,
+    ...(notes ? [notes] : []),
+    `档案：${r.profile.path ? `${r.profile.path}${r.profile.kind && r.profile.kind !== '知识库登记' ? `（${r.profile.kind}）` : ''}` : '还没有'}${r.kbReady ? '；知识库对得上' : ''}`,
     '',
     ...(r.building ? [`建库还没做完（${r.building}）：资料还在整理，整理完客户、项目这些才齐。`, ''] : []),
     `现在就能用：${ok.map((p) => p.label).join('、') || '（没有）'}；待办、日程、收件箱这些不靠知识库，也都能用。`,

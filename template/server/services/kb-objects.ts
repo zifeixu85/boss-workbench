@@ -1,14 +1,13 @@
 // 对象正文和独立往来文件共用这一个入口：档案登记用 boss-kb 的副本，读写仍过工作台的范围检查。
-import { existsSync, lstatSync } from 'node:fs'
+import { lstatSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { ROOT } from '../db.ts'
 import { BadRequest } from './common.ts'
-import { assertKbAccess, canReadKbPath, kbPath, readKbTextFile } from './kb.ts'
+import { kbRegistration, assertKbAccess, canReadKbPath, kbPath, readKbTextFile } from './kb.ts'
 import { readMapping, objectFiles, objectSections, SECTION_KEYS, DATED_HEADINGS, safeRel, writable, isNewSkeleton, logOrder, type ObjectClass } from '../../scripts/kb-check.mjs'
 
 export function objectMapping() {
-  for (const rel of ['知识库档案.md', '01-AI协作/建库档案.md']) if (existsSync(join(ROOT, rel))) assertKbAccess(join(ROOT, rel))
-  return readMapping(ROOT)
+  return readMapping(ROOT, kbRegistration())
 }
 export function objectClasses(rel: string): ObjectClass[] {
   return objectMapping().classes.filter((c) => canReadKbPath(join(ROOT, c.folder)) && objectFiles(ROOT, c.folder, c.patterns, c.type).some((p) => p.replace(/^\.\//, '') === rel))

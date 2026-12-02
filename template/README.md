@@ -179,7 +179,7 @@ node server/seed/index.ts --only biz # 只重灌一个模块（biz、data、crm-
 
 ## 0.4.1 · 对象往来读写（2026-11-29）
 
-补上知识库档案的四处小节叫法和独立往来文件。个人助理模块 0.5.1、CRM 新材料写回共用 `server/services/kb-objects.ts`；写前检查、备份用 `kb-file-changes.ts`。个人助理的文件改动挂在原来的改动卡上，可以撤回；CRM 保留原来的提取确认和撤销入口。独立文件缺失、是链接、越出对象目录、日期排法混乱时不写。详见 Skill 的 `references/对象往来读写.md`。
+补上知识库登记的四处小节叫法和独立往来文件。个人助理模块 0.5.1、CRM 新材料写回共用 `server/services/kb-objects.ts`；写前检查、备份用 `kb-file-changes.ts`。个人助理的文件改动挂在原来的改动卡上，可以撤回；CRM 保留原来的提取确认和撤销入口。独立文件缺失、是链接、越出对象目录、日期排法混乱时不写。详见 Skill 的 `references/对象往来读写.md`。
 
 规则副本原样来自老板知识库 `ef883c1`；文件、目标、完整提交号和 SHA-256 登记在 Skill 根目录 `scripts/kb-rules.json`。核心带 `scripts/kb-mapping.mjs`、`scripts/object-log.mjs` 和 `scripts/status-rules.mjs`；个人助理模块带同一份纯状态规则（含类型声明），可独立安装和测试，不手写另一套换算。`mapping.mjs` 与个人助理都调用 `normalizeStatusMap`；类型库阶段也引用该副本。
 

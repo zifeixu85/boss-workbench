@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { scanKnowledgeBase } from '../kb_scan.mjs'
+import { putRegistration } from '../../template/scripts/registration.mjs'
 import { checkKb } from '../../template/scripts/kb-check.mjs'
 
 const repo = fileURLToPath(new URL('../../', import.meta.url))
@@ -170,4 +171,15 @@ test('登记仍遵守不读、只读、原件和模板分区，不从越界登�
   assert.equal(r.skipped.raw_files, 1)
   assert.equal(r.skipped.template_files, 1)
   assert.ok(!r.folder_guides.some((p) => p.startsWith('不读/')))
+})
+
+test('嵌入与独立登记扫描出同样的业务数据，摘录只含登记正文', async t => {
+  const { '知识库档案.md': text, ...files } = matters
+  const embedded = fixture(t, { ...files, 'AGENTS.md': putRegistration('# 老板的私有规则\n', text) })
+  const external = fixture(t, matters)
+  const a = await scanKnowledgeBase(embedded), b = await scanKnowledgeBase(external)
+  for (const key of ['projects', 'customers', 'positions', 'reports', 'inbox', 'todos', 'events', 'growth_modules', 'workbench_draft', 'entry_excerpt'])
+    assert.deepEqual(a[key], b[key], key)
+  assert.equal(a.entry, 'AGENTS.md')
+  assert.doesNotMatch(JSON.stringify(a.profile_files), /老板的私有规则/)
 })

@@ -47,7 +47,7 @@ test('没有档案的已有知识库（比如自己一直在用的 Obsidian）�
   assert.equal(page(r, 'outputs').status, '能用')
   for (const id of ['focus', 'reports']) assert.equal(page(r, id).status, '要升级检查', id)
   assert.equal(page(r, 'roles').status, '还没建助理')
-  assert.match(page(r, 'focus').need, /知识库档案/)
+  assert.match(page(r, 'focus').need, /登记/)
   assert.equal(r.next, NEXT_SAY)
   const text = checkText(r)
   assert.match(text, /现在就能用/)
@@ -196,7 +196,7 @@ test('自定义的一类（约定 11.8）：类型库里没有的也算对得上
 test('建库还没做完（知识库档案开头的“建库方式”是 梳理进行中 / 快速版进行中 / 完整版进行中）：说一句资料还在整理，下一步先说“继续建库”；档案的叫法不写“个人助理版”', () => {
   const root = kb({ '知识库档案.md': `---\n类型: 知识库档案\n建库方式: 梳理进行中\n---\n\n${PROFILE}`, '02-项目/a.md': 'x', '10-客户/b.md': 'x', '01-关于我/助理/': '', '90-日志与报告/': '', '00-收件箱/': '' })
   const r = checkKb(root)
-  assert.equal(r.profile.kind, '知识库档案')
+  assert.equal(r.profile.kind, '知识库登记')
   assert.equal(r.building, '梳理进行中')
   assert.equal(r.says[0].say, '继续建库')
   assert.equal(r.ready, false)

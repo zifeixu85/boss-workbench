@@ -12,6 +12,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { resolveRegistration } from '../../template/scripts/registration.mjs'
 import { scanKnowledgeBase } from '../kb_scan.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -61,7 +62,7 @@ async function objectFacts(root, rel) {
 async function stageMap(root) {
   const map = {}
   let text = ''
-  try { text = await readFile(join(root, '知识库档案.md'), 'utf8') } catch { return map }
+  try { text = resolveRegistration(root).text } catch { return map }
   const IDX = { 未开始: 0, 进行中: 1, 已结束: 2 }
   for (const m of text.matchAll(/([^\s|；;=]+)\s*=\s*(未开始|进行中|已结束)/g)) map[m[1]] = IDX[m[2]]
   return map
@@ -147,7 +148,7 @@ function modulesFrom(scan, ctx) {
   mods.push({
     id: 'kb', name: scan.short_context ? '资料' : '知识库', group: '资料', status: 'recommended', selected: true, locked: true,
     why: '在工作台里翻你的资料；原文还在你的文件夹里，工作台只读不改。',
-    preview: { kind: 'kb', tree: scan.layers.slice(0, 8).map((l, i) => ({ name: l.name, count: l.count, ...(i === 0 ? { on: true } : {}) })), doc: { title: scan.entry || '知识库档案.md', lines: String(scan.entry_excerpt || '').split(/\r?\n/).filter((l) => l.trim() && !/^[|#-]/.test(l.trim())).slice(0, 3).map((l) => clip(l, 60)) } },
+    preview: { kind: 'kb', tree: scan.layers.slice(0, 8).map((l, i) => ({ name: l.name, count: l.count, ...(i === 0 ? { on: true } : {}) })), doc: { title: scan.entry || 'AGENTS.md', lines: String(scan.entry_excerpt || '').split(/\r?\n/).filter((l) => l.trim() && !/^[|#-]/.test(l.trim())).slice(0, 3).map((l) => clip(l, 60)) } },
   })
   return mods
 }

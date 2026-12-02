@@ -1,4 +1,4 @@
-// 知识库档案.md（约定 v0.2 第 2.2、6 节）：“我关注的”表（启用了类型库里的哪几类）、“叫法”（状态换个叫法）、“候选类型”、“报告”开关。
+// AGENTS.md 里的登记（约定 v0.2 第 2.2、6 节）：“我关注的”表（启用了类型库里的哪几类）、“叫法”（状态换个叫法）、“候选类型”、“报告”开关。
 import { PAGE_TYPES, typeDef, type TypeDef } from './type-library.ts'
 import { STAGES, isStage, type Stage } from './stages.ts'
 import { bullets } from './text.ts'
@@ -57,13 +57,13 @@ export function classStates(def: TypeDef, rename: Record<string, string>, mappin
   return { statuses, stageOf }
 }
 
-export function parseProfile(raw: string, profilePath = '知识库档案.md'): { classes: FocusClass[]; problems: string[]; candidates: { what: string; count: number; at: string }[]; reports: ReportSwitch; reportsSet: boolean } {
+export function parseProfile(raw: string, profilePath = 'AGENTS.md'): { classes: FocusClass[]; problems: string[]; candidates: { what: string; count: number; at: string }[]; reports: ReportSwitch; reportsSet: boolean } {
   const md = raw.replace(/^﻿/, '')
   const problems: string[] = []
   const classes: FocusClass[] = []
   const names = renames(md)
   const focus = section(md, '我关注的')
-  if (focus === undefined) problems.push('知识库档案.md 里没有“我关注的”这一节')
+  if (focus === undefined) problems.push('知识库登记里没有“我关注的”这一节')
   else {
     const t = table(focus)
     if (!t.head.length) problems.push('“我关注的”这一节里没有表')

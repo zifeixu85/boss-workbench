@@ -1,7 +1,7 @@
 {
   "id": "pa",
   "name": "个人助理",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
@@ -167,7 +167,7 @@
       },
       {
         "command": "pa-check",
-        "what": "知识库检测：按知识库档案看现在能用哪些页面、哪些要先做升级检查（各缺什么）、下一步对 AI 说哪一句"
+        "what": "知识库检测：按知识库登记看现在能用哪些页面、哪些要先做升级检查（各缺什么）、下一步对 AI 说哪一句"
       },
       {
         "command": "pa-week",

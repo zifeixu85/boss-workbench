@@ -20,10 +20,10 @@ export function SessionBadge({ s }: { s: Pick<Session, 'status' | 'why' | 'infer
   return <span title={`${s.inferred ? '推断：' : ''}${s.why}`}><StatusBadge value={s.status} tone={TONE[s.status]} /></span>
 }
 
-/** 对象的状态：知识库档案里列了的状态用同一套颜色词表，没列的标出来 */
+/** 对象的状态：知识库登记里列了的状态用同一套颜色词表，没列的标出来 */
 export function ObjectStatus({ value, known = true }: { value: string; known?: boolean }) {
   if (!value) return <StatusBadge value="没写状态" tone="neutral" />
-  return <span title={known ? undefined : '这个状态还没对到阶段：在知识库档案“我关注的”表的状态对照里加一条（自己的值=未开始 / 进行中 / 已结束）'}><StatusBadge value={value} tone={known ? undefined : 'danger'} /></span>
+  return <span title={known ? undefined : '这个状态还没对到阶段：在知识库登记“我关注的”表的状态对照里加一条（自己的值=未开始 / 进行中 / 已结束）'}><StatusBadge value={value} tone={known ? undefined : 'danger'} /></span>
 }
 
 /** 详情头部保留统一入口；演示只提示，Claude CLI 复用接着聊命令。 */

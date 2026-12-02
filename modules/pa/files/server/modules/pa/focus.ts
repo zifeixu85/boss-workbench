@@ -1,4 +1,4 @@
-// “我关注的”：知识库档案里有几类就出几页；每页一个列表，点开是这个对象的详情——现在、下一步、时间线（人做的和 AI 做的放一起）、相关文件、相关对话。
+// “我关注的”：知识库登记里有几类就出几页；每页一个列表，点开是这个对象的详情——现在、下一步、时间线（人做的和 AI 做的放一起）、相关文件、相关对话。
 // 都从知识库文件现读，不存进数据库；工作台不改这些文件。
 import { scopedUsage } from './scoped-usage.ts'
 import { NotFound } from '../../services/common.ts'
@@ -36,7 +36,7 @@ function summary(cls: FocusClass, o: KbObject, sessions: SessionView[]) {
 export function focusList(name: string) {
   const { classes, problems } = focusClasses()
   const cls = classes.find((c) => c.name === name)
-  if (!cls) throw new NotFound(`知识库档案的“我关注的”表里没有“${name}”这一类${problems.length ? `（${problems[0]}）` : ''}`)
+  if (!cls) throw new NotFound(`知识库登记的“我关注的”表里没有“${name}”这一类${problems.length ? `（${problems[0]}）` : ''}`)
   const { objects, problems: more } = objectsOf(cls)
   const sessions = listSessions({ days: 90 })
   const usage = cls.name === '项目' ? new Map(scopedUsage().projects.map((p) => [p.key, p.usage])) : null
@@ -82,7 +82,7 @@ const localDay = (iso: string) => { const d = new Date(iso); const p = (n: numbe
 export function pendingItems() {
   const { classes } = focusClasses()
   const out: { kind: string; title: string; sub: string; to: string }[] = []
-  for (const c of classes) if (!c.confirmed) out.push({ kind: '分类', title: `“${c.name}”这一类还没确认`, sub: '知识库档案 · 我关注的', to: `/focus/${encodeURIComponent(c.name)}` })
+  for (const c of classes) if (!c.confirmed) out.push({ kind: '分类', title: `“${c.name}”这一类还没确认`, sub: '知识库登记 · 我关注的', to: `/focus/${encodeURIComponent(c.name)}` })
   for (const { cls, object: o } of allObjects()) {
     const to = `/focus/${encodeURIComponent(cls.name)}?o=${encodeURIComponent(o.path)}`
     if (o.confirm === '待确认') out.push({ kind: cls.name, title: o.name, sub: `${cls.name} · 整份待确认`, to })

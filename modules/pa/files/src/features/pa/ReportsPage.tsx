@@ -45,7 +45,7 @@ export default function ReportsPage() {
   const head = <PageHeader eyebrow="我的助理" title="报告" desc="总助写在知识库里的日报和周报，一期一份，从上到下看完。" />
   if (error && !d) return <>{head}<PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
   if (!d) return <>{head}<PageBody className="grid gap-3"><Skeleton className="h-9 w-72" /><Skeleton className="h-24" /><Skeleton className="h-72" /></PageBody></>
-  if (!d.kind) return <>{head}<PageBody><Panel><EmptyNote>日报、周报、月报都关着。要看哪种，在知识库档案.md 的“报告”表里把它改成“开”（比如“| 周报 | 开 | 每周五 18:00 |”），刷新这一页就有。</EmptyNote></Panel></PageBody></>
+  if (!d.kind) return <>{head}<PageBody><Panel><EmptyNote>日报、周报、月报都关着。要看哪种，在 AGENTS.md 里的登记 的“报告”表里把它改成“开”（比如“| 周报 | 开 | 每周五 18:00 |”），刷新这一页就有。</EmptyNote></Panel></PageBody></>
   const localData = d.data
   const localSections = d.template.sections.filter((t) => t.source !== 'AI' && t.data.length)
   return (

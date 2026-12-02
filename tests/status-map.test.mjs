@@ -14,7 +14,7 @@ for (const c of cases) test(`跨工具状态对照：${c.name}`, (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const text = profile(c.type, c.mapping)
   writeFileSync(join(root, '知识库档案.md'), text)
-  const wb = parseProfile(text), kb = readMapping(root)
+  const wb = parseProfile(text, '知识库档案.md'), kb = readMapping(root)
   assert.deepEqual(kb.classes[0].statusMap, c.map, c.name)
   assert.deepEqual(wb.problems, kb.problems, `${c.name} / 诊断`)
   assert.equal(wb.problems.length, c.errors)

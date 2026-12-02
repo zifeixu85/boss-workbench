@@ -2,9 +2,9 @@
 // 读知识库的“地图”和每个文件开头的元信息，输出一份清单（JSON），不读全文。
 // 用法：node kb_scan.mjs <知识库根目录> [--max 3000]
 // 只读，不改任何文件。Mac、Windows 都能用（输出路径一律用 /；认 Windows 换行和 BOM）。
-// 优先认根目录 知识库档案.md 的登记表（新版 /3 或原有结构）；兼容 v2 建库档案、维护标记和旧格式 知识库说明.md。
+// 优先认根目录 AGENTS.md 里的登记表（新版 /3 或原有结构）；兼容 v2 建库档案、维护标记和旧格式 知识库说明.md。
 //
-// 先读建库档案（结构、目录对应、只读 / 不读、示例），再走一遍文件：
+// 先读知识库登记（结构、目录对应、只读 / 不读、示例），再走一遍文件：
 // - 不进：工作台/、node_modules、点开头的文件夹，以及登记为“原有·不读”的文件夹（不计数，也不输出里面的文件名）。
 // - 只计数、不认成客户 / 达人 / 项目 / 待办 / 作品：“原有·只读”的文件夹、99-原始材料（就地建图按目录对应找）、
 //   模板（模板/、Templates/、templates/、_templates/、Obsidian 设置的模板文件夹，文件名或开头元信息里带 {{ 或 <% 的）。
@@ -12,7 +12,7 @@
 // - 就地建图：客户以客户层说明里的“建库快照”为准（快照还没填时看索引里类型是客户的行），项目以项目层说明的索引为准；
 //   对不上的文件列进 unrecognized_files。只读、不读、原始材料、模板这几个文件夹名不分大小写。
 // - boss-kb 定期维护写的体检报告（<90 层实际位置>/体检/，类型 体检报告）只计类型，不算待确认、不当收件箱材料或没登记的文件。
-// 输出里还有：kb（是不是老板知识库）、editor（建库档案写着“编辑器: Obsidian”是 obsidian，否则 plain；往库里写链接按它选写法）、
+// 输出里还有：kb（是不是老板知识库）、editor（登记里写着“编辑器: Obsidian”是 obsidian，否则 plain；往库里写链接按它选写法）、
 // warnings（要老板确认的事，例如双链只写文件名、库里有几份同名）。
 // 不是知识库（空文件夹，或没有建库档案、AGENTS.md 维护标记、知识库说明.md）：照样退出 0，只输出 { kb: false, reason, … }，不猜。
 import { readdir, open, stat, realpath, readFile } from 'node:fs/promises'
@@ -248,11 +248,11 @@ function warnSameName(link, same, picked, from, ctx) {
 
 // ───── 建库档案、入口 ─────
 /** 建库档案：格式、结构、示例；“目录对应”表（层 | 实际位置）；“启用的模块”表 */
-async function readArchive(root, registered = false) {
+async function readArchive(profile) {
   const out = { exists: false, format: null, structure: '标准', sample: false, demoDate: null, editor: 'plain', build: null, layerMap: {}, readonly: [], noread: [], enabled: [], planned: [], workbenchDraft: '' }
-  let text
-  out.path = registered ? '知识库档案.md' : '01-AI协作/建库档案.md'
-  try { text = await readFile(join(root, out.path), 'utf8') } catch { return out } // 旧格式或还没建库档案
+  if (!profile) return out
+  out.path = profile.path
+  const text = profile.text
   const meta = frontmatter(text)
   out.exists = true
   out.format = pick(meta, '格式') || (text.match(/格式\s*[:：]\s*(\S+)/) || [])[1] || null
@@ -654,12 +654,12 @@ async function readProfiles(ctx) {
   const map = ctx.archive.layerMap
   const list = ctx.registered
     ? [ctx.archive.path, ctx.result.positions['你是谁这一页'], `${ctx.result.positions['关于我']}/基本情况.md`, `${ctx.result.positions['关于我']}/关于我.md`, `${ctx.result.positions['关于我']}/协作偏好.md`]
-    : V2_PROFILE.map((rel) => { const [layer, ...rest] = rel.split('/'); return [map[layer] || layer, ...rest].join('/') })
+    : [ctx.archive.path || V2_PROFILE[0], ...V2_PROFILE.slice(1)].map((rel) => { const [layer, ...rest] = rel.split('/'); return [map[layer] || layer, ...rest].join('/') })
   if (!ctx.isV2 && !ctx.registered) list.push(...LEGACY_PROFILE)
   for (const rel of [...new Set(list)]) {
     if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw])) continue
     try {
-      const t = await head(join(ctx.root, rel), 12000)
+      const t = rel === ctx.archive.path ? ctx.registrationText.slice(0, 12000) : await head(join(ctx.root, rel), 12000)
       ctx.result.profile_files[rel] = lines(t).slice(0, 80).join('\n')
       ctx.profileRels.add(rel)
     } catch { /* 没有就跳过 */ }
@@ -789,8 +789,8 @@ async function notKnowledgeBase(root) {
   const agents = names.includes('AGENTS.md')
   let reason
   if (empty) reason = workbench ? '这个文件夹里只有 工作台/，还没有知识库。' : '这个文件夹是空的，还没有知识库。'
-  else if (agents) reason = '有 AGENTS.md，但里面没有“老板知识库”的维护标记，也没找到登记过的 知识库档案.md、旧建库档案（01-AI协作/建库档案.md）和旧版的 知识库说明.md：不是老板知识库。'
-  else reason = '这里不是老板知识库：没找到登记过的 知识库档案.md（有“位置”或“我关注的”表）、旧建库档案（01-AI协作/建库档案.md）、AGENTS.md 里“老板知识库”的维护标记，也没有旧版的 知识库说明.md。'
+  else if (agents) reason = '有 AGENTS.md，但里面没有有效的知识库登记或“老板知识库”的维护标记，也没找到登记过的 知识库档案.md、旧建库档案（01-AI协作/建库档案.md）和旧版的 知识库说明.md：不是老板知识库。'
+  else reason = '这里不是老板知识库：没找到 AGENTS.md 里的登记、旧的 知识库档案.md（有“位置”或“我关注的”表）、旧建库档案（01-AI协作/建库档案.md）、AGENTS.md 里“老板知识库”的维护标记，也没有旧版的 知识库说明.md。'
   if (vault) reason += '这是一个 Obsidian 库，还没用 boss-kb 建库或接入。'
   const existing = empty ? null : await existingSummary(root)
   if (existing?.suggest === '梳理') reason += '里面已经有老板自己的资料：先用 boss-kb 梳理已有资料（不搬不改，只写地图），再搭工作台。'
@@ -865,7 +865,7 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
   const identity = knowledgeBaseIdentity(root)
   if (!identity.kb) return notKnowledgeBase(root)
   const registered = identity.registered
-  const archive = await readArchive(root, registered)
+  const archive = await readArchive(identity.profile)
   const mapping = registered ? readMapping(root) : null
   const legacyFile = await exists(join(root, '知识库说明.md'))
   const entry = registered ? { name: archive.path, excerpt: entryExcerpt(identity.profile.text) } : await readEntry(root, archive.format === FORMAT_V2)
@@ -892,7 +892,7 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
   const files = []
   await walk(root, root, files, max, (rel) => inZone(rel, zones.noread))
   const ctx = {
-    root, result, archive, isV2, registered, mapping, zones, layerCount: {}, normal: [], known: new Set(), claimed: new Set(), profileRels: new Set(), byName: new Map(), warned: new Set(),
+    root, result, archive, registrationText: identity.profile?.text ?? "", isV2, registered, mapping, zones, layerCount: {}, normal: [], known: new Set(), claimed: new Set(), profileRels: new Set(), byName: new Map(), warned: new Set(),
     inboxDir: registered ? result.positions['收件箱'] : archive.layerMap['00-收件箱'] || '00-收件箱',
     checkupDir: `${registered ? result.positions['报告'] : archive.layerMap['90-持续生长'] || '90-持续生长'}/体检`, // boss-kb 定期维护写体检报告的地方
   }

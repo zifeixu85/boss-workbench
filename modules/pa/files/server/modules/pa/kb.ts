@@ -1,4 +1,4 @@
-// 读知识库这一半：知识库档案里的“我关注的”、各类对象文件、角色文件、收件箱。只读，都走核心的知识库范围检查（不读 / 只读照样生效）。
+// 读知识库这一半：知识库登记里的“我关注的”、各类对象文件、角色文件、收件箱。只读，都走核心的知识库范围检查（不读 / 只读照样生效）。
 import { focusProfileText, isContentDraft } from './content-owned.ts'
 import { existsSync, readdirSync, statSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,11 +20,12 @@ export type Profile = ReturnType<typeof parseProfile> & { hasProfile: boolean }
 /** 知识库档案：“我关注的”有哪几类、候选类型、报告开关。没有档案、表头不对都写进 problems，页面上告诉用户怎么补 */
 export function profile(): Profile {
   const file = (() => { try { return profileFile() } catch (err) { return { path: PROFILE_FILE, text: '', error: (err as Error).message } } })()
-  if (!file) return { classes: [], problems: [`知识库根目录没有 ${PROFILE_FILE}（“我关注的”有哪几类、开哪几种报告写在这份文件里）`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: false }
+  if (!file) return { classes: [], problems: [`还没有 AGENTS.md 里的登记（“我关注的”有哪几类、开哪几种报告写在这份文件里）`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: false }
   if ('error' in file) return { classes: [], problems: [`读不了 ${file.path}：${file.error}`], candidates: [], reports: { ...DEFAULT_REPORTS }, reportsSet: false, hasProfile: true }
   // 老板知识库工具建的档案（01-AI协作/建库档案.md）：新建的库建库时就写好了“我关注的”，照它读；老库没有这张表，按目录对应推
-  if (file.path === OLD_PROFILE && !/^##\s*我关注的\s*$/m.test(file.text)) return oldProfile(file.text)
+  if (file.old && !/^##\s*我关注的\s*$/m.test(file.text)) return oldProfile(file.text)
   const parsed = parseProfile(focusProfileText(file.text), file.path)
+  parsed.problems.push(...file.warnings)
   const mapping = objectMapping()
   return { ...parsed, classes: parsed.classes.map((c) => ({ ...c, sections: mapping.classes.find((m) => m.type === c.name)?.names.sections })), hasProfile: true }
 }
@@ -79,6 +80,7 @@ let cache: { sig: string; all: { cls: FocusClass; object: KbObject }[] } | null 
 function signature(): string {
   const parts: string[] = []
   const stamp = (rel: string) => { try { const s = lstatSync(join(ROOT, rel)); parts.push(`${rel}:${s.mtimeMs}:${s.ctimeMs}:${s.size}:${s.ino}`) } catch { parts.push(`${rel}:-`) } }
+  stamp('AGENTS.md')
   stamp(PROFILE_FILE)
   stamp(OLD_PROFILE)
   // 按“文件怎么认”找到的每份对象文件（深一两层的也算）；新加、删掉、改了都换签名

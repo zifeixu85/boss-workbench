@@ -1,12 +1,12 @@
 {
-  "ref": "3c74c916982fffb390b76b54dfbd8e34bdd65bfb",
+  "ref": "a0cc567fe1b0138084a18325cdbebf88f544505e",
   "files": [
     {
       "source": "scripts/mapping.mjs",
       "targets": [
         "template/scripts/kb-mapping.mjs"
       ],
-      "sha256": "bed904e23e24e2167c77f95e05c54a66029a0d9debc0d61f1746b283e8565214"
+      "sha256": "92cacc07dee72b0d29f31d5abe5264d855cc845516e9cad34003741799674281"
     },
     {
       "source": "scripts/object-log.mjs",
@@ -21,7 +21,7 @@
         "template/scripts/status-rules.mjs",
         "modules/pa/files/server/modules/pa/status-rules.mjs"
       ],
-      "sha256": "a4a73c4d7cf1cac7fa601d1e02fcbe96792735c7072879e4c7a03e7099355b3c"
+      "sha256": "bdadc7be586dca204f25744fc805efa970c4a21341607b063836998c7dad4397"
     },
     {
       "source": "scripts/status-rules.d.mts",
@@ -37,6 +37,20 @@
         "tests/fixtures/status-map-cases.json"
       ],
       "sha256": "2a98e811cb2f294d22ebdd1a90b1e378d0a6f170a8a049b78e0bceef09f4cc26"
+    },
+    {
+      "source": "scripts/registration.mjs",
+      "targets": [
+        "template/scripts/registration.mjs"
+      ],
+      "sha256": "7f12d7228fd775dbb09d96cab0cdc3e0bd6660e80d9858721965c271d9de5961"
+    },
+    {
+      "source": "scripts/registration.d.mts",
+      "targets": [
+        "template/scripts/registration.d.mts"
+      ],
+      "sha256": "7e65a85bb7dc90fb3ae102679947b2ba3e871b7fc10c887610883318dbca5ddb"
     }
   ]
 }

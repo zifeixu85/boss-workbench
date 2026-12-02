@@ -1,3 +1,4 @@
+import { kbRegistration } from './kb.ts'
 // 按知识库自己的“方法选择表”找做某类事要读的文件（报价规则、标价表、关怀做法），不写死示例库的文件名。
 // 找法（照 boss-kb 的结构与规矩）：
 //   1. 方法层的位置：建库档案“## 目录对应”里写了 05-方法与判断 的实际位置就用它；没写用 05-方法与判断/（旧格式按名字带“方法”的顶层文件夹）。
@@ -76,7 +77,7 @@ export function methodTable(md: string, baseDir: string): Row[] {
 
 /** 某一层在知识库里的实际位置（就地建图时按“目录对应”表） */
 export function layerDir(layer: string, fallback: RegExp): string | null {
-  const profile = read('01-AI协作/建库档案.md')
+  const profile = kbRegistration().text
   const section = profile.match(/^## 目录对应[^\n]*\n([\s\S]*?)(?=^#{1,2} |$(?![\s\S]))/m)?.[1] ?? ''
   const short = layer.replace(/^\d+-/, '')
   for (const line of section.split('\n')) {

@@ -1,17 +1,13 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { ROOT } from '../db.ts'
-import { readKbTextFile } from './kb.ts'
+import { kbRegistration } from './kb.ts'
 import { moduleHooks } from '../module-hooks.ts'
 import { isOn } from './modules.ts'
 import { sections, SECTION_KEYS, FIELD_KEYS, STRIP_DATE_KEY, WRITABLE_KEY } from '../../scripts/kb-mapping.mjs'
 import { objectMapping, readObjectParts } from './kb-objects.ts'
 import { DEFAULT_TABS, PROJECT_CARDS, CLIENT_CARDS, OBJECT_CARDS, sectionTabId, type DetailExtension, type ObjectLayout } from '../../shared/object-layout.ts'
 
-/** 配置只放知识库档案；boss-kb 登记、工作台现读。保留原有 mapping 副本，不另改协议。 */
+/** 配置放在 AGENTS.md 里的知识库登记；boss-kb 登记、工作台现读。保留原有 mapping 副本，不另改协议。 */
 export function detailProfileText(): string {
-  for (const p of ['知识库档案.md', '01-AI协作/建库档案.md']) if (existsSync(join(ROOT, p))) return readKbTextFile(join(ROOT, p))
-  return ''
+  return kbRegistration().text
 }
 const split = (s: string) => s.split(/[、,，;；]/).map((x) => x.trim()).filter(Boolean)
 const rows = (text: string, title: string): string[][] => {

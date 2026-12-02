@@ -98,7 +98,7 @@ async function runCli(argv: string[]): Promise<number> {
       const kind = (o.kind ?? '周报') as Kind
       if (!REPORT_KINDS.includes(kind)) throw new Error(`--kind 只能是 ${REPORT_KINDS.join('、')}`)
       const v = reportView(kind, o.period)
-      if (!v.kind) throw new Error('日报、周报、月报都关着。在知识库档案.md 的“报告”表里把要的那种改成“开”')
+      if (!v.kind) throw new Error('日报、周报、月报都关着。在 AGENTS.md 里的登记 的“报告”表里把要的那种改成“开”')
       const range = periodOf(v.kind, v.period)!
       const d = weekData(range.from, range.to)
       const card = Object.entries(d.cards).map(([k, c]) => `${k} ${c.value === null ? '—' : k === 'token' ? `${tokenText(c.value).value}${tokenText(c.value).unit} token` : `${c.value}${c.unit}`}`).join('，')
@@ -118,7 +118,7 @@ async function runCli(argv: string[]): Promise<number> {
     }
     case 'pa-reports': {
       const v = reportView(o.kind as ReportKind | undefined, o.period, o.stats === 'local')
-      if (!v.kind) return print(v, '日报、周报、月报都关着。在知识库档案.md 的“报告”表里把要的那种改成“开”。')
+      if (!v.kind) return print(v, '日报、周报、月报都关着。在 AGENTS.md 里的登记 的“报告”表里把要的那种改成“开”。')
       return print(v, [`${v.kind} ${v.period}（${v.range.from} — ${v.range.to}）`, ...(v.stats ? [`本机已索引的 AI 对话 ${v.stats.sessions} 个，做完 ${v.stats.done} 件（${v.stats.unread} 件没看），产出 ${v.stats.outputs.total} 个（图 ${v.stats.outputs.images}），用得最多：${v.stats.top?.name ?? '—'}`] : o.stats === 'local' ? ['本期本机记录未核。'] : []),
         v.report ? v.report.sections.map((s) => `## ${s.title}\n${s.text}`).join('\n\n') : `这一期还没有${v.kind}`].join('\n'))
     }

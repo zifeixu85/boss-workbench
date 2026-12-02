@@ -9,7 +9,7 @@ import { Failed } from '@/components/chart-kit'
 import { Skeleton } from '@/components/ui/skeleton'
 
 type CheckPage = { id: string; label: string; status: '能用' | '要升级检查' | '还没建助理'; does: string; where?: string; need?: string; fix?: string; classes?: { name: string; folder: string; ok: boolean; why?: string; custom?: boolean }[] }
-type Check = { root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理'; page?: 'reports' | 'confirm' }[]; next: string }
+type Check = { warnings?: string[]; root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理'; page?: 'reports' | 'confirm' }[]; next: string }
 
 const LINK: Record<string, string> = { progress: '/progress', outputs: '/outputs', roles: '/roles', reports: '/reports', confirm: '/' }
 
@@ -34,7 +34,7 @@ function Row({ p }: { p: CheckPage }) {
 
 export default function KbCheckPage() {
   const { data: d, error, refetch } = useApi<Check>('/m/pa/check')
-  const head = <PageHeader eyebrow="我的助理" title="知识库检测" desc="按你的知识库档案看：现在就能用哪些页面，哪些要先做一次升级检查。这里只看，不改你的知识库。" />
+  const head = <PageHeader eyebrow="我的助理" title="知识库检测" desc="按你的知识库登记看：现在就能用哪些页面，哪些要先做一次升级检查。这里只看，不改你的知识库。" />
   if (error && !d) return <>{head}<PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
   if (!d) return <>{head}<PageBody><Skeleton className="h-64" /></PageBody></>
   const ok = d.pages.filter((p) => p.status === '能用')
@@ -45,10 +45,11 @@ export default function KbCheckPage() {
     <>
       {head}
       <PageBody className="grid gap-4 lg:grid-cols-2">
+        {d.warnings?.map(message => <p key={message} className="lg:col-span-2">{message}</p>)}
         <Panel title="现在就能用" desc="待办、日程、收件箱这些不靠知识库，也都能用" action={<StatusBadge value={`${ok.length} 页`} tone="ok" />}>
           <ul className="grid gap-2.5">{ok.map((p) => <Row key={p.id} p={p} />)}</ul>
         </Panel>
-        <Panel title={folderOnly ? '只差文件夹' : '要先做升级检查才能用'} desc={d.profile.path ? `档案：${d.profile.path}${d.profile.kind ? `（${d.profile.kind}）` : ''}` : '还没有知识库档案'}
+        <Panel title={folderOnly ? '只差文件夹' : '要先做升级检查才能用'} desc={d.profile.path ? `档案：${d.profile.path}${d.profile.kind ? `（${d.profile.kind}）` : ''}` : '还没有知识库登记'}
           action={<StatusBadge value={need.length ? `${need.length} 页` : '没有'} tone={need.length ? 'warn' : 'ok'} />}>
           {need.length ? <ul className="grid gap-2.5">{need.map((p) => <Row key={p.id} p={p} />)}</ul> : <p className="text-sm text-muted-foreground">知识库这一半都对得上{d.kbReady ? '' : '；“我关注的”里有几类待确认或对不上，见左边'}。</p>}
         </Panel>

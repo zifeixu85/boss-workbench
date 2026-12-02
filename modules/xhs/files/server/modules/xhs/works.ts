@@ -1,13 +1,13 @@
 // 内容助理写完一篇：存成内容页里的一篇草稿（xhs_pieces + 一个稿件版本），同时在知识库里留一份稿件文件。
 // 课程约定（骨架与对象格式 v0.5 第 5 节、my-assistant 的 内容助理.md）：每篇存成一个作品，状态是草稿；对话里只给标题、一句说明和位置，
 // 正文和多张图不贴在对话里，在工作台右侧打开预览看。改稿用 --id：同一篇存新版本，作品文件跟着换。
-// 稿件放哪：知识库档案.md 的“位置 → 小红书稿件”；兼容旧作品目录。写知识库之前先备份原文件。归属：小红书内容模块。
+// 稿件放哪：AGENTS.md 里的登记 的“位置 → 小红书稿件”；兼容旧作品目录。写知识库之前先备份原文件。归属：小红书内容模块。
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT, localDate, run } from '../../db.ts'
 import { now } from '../../clock.ts'
 import { BadRequest, type Actor } from '../../services/common.ts'
-import { backupKbFile, canReadKbPath, readKbTextFile, writeKb } from '../../services/kb.ts'
+import { kbRegistration, backupKbFile, canReadKbPath, readKbTextFile, writeKb } from '../../services/kb.ts'
 import { normalizeDraft, type Draft } from './draft.ts'
 import { createPiece, latestDraft, pieceRow, saveVersion } from './pieces.ts'
 import { resolveAccount } from './accounts.ts'
@@ -19,8 +19,7 @@ export type SavedWork = { id: string; title: string; summary: string; status: '�
 
 /** 新登记只用“位置 → 小红书稿件”。兼容旧作品目录，不自动改档案或迁移文件。 */
 export function worksFolder(): string | null {
-  const file = join(ROOT, '知识库档案.md')
-  const text = existsSync(file) && canReadKbPath(file) ? readKbTextFile(file) : ''
+  const text = kbRegistration().text
   const position = text.match(/^##\s*位置\s*\r?\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/m)?.[1] ?? ''
   const row = position.split(/\r?\n/).find((l) => /^\|\s*小红书稿件\s*\|/.test(l)) ?? text.split(/\r?\n/).find((l) => /^\|\s*作品\s*\|/.test(l))
   const folder = row?.split('|')[2]?.trim().replace(/^\/+|\/+$/g, '')
@@ -29,7 +28,7 @@ export function worksFolder(): string | null {
 }
 
 /** 没登记作品放哪时回给助理的一句 */
-export const NO_WORKS_FOLDER = '还没登记作品放哪：稿子存进了工作台，知识库里没存作品文件。问老板作品平时放哪个文件夹（或找到已有的成稿文件夹），在知识库档案“位置”表里加一行“| 小红书稿件 | <文件夹> |”（不要登记到“我关注的”），再存一次就会写进去'
+export const NO_WORKS_FOLDER = '还没登记作品放哪：稿子存进了工作台，知识库里没存作品文件。问老板作品平时放哪个文件夹（或找到已有的成稿文件夹），在知识库登记“位置”表里加一行“| 小红书稿件 | <文件夹> |”（不要登记到“我关注的”），再存一次就会写进去'
 
 /** 作品文件夹的名字：不出知识库、不是隐藏文件夹、不是工作台自己的（程序、数据、备份） */
 const okFolder = (f: string) => f.split('/').every((s) => s && s !== '..' && !s.startsWith('.') && !['程序', '数据', '备份', '工作台', 'node_modules'].includes(s))

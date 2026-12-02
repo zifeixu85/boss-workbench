@@ -1,5 +1,5 @@
 // 小红书账号（2026-11-27，约定 11.14）：以知识库为准，一个账号一份文件，工作台只读它（不在数据库里另存一份）。
-// 放哪：知识库档案“位置”表里登记的“小红书账号”；没登记就放在“关于我”下的 小红书账号/。
+// 放哪：知识库登记“位置”表里登记的“小红书账号”；没登记就放在“关于我”下的 小红书账号/。
 // 每份开头：类型 账号、平台 小红书、名称、小红书号、定位、写给谁看、人设、风格、不碰（列表）、状态、更新；正文随老板写，工作台不动。
 // 选题、稿子、图都挂在账号下（xhs_pieces.account 记账号名）；只有一个账号时不用写。归属：小红书内容模块。
 import { existsSync, readdirSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { ROOT, localDate } from '../../db.ts'
 import { now } from '../../clock.ts'
 import { BadRequest } from '../../services/common.ts'
-import { backupKbFile, canReadKbPath, readKbTextFile, writeKb } from '../../services/kb.ts'
+import { kbRegistration, backupKbFile, canReadKbPath, readKbTextFile, writeKb } from '../../services/kb.ts'
 import { splitFrontmatter } from '../../../shared/frontmatter.ts'
 import { readPositions } from '../../../scripts/kb-check.mjs'
 
@@ -19,7 +19,7 @@ export type Account = {
 /** 开头的字段名 ↔ 命令的参数 */
 const FIELDS: [keyof Account, string][] = [['handle', '小红书号'], ['positioning', '定位'], ['audience', '写给谁看'], ['persona', '人设'], ['style', '风格']]
 
-const profileText = () => { const f = join(ROOT, '知识库档案.md'); return existsSync(f) && canReadKbPath(f) ? readKbTextFile(f) : '' }
+const profileText = () => kbRegistration().text
 const okFolder = (f: string) => f.split('/').every((s) => s && s !== '..' && !s.startsWith('.'))
 
 /** 账号文件放哪 */

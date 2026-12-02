@@ -4,6 +4,7 @@
 // 工作台改知识库文件之前，原文件先备份到数据库旁边的 备份/知识库/（backupKbFile）。
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, copyFileSync, lstatSync, realpathSync } from 'node:fs'
 import { join, relative, resolve, sep, dirname, basename, isAbsolute } from 'node:path'
+import { resolveRegistration } from '../../scripts/registration.mjs'
 import { ROOT, BACKUP_DIR } from '../db.ts'
 import { BadRequest, NotFound } from './common.ts'
 
@@ -13,12 +14,14 @@ const SKIP = new Set(['程序', '数据', '备份', 'node_modules', '.git', '截
 /** 根目录下这些 .md 不算知识库内容（README 是给开发者的说明；CLAUDE.md 只有一行“@AGENTS.md”） */
 const ROOT_SKIP = new Set(['README.md', 'CLAUDE.md'])
 
-/** 从建库档案读取老板选的“不读 / 只读”，每次读取都生效，不缓存旧范围。 */
+/** 从知识库登记读取老板选的“不读 / 只读”，每次读取都生效，不缓存旧范围。 */
 function accessRules(): { path: string; readonly: boolean }[] {
-  const profile = join(ROOT, '01-AI协作', '建库档案.md')
-  if (!existsSync(profile)) return []
-  assertRealPathInsideRoot(profile)
-  const section = readFileSync(profile, 'utf8').match(/^## 目录对应[^\n]*\n([\s\S]*?)(?=^#{1,2} |$(?![\s\S]))/m)?.[1] ?? ''
+  const profile = resolveRegistration(ROOT, (rel: string) => {
+    const abs = join(ROOT, rel)
+    assertRealPathInsideRoot(abs)
+    return readFileSync(abs, 'utf8')
+  })
+  const section = profile.text.match(/^## 目录对应[^\n]*\n([\s\S]*?)(?=^#{1,2} |$(?![\s\S]))/m)?.[1] ?? ''
   return section.split('\n').flatMap(line => {
     const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim())
     const tag = cells[0] ?? ''
@@ -72,6 +75,9 @@ export function assertKbAccess(path: string, write = false): string {
 }
 export function readKbTextFile(path: string, _encoding: 'utf8' = 'utf8'): string {
   return readFileSync(assertKbAccess(path), 'utf8')
+}
+export function kbRegistration() {
+  return resolveRegistration(ROOT, (rel: string) => readKbTextFile(join(ROOT, rel)))
 }
 export function readKbBufferFile(path: string): Buffer {
   return readFileSync(assertKbAccess(path))

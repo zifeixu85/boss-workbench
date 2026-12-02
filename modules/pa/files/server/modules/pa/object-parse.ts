@@ -56,7 +56,7 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
   const status = str(meta[statusField])
   const missing = own ? [] : REQUIRED.filter((k) => !str(meta[k === '状态' ? statusField : k])).map((k) => k === '状态' ? statusField : k)
   const visibleWarnings = own ? [] : warnings
-  if (cls && status && stageOf(cls, status) === UNMATCHED) visibleWarnings.push(`状态“${status}”在对照表里没有对应的阶段；请到 ${cls.statusLocation || `知识库档案.md “我关注的”中“${cls.name}”这一行`}，在“状态对照”里补上或改正“${status}=未开始 / 进行中 / 已结束”（先确认它算哪个阶段）。`)
+  if (cls && status && stageOf(cls, status) === UNMATCHED) visibleWarnings.push(`状态“${status}”在对照表里没有对应的阶段；请到 ${cls.statusLocation || `AGENTS.md 里的登记“我关注的”中“${cls.name}”这一行`}，在“状态对照”里补上或改正“${status}=未开始 / 进行中 / 已结束”（先确认它算哪个阶段）。`)
   return {
     type, name: str(meta['名称']) || objectNameFromPath(path), path,
     status, updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']),

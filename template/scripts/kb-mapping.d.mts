@@ -6,7 +6,7 @@ export const FIELD_KEYS: string[]
 export const STRIP_DATE_KEY: string
 export const WRITABLE_KEY: string
 export const DATED_HEADINGS: string
-export function readMapping(root: string): Mapping
+export function readMapping(root: string, source?: ReturnType<typeof import("./registration.mjs").resolveRegistration>): Mapping
 export function sections(text: string): { title: string; start: number; end: number; body: string }[]
 export function writable(cls: ObjectClass): boolean
 export function safeRel(name: string): boolean
