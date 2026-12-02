@@ -66,3 +66,15 @@ test('最近改动真实渲染：40 条长内容和空态，标题/列表/底部
  assert.match(html,/<time[^>]*shrink-0 whitespace-nowrap/);assert.match(html,/overflow-wrap:anywhere/);
  assert.match(html,/href=".settings\\?embed=1"/);assert.match(html,/第39条/);assert.match(card([]),/还没有改动/);
 `))
+
+test('对象详情里的网页包和单页从原生链接打开新标签页', () => run(`
+  const paths = ['展览/index.html','样张.html'];
+  d.knowledge = {path:'项目/展览/README.md', fields:{}, next:[], timeline:[], files:[], warnings:[],
+    artifacts:paths.map(path => ({name:path, href:'/api/m/pa/artifacts/key/' + path, related:0, draft:false}))};
+  const html = render('files');
+  for (const path of paths) {
+    const link = html.match(/<a [^>]+>/g).find(a => a.includes('href="/api/m/pa/artifacts/key/' + path + '"'));
+    assert.ok(link); assert.match(link,/target="_blank"/); assert.match(link,/rel="noopener noreferrer"/);
+  }
+  assert.doesNotMatch(html,/<iframe/i);
+`))

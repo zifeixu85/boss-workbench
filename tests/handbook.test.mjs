@@ -21,6 +21,10 @@ test('手册库直接接入 kb-check、kb_scan 和已安装的个人助理模块
   kb('new-item.mjs', '--type', '客户', '--name', '山野小铺', '--source', '虚构采访')
   writeFileSync(join(root, '工作/产品/冬季试吃/动态.md'), '# 动态\n\n## 2026-12-02\n样品备齐。\n')
   writeFileSync(join(root,'工作/产品/冬季试吃/output/提纲.md'),'---\n类型: 草稿\n确认: 待确认\n---\n虚构提纲。')
+  const web = join(root,'工作/产品/冬季试吃/output/试吃展示')
+  mkdirSync(join(web,'assets'), {recursive:true})
+  writeFileSync(join(web,'index.html'),'<script src="./assets/app.js"></script>')
+  writeFileSync(join(web,'assets/app.js'),'document.title = "试吃"')
   const check = checkKb(root)
   assert.equal(check.kbReady, true)
   assert.equal(check.building, '快速版进行中')
@@ -45,12 +49,30 @@ test('手册库直接接入 kb-check、kb_scan 和已安装的个人助理模块
     import { objectKnowledge } from './server/modules/pa/object-knowledge.ts'
     import { paRoutes } from './server/modules/pa/routes.ts'
     open()
-    const [artifact] = objectKnowledge('工作/产品/冬季试吃/README.md').artifacts
+    const items = objectKnowledge('工作/产品/冬季试吃/README.md').artifacts
+    assert.equal(items.length,2)
+    const artifact = items.find(f => f.name === '提纲.md')
     assert.ok(artifact.draft)
     // index.ts 的模块分发会移除 /api/m/pa 前缀。
     const res = await paRoutes.request(artifact.href.slice('/api/m/pa'.length))
     assert.equal(res.status,200)
     assert.match(await res.text(),/虚构提纲/)
+    const dispatch = url => {
+      const moduleUrl = new URL(url)
+      moduleUrl.pathname = moduleUrl.pathname.slice('/api/m/pa'.length)
+      return paRoutes.request(moduleUrl.href)
+    }
+    const link = items.find(f => f.name === '试吃展示')
+    const redirect = await dispatch(new URL(link.href,'http://localhost'))
+    assert.equal(redirect.status,302)
+    const page = new URL(redirect.headers.get('location'))
+    assert.equal(page.hostname,'artifacts.localhost')
+    const html = await dispatch(page)
+    assert.equal(html.headers.get('content-security-policy'),null)
+    assert.ok((await html.text()).includes('./assets/app.js'))
+    const script = await dispatch(new URL('./assets/app.js',page))
+    assert.equal(script.headers.get('content-type'),'text/javascript; charset=utf-8')
+    assert.equal(await script.text(),'document.title = "试吃"')
     console.log(JSON.stringify({objects: allObjects().map(({object:o}) => [o.path, o.name, o.logPath]), reports: reportSwitch()}))
   `]))
   assert.deepEqual(results.objects.map(row => row[0]).sort(), [...entries].sort())

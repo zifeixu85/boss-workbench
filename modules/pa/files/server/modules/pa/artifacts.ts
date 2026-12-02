@@ -1,6 +1,7 @@
 import { allowedPart, objectFolder } from './artifact-list.ts'
 import { realpathSync } from 'node:fs'
 import { posix, relative, resolve, sep } from 'node:path'
+import { artifactOrigin } from '../../artifact-origin.ts'
 import { ROOT } from '../../db.ts'
 import { canReadKbPath } from '../../services/kb.ts'
 import type { FocusClass, KbObject } from './types.ts'
@@ -42,5 +43,5 @@ export function artifactResponse(url:URL) {
     if (!names().includes(posix.basename(base))) return false
     const owner = posix.dirname(base)
     return allObjects().some(o => objectFolders(o).includes(owner)) || roles().roles.some(r => r.files.length > 0 && r.folder === owner)
-  },canReadKbPath)
+  },canReadKbPath,artifactOrigin)
 }

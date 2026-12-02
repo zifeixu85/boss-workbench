@@ -10,6 +10,11 @@ export const mediaTypes: Record<string, string> = {
   pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', svg:'image/svg+xml',
   mp3:'audio/mpeg', m4a:'audio/mp4', mp4:'video/mp4', mov:'video/quicktime',
+}
+// 网页可引用的配套资源只参与传输和附属文件计数。
+export const resourceTypes: Record<string, string> = {
+  js:'text/javascript', mjs:'text/javascript', json:'application/json', map:'application/json',
+  wasm:'application/wasm', webmanifest:'application/manifest+json', ico:'image/x-icon', avif:'image/avif',
   css:'text/css', woff:'font/woff', woff2:'font/woff2', ttf:'font/ttf', otf:'font/otf',
 }
 // 只有 README 或登记为固定入口文件名的对象才独占父目录。平铺档案没有自己的成果目录。
@@ -26,7 +31,7 @@ export const allowedPart = (part: string) => !!part && !part.startsWith('.') && 
 const resourcesDir = /^(?:assets?|css|js|fonts?|images?|img|scripts?|styles?|.+_files)$/i
 function displayable(f: ArtifactInput) {
   const ext = extension(f.path)
-  if (!Object.hasOwn(mediaTypes, ext) || /^(css|woff2?|[ot]tf)$/.test(ext)) return false
+  if (!Object.hasOwn(mediaTypes, ext)) return false
   if (mediaTypes[ext].startsWith('image/')) return !/icon|logo/i.test(posix.basename(f.path))
     && f.size >= 20 * 1024 && Math.min(f.width ?? Infinity, f.height ?? Infinity) > 256
   return true

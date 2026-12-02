@@ -1,4 +1,5 @@
 // 本地服务：只监听本机，提供 /api 和网页；数据库或知识库文件变了就推送刷新
+import { artifactHostRoutes } from './artifact-origin.ts'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
@@ -28,6 +29,7 @@ const isLocal = (hostPort: string) => LOCAL.test(hostPort)
 open()
 markInterrupted() // AI 助手：上次没答完的标成中断
 const app = new Hono()
+app.use('*', artifactHostRoutes(request => dispatchModule('pa', request)))
 
 // 防 DNS 重绑定和跨站写入：只认本机地址；写操作必须同源、JSON
 app.use('/api/*', async (c, next) => {
@@ -75,16 +77,17 @@ await loadHooks()
 
 app.route('/api', routes)
 // 装进来的模块的接口：/api/m/<模块编号>/…，交给模块自己的 Hono（server/modules.gen.ts）。工作台开着时新装的模块也能马上用
-const toModule = async (c: { req: { param: (k: string) => string; url: string; raw: Request } }) => {
-  const id = c.req.param('module')
+async function dispatchModule(id: string, request: Request) {
   const api = await moduleApi(id)
   if (!api) return Response.json({ ok: false, error: `没有装“${id}”这个模块（或者它没有接口）` }, { status: 404 })
   // 关着的模块接口也关着：页面、Codex 都调不到（比如个人助理关了，就不再去读对话记录）
   if (!moduleOn(id)) return Response.json({ ok: false, error: `“${id}”这个模块关着，要用先在设置里打开` }, { status: 404 })
-  const url = new URL(c.req.url)
+  const url = new URL(request.url)
   url.pathname = url.pathname.slice(`/api/m/${id}`.length) || '/'
-  return api.fetch(new Request(url, c.req.raw))
+  return api.fetch(new Request(url, request))
 }
+const toModule = (c: { req: { param: (k: string) => string; raw: Request } }) =>
+  dispatchModule(c.req.param('module'), c.req.raw)
 app.all('/api/m/:module', toModule)
 app.all('/api/m/:module/*', toModule)
 // 底座审查 #10：没有的接口回 404 JSON，不要落到下面的网页兜底（原来回 200 的 index.html）

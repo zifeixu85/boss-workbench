@@ -1,16 +1,17 @@
 import { createReadStream, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync } from 'node:fs'
 import { posix } from 'node:path'
 import { Readable } from 'node:stream'
-import { allowedPart, extension, mediaTypes } from './artifact-list.ts'
+import { allowedPart, extension, mediaTypes, resourceTypes } from './artifact-list.ts'
 import { checkedPath } from './artifact-files.ts'
 
 const prefix = '/api/m/pa/artifacts/'
+const fileTypes = { ...mediaTypes, ...resourceTypes }
 const encode = (rel:string) => rel.split('/').map(encodeURIComponent).join('/')
 export function artifactUrl(base:string, rel:string) {
   return prefix + Buffer.from(base).toString('base64url') + '/' + encode(rel)
 }
 const escape = (s:string) => s.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]!))
-export function serveArtifact(url:URL, root:string, authorized:(base:string)=>boolean, readable:(abs:string)=>boolean): Response {
+export function serveArtifact(url:URL, root:string, authorized:(base:string)=>boolean, readable:(abs:string)=>boolean, pageOrigin:string): Response {
   const missing = () => new Response(null,{status:404})
   if (!url.pathname.startsWith(prefix)) return missing()
   const [key,...encoded] = url.pathname.slice(prefix.length).split('/')
@@ -24,15 +25,13 @@ export function serveArtifact(url:URL, root:string, authorized:(base:string)=>bo
   const rel = parts.join('/')
   const abs = checkedPath(root, [base,...parts].join('/'), readable)
   if (!abs) return missing()
-  const baseUrl = url.origin + artifactUrl(base, '')
   const headers = new Headers({
-    'content-security-policy': `sandbox; default-src 'none'; style-src 'unsafe-inline' ${baseUrl}; img-src data: ${baseUrl}; font-src data: ${baseUrl}; media-src ${baseUrl}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     'x-content-type-options':'nosniff', 'referrer-policy':'no-referrer', 'cache-control':'private, no-store',
   })
   const stat = lstatSync(abs)
   if (directory && stat.isDirectory()) {
     const links = readdirSync(abs,{withFileTypes:true}).flatMap(e => {
-      if (!allowedPart(e.name) || !(e.isDirectory() || e.isFile() && Object.hasOwn(mediaTypes,extension(e.name)))) return []
+      if (!allowedPart(e.name) || !(e.isDirectory() || e.isFile() && Object.hasOwn(fileTypes,extension(e.name)))) return []
       const path = posix.join(rel,e.name)
       if (!checkedPath(root, base + '/' + path, readable)) return []
       return [`<li><a href="${escape(artifactUrl(base,path) + (e.isDirectory() ? '/' : ''))}">${escape(e.name)}</a></li>`]
@@ -41,8 +40,16 @@ export function serveArtifact(url:URL, root:string, authorized:(base:string)=>bo
     return new Response('<!doctype html><html lang="zh"><meta charset="utf-8"><title>成果文件夹</title><h1>成果文件夹</h1><ul>'+links.join('')+'</ul></html>',{headers})
   }
   const ext = extension(rel)
-  if (directory || !stat.isFile() || !Object.hasOwn(mediaTypes,ext)) return missing()
-  headers.set('content-type',mediaTypes[ext] + (mediaTypes[ext].startsWith('text/') ? '; charset=utf-8' : ''))
+  if (directory || !stat.isFile()) return missing()
+  // 自定义数据（例如 .bin）也可以作为网页资源读取；仅在成果专用源提供兜底类型。
+  const type = Object.hasOwn(fileTypes,ext) ? fileTypes[ext] : undefined
+  if (!type && url.origin !== pageOrigin) return missing()
+  if (ext === 'html' && url.origin !== pageOrigin) {
+    headers.set('location', new URL(url.pathname + url.search, pageOrigin).href)
+    return new Response(null, {status:302, headers})
+  }
+  if (ext === 'svg') headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
+  headers.set('content-type', type?.startsWith('text/') ? type + '; charset=utf-8' : type ?? 'application/octet-stream')
   if (/^(docx|xlsx|pptx|csv)$/.test(ext)) headers.set('content-disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(posix.basename(rel)))
   let fd: number
   try { fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)) }
