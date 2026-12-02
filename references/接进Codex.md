@@ -10,19 +10,21 @@
 node scripts/codex-plugin.mjs install
 ```
 
-它做三件事：生成插件目录 → 加成 Codex 的本地插件市场 → 装上插件。跑完跟老板说一句：“接好了。把 Codex 关掉重开一次，新开一个对话，说‘今天我先做哪件事？’试试，工作台会开在右边。”
+脚本生成插件目录，调用 `codex plugin` 把本地插件来源加进当前用户的 Codex 全局设置，再安装工作台插件。跑完跟老板说一句：“接好了。把 Codex 关掉重开一次，新开一个对话，说‘今天我先做哪件事？’试试，工作台会开在右边。”
 
 | 命令 | 用在什么时候 |
 |---|---|
 | `node scripts/codex-plugin.mjs install [--port 4527]` | 第一次接；工作台文件夹挪了地方、换了端口、电脑上的 Node 换了版本、工作台模板更新过，再跑一次就是重新接 |
 | `node scripts/codex-plugin.mjs status` | 看接上没有、接的是不是这一个工作台、工作台在不在运行；有问题会写“怎么办” |
-| `node scripts/codex-plugin.mjs uninstall` | 从 Codex 里拿掉。工作台和数据不动 |
+| `node scripts/codex-plugin.mjs uninstall` | 移除当前用户的工作台插件和插件来源，保留工作台和数据 |
 | `node scripts/codex-plugin.mjs build` | 只生成插件目录，不动 Codex（`install.mjs` 装工作台时会顺手跑） |
 
 - 这是在改老板的 Codex 设置（只经 `codex plugin` 命令加一个本地插件，不直接改它的配置文件）。搭工作台时一起做，做之前说一声“我把工作台接进你的 Codex”；老板明确说不要就跳过，以后他说“把工作台接进 Codex”再跑。
 - 程序放在知识库外面的（知识库在云盘里），第一次接要带上 `WORKBENCH_ROOT`、`WORKBENCH_DB`（和安装时一样）；以后重新接不用再带，上次的位置记在插件目录里。
 - 找 Codex 的顺序：环境变量 `WORKBENCH_CODEX_BIN` → Codex 桌面版自带的命令行（2026-11 起桌面版叫 ChatGPT.app，包名还是 `com.openai.codex`，命令在 `ChatGPT.app/Contents/Resources/codex-cli/bin/codex`；老的 Codex.app、改了名但包里带 `codex-cli` 的也认）→ `PATH` 里的 `codex`。找到的位置记在工作台 `数据/codex-bin.txt`，页面里的 AI 助手照它用。太老的 Codex 没有 `plugin` 命令，脚本会跳过它往下找；都不行就说“把 Codex 桌面版更新到最新”。
 - 一台电脑的 Codex 只接一个工作台。接第二个时脚本会说“原来接的是另一个工作台”，换成新的这一个。
+
+CLI 如需隔离插件，可以单独指定 `CODEX_HOME`。接入、以后启动 CLI 和卸载时都须指定同一目录，并单独处理登录和设置。桌面版随项目自动切换这项配置尚未验证。
 
 ## 插件里有什么
 

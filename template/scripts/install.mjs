@@ -14,6 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
+import { offlineBundle, restoreOffline } from './offline.mjs'
 import { autostart } from './autostart.mjs'
 import { checkShell } from './shell-check.mjs'
 import { findCodex, findCodexBin } from './codex-check.mjs'
@@ -52,7 +53,7 @@ const warn = (s, fix) => { say(`  ${C.warn} ${s}`); if (fix) say(`     ${C.dim('
 
 function run(cmd, argv, extra = {}) {
   log(`$ ${cmd} ${argv.join(' ')}`)
-  const r = spawnSync(cmd, argv, { cwd: APP, encoding: 'utf8', shell: isWin, ...extra, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...(extra.env || {}) } })
+  const r = spawnSync(cmd, argv, { cwd: APP, encoding: 'utf8', shell: isWin && cmd === npm, ...extra, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...(extra.env || {}) } })
   log((r.stdout || '') + (r.stderr || ''))
   return r
 }
@@ -119,10 +120,10 @@ function installDeps(first) {
   return false
 }
 
-function build() {
+function build(force = false) {
   say(C.b('\n④ 构建网页'))
   const dist = join(APP, 'dist', 'index.html')
-  if (args.has('--skip-build') && existsSync(dist)) { ok('跳过构建（已有网页）'); return true }
+  if (!force && args.has('--skip-build') && existsSync(dist)) { ok('跳过构建（已有网页）'); return true }
   const res = run(npm, ['run', 'build', '--silent'], { stdio: ['ignore', 'pipe', 'pipe'] })
   if (res.status === 0 && existsSync(dist)) { ok('网页构建完成'); return true }
   bad('网页构建失败', `详细原因在 ${LOG}`)
@@ -211,10 +212,23 @@ async function main() {
   await checkEnv()
   if (problems.length) return finish()
   if (CHECK) { await checkInstalled(); return finish() }
-  const reg = await chooseRegistry()
-  if (!reg) return finish()
-  if (!installDeps(reg)) return finish()
-  if (!build()) return finish()
+  let bundle
+  try {
+    bundle = offlineBundle(APP)
+    if (bundle) {
+      restoreOffline(APP, bundle)
+      ok('已从本机离线包装好依赖')
+      if (bundle.prebuilt) ok('已使用随包构建的网页')
+      else if (!build(true)) return finish()
+    }
+  } catch (error) {
+    bad('离线安装失败：' + error.message, '核对平台和版本，重新复制课程包')
+    return finish()
+  }
+  if (!bundle) {
+    const reg = await chooseRegistry()
+    if (!reg || !installDeps(reg) || !build()) return finish()
+  }
   initDb()
   // 数据文件夹有了：把这会儿（在对话里）找到的 Codex 位置记下来，工作台服务以后照着用（服务起来时 PATH 往往不一样）
   findCodexBin()
