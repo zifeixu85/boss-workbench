@@ -23,6 +23,7 @@ import { VersionsTab } from './VersionsTab'
 import { DraftBar } from './DraftBar'
 import { AccountPicker } from './AccountPicker'
 import { PaneResizer, useChatWidth } from './PaneResizer'
+import { defaultPane } from './studio-utils'
 import './studio.css'
 import type { Draft } from '../types'
 
@@ -35,19 +36,19 @@ export function Workspace({ id }: { id: string }) {
   const sheet = usePieceParam()
   const [params, setParams] = useSearchParams()
   const tab = (['draft', 'preview', 'cover', 'versions'].includes(params.get('tab') ?? '') ? params.get('tab') : 'draft') as Tab
-  const pane = params.get('pane') === 'preview' ? 'preview' : params.get('pane') === 'draft' ? 'draft' : 'chat'
+  const paneParam = params.get('pane')
   const setTab = useCallback((value: Tab) => setParams(p => {
     const next = new URLSearchParams(p)
     next.set('tab', value)
     next.set('pane', value === 'preview' ? 'preview' : 'draft')
     return next
   }, { replace: true }), [setParams])
-  const selectPane = (value: 'chat' | 'draft' | 'preview') => {
+  const selectPane = (value: 'chat' | Tab) => {
     if (value !== 'chat') { setTab(value); return }
     setParams(p => { const next = new URLSearchParams(p); next.set('pane', 'chat'); return next }, { replace: true })
   }
-  // 窄屏由 pane 决定显示内容；封面、版本仍属于稿件段。
-  const visibleTab = pane === 'preview' ? 'preview' : pane === 'draft' && tab === 'preview' ? 'draft' : tab
+  // 窄屏由 pane 决定显示内容；封面、版本仍属于稿件段。地址里没写 pane 时按 tab 走。
+  const visibleTab = paneParam === 'preview' ? 'preview' : paneParam === 'draft' && tab === 'preview' ? 'draft' : tab
   const root = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const draftCard = useRef<HTMLElement>(null)
@@ -119,7 +120,12 @@ export function Workspace({ id }: { id: string }) {
   useEffect(() => {
     const el = root.current
     if (!el) return
-    const measure = () => el.style.setProperty('--studio-top', `${Math.max(0, el.getBoundingClientRect().top)}px`)
+    const measure = () => {
+      el.style.setProperty('--studio-top', `${Math.max(0, el.getBoundingClientRect().top)}px`)
+      // 手机底部那排常用入口在才给它留位置；侧边打开（比如 Codex 右侧）没有这一排，稿件一直排到底
+      const tabs = document.querySelector<HTMLElement>('nav[aria-label="常用"]')
+      el.style.setProperty('--studio-bottom', `${tabs && tabs.offsetParent !== null ? tabs.offsetHeight : 0}px`)
+    }
     if (window.innerWidth >= 1024) { el.closest('main')?.scrollTo(0, 0); window.scrollTo(0, 0) }
     measure()
     const observer = new ResizeObserver(measure)
@@ -148,13 +154,16 @@ export function Workspace({ id }: { id: string }) {
   // 谁做的：选题是谁存的，加上每一版的作者（网页上手动改的、老板自己的不重复列）
   const writers = [...new Set([p.created_by, ...data.versions.map((v) => v.author ?? '')].filter((x) => x && !/^(网页|本机 Codex|Codex|Codex 定时任务|导入|复盘)$/.test(x)))]
   const locked = data.running || published || saving
+  // 窄屏（手机、Codex 右侧）：有稿子就先看稿子，对话排在最后；还没稿子才先进对话
+  const pane = defaultPane(paneParam, data.has_draft)
+  const narrowTab = pane === 'chat' ? 'chat' : visibleTab
   return (
     <div ref={root} className="xhs-workspace" data-pane={pane}>
       <PageHeader eyebrow={`创作 · ${START_LABEL[p.start?.kind ?? ''] ?? (p.topic_date ? '从选题开始' : '记下的选题')}${p.pillar_name ? ` · ${p.pillar_name}` : ''}`} title={draft.title || p.title}
         actions={<>
           {p.scheduled_date && p.status !== '已发布' && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="size-3.5" />{dateWithRel(p.scheduled_date)} {p.scheduled_time}</span>}
           {p.status !== '已发布' && <Button variant="outline" size="sm" onClick={() => setDlg('schedule')}><CalendarClock />{p.scheduled_date ? '改排期' : '排期'}</Button>}
-          <Button variant="outline" size="sm" onClick={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</Button>
+          <Button className="xhs-act-sheet" variant="outline" size="sm" onClick={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</Button>
           <AccountPicker id={id} account={p.account} disabled={data.running || saving} />
           <span className="xhs-stage"><i />{p.status}</span>
           {['灵感池', '已选', '写稿中'].includes(p.status) && <Button className="xhs-solid" size="sm" disabled={!data.has_draft || locked} onClick={async () => { await ensureSaved(); setDlg('final') }}><CheckCheck />定稿 · 排期</Button>}
@@ -163,15 +172,15 @@ export function Workspace({ id }: { id: string }) {
         </>}>
         {/* 属于哪个账号、谁写的（约定 11.14）：选题是谁存的，加上每一版的作者 */}
         {(p.account || writers.length > 0) && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {p.account && <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-xs text-muted-foreground"><span className="text-foreground/70">账号 ·</span>{p.account}</span>}
+          <div className="xhs-head-chips mt-2 flex flex-wrap gap-1.5">
+            {p.account && <span className="xhs-chip-account inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-xs text-muted-foreground"><span className="text-foreground/70">账号 ·</span>{p.account}</span>}
             {writers.length > 0 && <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-xs text-muted-foreground" title="选题是谁存的、每一版是谁写的"><span className="text-foreground/70">写稿 ·</span>{writers.join('、')}</span>}
           </div>
         )}
       </PageHeader>
       <nav className="xhs-pane-switch" aria-label="创作视图">
-        {([['chat', '对话'], ['draft', '稿件'], ['preview', '预览']] as const).map(([value, label]) =>
-          <button key={value} type="button" aria-pressed={pane === value} onClick={() => selectPane(value)}>{label}</button>)}
+        {([['draft', '稿件'], ['preview', '预览'], ['cover', '封面'], ['versions', `版本 ${data.versions.length || ''}`], ['chat', '对话']] as const).map(([value, label]) =>
+          <button key={value} type="button" aria-pressed={narrowTab === value} onClick={() => selectPane(value)}>{label}</button>)}
       </nav>
       <div ref={grid} style={chat.style} className="xhs-workspace-grid">
         <ChatPane className="xhs-chat-card" data={data} ensureSaved={ensureSaved} onShowDraft={showDraft} onCover={() => setTab('cover')} />

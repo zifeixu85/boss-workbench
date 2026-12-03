@@ -29,3 +29,9 @@ export function draftText(d: Draft, markdown = true) {
 export function exportFilename(title: string, ext: 'md' | 'txt') {
   return `${title.replace(/[\\/:*?"<>|\r\n]/g, ' ').trim().slice(0, 80) || '小红书稿件'}.${ext}`
 }
+
+/** 窄屏先看哪一段：地址写了就按地址；没写时有稿子先看稿子，没稿子先进对话。 */
+export function defaultPane(param: string | null, hasDraft: boolean): 'chat' | 'draft' | 'preview' {
+  if (param === 'chat' || param === 'draft' || param === 'preview') return param
+  return hasDraft ? 'draft' : 'chat'
+}

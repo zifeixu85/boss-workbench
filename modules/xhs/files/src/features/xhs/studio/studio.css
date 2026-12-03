@@ -71,9 +71,20 @@
   .xhs-resizer:hover span, .xhs-resizer:focus-visible span { background: var(--primary); height: 72px; }
 }
 @media (max-width: 1023px) {
-  .xhs-workspace { height: calc(100dvh - var(--studio-top, 48px) - 68px); min-height: 400px; }
-  .xhs-workspace > header { padding: 16px 20px; }
-  .xhs-workspace > header h1 { font-size: 22px; }
+  .xhs-workspace { height: calc(100dvh - var(--studio-top, 48px) - var(--studio-bottom, 68px)); min-height: 400px; }
+  /* 窄屏（手机、Codex 右侧）页头收紧：只留标题和要点的按钮，位置让给稿件 */
+  .xhs-workspace > header { padding: 10px 16px 8px; }
+  .xhs-workspace > header h1 { font-size: 18px; }
+  .xhs-workspace > header > div:first-child { align-items: center; gap: 6px 10px; }
+  .xhs-workspace > header > div:first-child > div:first-child > div:first-child { display: none; }
+  .xhs-workspace > header .xhs-act-sheet, .xhs-workspace > header .xhs-chip-account { display: none; }
+  .xhs-workspace > header .xhs-head-chips { margin-top: 6px; }
+  .xhs-pane-switch { margin: 0 12px 8px; padding: 3px; }
+  .xhs-pane-switch button { padding: 6px 4px; white-space: nowrap; }
+  .xhs-workspace-grid { margin: 0 12px; padding-bottom: 12px; }
+  .xhs-draft-card { min-height: 0; }
+  .xhs-draft-toolbar { padding: 6px 12px; }
+  .xhs-draft-toolbar .xhs-draft-tabs { display: none; }
   .xhs-workspace[data-pane=chat] .xhs-draft-card, .xhs-workspace:not([data-pane=chat]) .xhs-chat-card { display: none; }
   .xhs-editor, .xhs-preview { padding: 22px; }
 }

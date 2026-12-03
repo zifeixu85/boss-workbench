@@ -1,7 +1,7 @@
 // 创作改版纯函数验收。2026-11-27 A梦要求改版。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accountState, chatBounds, chatWidth, draftText, exportFilename, versionRows } from '../files/src/features/xhs/studio/studio-utils.ts'
+import { accountState, chatBounds, defaultPane, chatWidth, draftText, exportFilename, versionRows } from '../files/src/features/xhs/studio/studio-utils.ts'
 
 test('分隔条：默认比例、上下限、异常值、缩窗后仍给稿件留位置', () => {
   assert.equal(chatWidth(null, 1000), 400)
@@ -38,4 +38,12 @@ test('文字导出保留正文、每页换行、话题与备用标题；文件�
   for (const out of [md, txt]) for (const text of [d.body, d.cover_text, d.pages[1].text, '送礼指南', '#花艺 #送礼']) assert.ok(out.includes(text), text)
   assert.equal(exportFilename('a/b:c\n礼盒', 'md'), 'a b c 礼盒.md')
   assert.equal(exportFilename(' ', 'txt'), '小红书稿件.txt')
+})
+
+test('窄屏默认页签：有稿子先看稿子，没稿子进对话，地址写明的照地址', () => {
+  assert.equal(defaultPane(null, true), 'draft')
+  assert.equal(defaultPane(null, false), 'chat')
+  assert.equal(defaultPane('chat', true), 'chat')
+  assert.equal(defaultPane('preview', false), 'preview')
+  assert.equal(defaultPane('乱写', true), 'draft')
 })
