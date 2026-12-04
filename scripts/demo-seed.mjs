@@ -1,40 +1,21 @@
 #!/usr/bin/env node
 // 必须显式 --instance <演示知识库根> --demo；无参数不做任何写入。
+// 默认灌然姐夹具；--fixture dora 改灌哆啦夹具（见 demo-seed-dora.mjs）。两套共用 demo-guard.mjs 的保护。
 import { parseArgs } from 'node:util'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, realpathSync, lstatSync, readdirSync } from 'node:fs'
-import { resolve, join, dirname, relative, sep } from 'node:path'
-import { homedir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { DatabaseSync } from 'node:sqlite'
 import { putRegistration, resolveRegistration, legacyProfiles } from '../template/scripts/registration.mjs'
 import { renameSync } from 'node:fs'
 import { DAY, assistants, projects, topics, pillars, topicPillars } from './demo-data.mjs'
-const { values: args } = parseArgs({ options: { instance: { type: 'string' }, app: { type: 'string' }, demo: { type: 'boolean' } } })
-if (!args.instance || !args.demo) { console.log('未写入。仅演示实例：node scripts/demo-seed.mjs --instance /绝对路径/然姐演示库 --demo [--app /绝对路径/程序]'); process.exit(0) }
-const root = realpathSync(resolve(args.instance))
-const app = realpathSync(resolve(args.app || join(root, '工作台/程序')))
-const home = realpathSync(homedir())
-if ([home, '/', resolve(home, 'Workspace')].includes(root) || root.includes('/iCloud~md~obsidian/') || root === join(home, '.codex') || root.startsWith(join(home, '.codex') + sep) || root === join(home, '.claude') || root.startsWith(join(home, '.claude') + sep)) throw new Error('拒绝把演示数据写进主目录、真实知识库或真实助手目录')
-const packageFile = join(app, 'package.json')
-if (!existsSync(packageFile) || JSON.parse(readFileSync(packageFile, 'utf8')).name !== 'boss-workbench') throw new Error('--app 不是工作台实例')
-if (app === resolve(import.meta.dirname, '../template')) throw new Error('不能给仓库模板灌数据，请先创建演示实例')
-for (const file of ['server/jobs/registry.ts', 'server/modules/pa/demo-fixture.ts', 'server/modules/xhs/works.ts', 'server/modules/codex-chat/hooks.ts']) if (!existsSync(join(app, file))) throw new Error(`先升级并安装 pa、xhs、codex-chat：缺少 ${file}`)
-// 内容路径不允许符号链接；依赖目录只读，不遍历。
-function checkTree(dir) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const file = join(dir, e.name)
-    if (file === app || e.name === 'node_modules' || e.name === '.git' || e.name === '备份') continue
-    if (e.isSymbolicLink()) throw new Error(`演示实例的内容目录含符号链接，请先改用独立副本：${file}`)
-    if (e.isDirectory()) checkTree(file)
-  }
-}
-checkTree(root)
-const safe = (rel) => {
-  const p = resolve(root, rel)
-  if (!p.startsWith(root + sep)) throw new Error('路径越界')
-  for (let q = p; q !== root; q = dirname(q)) if (existsSync(q) && lstatSync(q).isSymbolicLink()) throw new Error(`拒绝写符号链接：${q}`)
-  return p
-}
+import { usage as usageText, resolveInstance, makeSafe, beginBackup, makePut, isolateEnv } from './demo-guard.mjs'
+const { values: args } = parseArgs({ options: { instance: { type: 'string' }, app: { type: 'string' }, demo: { type: 'boolean' }, fixture: { type: 'string' } } })
+const fixtureName = args.fixture ?? 'ranjie'
+if (!['ranjie', 'dora'].includes(fixtureName)) { console.error(`未知夹具：${fixtureName}；只支持 ranjie（默认）或 dora`); process.exit(1) }
+if (!args.instance || !args.demo) { console.log(usageText); process.exit(0) }
+if (fixtureName === 'dora') { const { seedDora } = await import('./demo-seed-dora.mjs'); await seedDora(args); process.exit(0) }
+const { root, app } = resolveInstance(args)
+const safe = makeSafe(root)
 const manifest = safe('工作台/演示/manifest.json')
 const VERSION = 'ranjie-v6'
 const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
@@ -53,27 +34,10 @@ for (const a of assistants) {
 }
 const agents = existsSync(safe('AGENTS.md')) ? readFileSync(safe('AGENTS.md'), 'utf8') : ''
 putRegistration(agents, '') // Validate the marker pair before changing demo data.
-const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-const backup = safe(`工作台/备份/演示灌入前-${stamp}`)
-mkdirSync(backup, { recursive: true })
-const dbPath = safe('工作台/数据/workbench.db')
-if (existsSync(dbPath)) { const d = new DatabaseSync(dbPath); try { d.prepare('VACUUM INTO ?').run(join(backup, 'workbench.db')) } finally { d.close() } }
+const { backup, dbPath } = beginBackup(safe)
 const changed = []
-function put(rel, text) {
-  const file = safe(rel)
-  if (existsSync(file) && readFileSync(file, 'utf8') === text) return
-  if (existsSync(file)) { const dst = join(backup, '文件', rel); mkdirSync(dirname(dst), { recursive: true }); if (!existsSync(dst)) copyFileSync(file, dst) }
-  mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); changed.push(rel)
-}
-process.env.WORKBENCH_ROOT = root
-process.env.WORKBENCH_DB = dbPath
-process.env.DEMO_TODAY = DAY
-// 就算配置漏读，脚本内也只指向实例里的空目录，绝不扫描真实 HOME。
-process.env.PA_CODEX_HOME = safe('工作台/演示/空Codex')
-process.env.PA_WORKBUDDY_HOME = safe('工作台/演示/空WorkBuddy')
-process.env.PA_CLAUDE_HOME = safe('工作台/演示/空Claude')
-process.env.PA_CLAUDE_APP_DIR = safe('工作台/演示/空ClaudeApp')
-process.env.PA_IMAGE_DIRS = safe('工作台/演示/空图片')
+const put = makePut(safe, backup, changed)
+isolateEnv(safe, root, dbPath, DAY)
 const imp = (file) => import(pathToFileURL(join(app, file)).href)
 const db = await imp('server/db.ts'); db.open()
 const { run, get, all, tx } = db
