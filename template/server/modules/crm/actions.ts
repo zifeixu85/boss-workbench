@@ -124,8 +124,11 @@ export function addPromise(input: unknown, actor: Actor) {
   const data = promiseInput.parse(input)
   const c = findClient(data.client_id)
   const id = uid('pr')
-  run(`INSERT INTO client_promises (id, client_id, text, due, status, who, to_whom, created_at)
-       VALUES (:id, :cid, :text, :due, '待兑现', :who, :to, :at)`, { id, cid: c.id, text: data.text, due: data.due ?? null, who: data.who, to: data.to_whom ?? null, at: nowIso() })
+  // 外测 B10：挂到哪次往来上（要是这位客户的）；说的日期没写就用那次往来的日期
+  const talk = data.interaction_id ? get<{ id: string; client_id: string; date: string }>('SELECT id, client_id, date FROM interactions WHERE id = :id', { id: data.interaction_id }) : null
+  if (data.interaction_id && (!talk || talk.client_id !== c.id)) throw new BadRequest(`往来记录 ${data.interaction_id} 不是${c.name}的，答应的事挂不上去`)
+  run(`INSERT INTO client_promises (id, client_id, interaction_id, text, due, status, who, to_whom, said_date, created_at)
+       VALUES (:id, :cid, :iid, :text, :due, '待兑现', :who, :to, :said, :at)`, { id, cid: c.id, iid: talk?.id ?? null, text: data.text, due: data.due ?? null, who: data.who, to: data.to_whom ?? null, said: data.said_on ?? talk?.date ?? null, at: nowIso() })
   logChange(actor, 'promise', id, '新建', `${c.name}：${data.who}答应“${data.text.slice(0, 30)}”`)
   return get('SELECT * FROM client_promises WHERE id = :id', { id })
 }

@@ -30,6 +30,9 @@ export function getEvent(id: string) {
 export function createEvent(input: unknown, actor: Actor) {
   const data = eventInput.parse(input)
   if (data.end && data.end < data.start) throw new BadRequest('结束时间早于开始时间')
+  // 外测 B9：同名、同一开始时间的已经有了（老板把原话又说了一遍），不重复建，回原来那条
+  const same = get<{ id: string }>('SELECT id FROM events WHERE title = :title AND start = :start ORDER BY created_at LIMIT 1', { title: data.title, start: data.start })
+  if (same) return { ...(getEvent(same.id) as Record<string, unknown>), existed: true }
   const id = uid('e')
   const at = nowIso()
   run(`INSERT INTO events (id, title, start, end, all_day, kind, location, client_id, project_id, note, source, created_at, updated_at)

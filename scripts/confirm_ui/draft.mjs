@@ -80,8 +80,10 @@ async function assistants(root, where) {
 }
 
 function modulesFrom(scan, ctx) {
-  const { today, projects, customers, todosOpen, events, inbox, helpers } = ctx
-  const hasTasks = todosOpen > 0 || events.length > 0
+  const { today, projects, customers, todosOpen, events, inbox, helpers, items = 0 } = ctx
+  // 外测 B5：知识库里有在办的事项（当前事项表），或已经开过总助，也默认勾上待办与日程
+  const chief = helpers.find((h) => /总助/.test(h.kind))
+  const hasTasks = todosOpen > 0 || events.length > 0 || items > 0 || !!chief
   const helperNames = helpers.map((h) => h.name)
   const who = helperNames.length ? helperNames.slice(0, 2).join('、') : '你的助理'
   const projItems = projects.slice(0, 4).map((p) => ({ name: p.name, due: p.status || '', next: p.next || '看原档案', steps: ['未开始', '进行中', '已结束'], at: p.stage }))
@@ -106,9 +108,11 @@ function modulesFrom(scan, ctx) {
   })
   mods.push(hasTasks ? {
     id: 'tasks', name: '待办与日程', group: '每天用', status: 'recommended', selected: true, locked: false,
-    why: `知识库里有${todosOpen ? ` ${todosOpen} 件没做完的事` : ''}${todosOpen && events.length ? '、' : ''}${events.length ? `未来七天 ${events.length} 个安排` : ''}，搬进来以后打勾、改日期都在这里。`,
-    uses: [todosOpen && `待办 ${todosOpen} 件`, events.length && `日程 ${events.length} 个`].filter(Boolean),
-    preview: { kind: 'tasks', week: [], todos: (scan.todos.samples || []).slice(0, 5).map((t) => ({ title: clip(t.replace(/^\s*-\s*\[.\]\s*/, ''), 28), due: '', tag: '' })) },
+    why: todosOpen || events.length
+      ? `知识库里有${todosOpen ? ` ${todosOpen} 件没做完的事` : ''}${todosOpen && events.length ? '、' : ''}${events.length ? `未来七天 ${events.length} 个安排` : ''}，搬进来以后打勾、改日期都在这里。`
+      : `${items ? `知识库里有 ${items} 件在办的事` : ''}${items && chief ? '，' : ''}${chief ? `总助${chief.name ? `${chief.name}` : ''}会往这里派待办、记日程` : ''}，打勾、改日期、看日程都在这里。`,
+    uses: [todosOpen && `待办 ${todosOpen} 件`, events.length && `日程 ${events.length} 个`, items && `在办的事 ${items} 件`].filter(Boolean),
+    preview: { kind: 'tasks', week: [], todos: ((scan.todos.samples || []).length ? scan.todos.samples : scan.items?.samples || []).slice(0, 5).map((t) => ({ title: clip(t.replace(/^\s*-\s*\[.\]\s*/, ''), 28), due: '', tag: '' })) },
   } : {
     id: 'tasks', name: '待办与日程', group: '每天用', status: 'optional', selected: false, locked: false,
     why: '知识库里还没有待办和日程。以后想在工作台里记待办、排日程，再勾上（搭好后在“设置 → 模块”里也能打开）。',
@@ -193,7 +197,7 @@ export async function draft(rootArg, { today: todayArg = null } = {}) {
   const helpers = await assistants(root, check?.r.positions?.['助理'] || scan.positions?.['助理'])
   const events = scan.events.items || []
   const todosOpen = (scan.todos.open || 0) + (scan.todos.doing || 0)
-  const ctx = { today, projects, customers, todosOpen, events, inbox: scan.inbox.length, helpers, future }
+  const ctx = { today, projects, customers, todosOpen, events, inbox: scan.inbox.length, helpers, future, items: scan.items?.count || 0 }
   return {
     version: 2,
     _draft: '由 scripts/confirm_ui/draft.mjs 生成。boss、profile 要 AI 按知识库补上（用 --with 合进来），确认页才能打开。',

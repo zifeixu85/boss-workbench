@@ -41,8 +41,8 @@ const HELP = `  xhs                                小红书：今天发什么�
                                      列出、找到某一篇（最近动过的在前，最多 30 条）：编号、账号、标题、阶段、第几版、谁做的、网页地址
   xhs-piece --id <内容编号> [--json]  读回这篇的全文、图片、来源和最新版本，接着改前先读
   xhs-accounts [--json]              小红书账号：知识库里登记的（账号名、小红书号、定位、写给谁看、人设、风格、不碰的东西、文件在哪）
-  xhs-account-save --name 账号名 [--handle 小红书号] [--positioning 定位] [--audience 写给谁看] [--persona 人设] [--style 风格] [--avoid "甲、乙"] [--by 助理名字]
-                                     登记或改一个账号（写进知识库，只改给了的几项，正文不动）。写之前先跟老板说清登记什么`
+  xhs-account-save --name 账号名 [--handle 小红书号] [--positioning 定位] [--audience 写给谁看] [--persona 人设] [--style 风格] [--avoid "甲、乙"] [--internal "AI、知识库"] [--by 助理名字]
+                                     登记或改一个账号（写进知识库，只改给了的几项，正文不动）。--internal 是发出去的稿子里不出现的内部用词，发布前检查按账号拦，没配不拦。写之前先跟老板说清登记什么`
 
 type R = Record<string, unknown>
 /** 兼容旧文件式生图：只接受两小时内唯一候选；多图必须明确路径，不能串对话。 */
@@ -63,7 +63,7 @@ const line = (xs: R[], f: (x: R) => string) => (xs.length ? xs.map((x) => `- ${f
 function run(argv: string[]): number {
   const { values: o, positionals } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { json: { type: 'boolean' }, yes: { type: 'boolean' }, file: { type: 'string' }, date: { type: 'string' }, by: { type: 'string' }, draft: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' }, angle: { type: 'string' }, reason: { type: 'string' }, page: { type: 'string' }, q: { type: 'string' }, 'from-codex': { type: 'boolean' }, origin: { type: 'string' }, account: { type: 'string' }, name: { type: 'string' }, handle: { type: 'string' }, positioning: { type: 'string' }, audience: { type: 'string' }, persona: { type: 'string' }, style: { type: 'string' }, avoid: { type: 'string' }, status: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
+    options: { json: { type: 'boolean' }, yes: { type: 'boolean' }, file: { type: 'string' }, date: { type: 'string' }, by: { type: 'string' }, draft: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' }, angle: { type: 'string' }, reason: { type: 'string' }, page: { type: 'string' }, q: { type: 'string' }, 'from-codex': { type: 'boolean' }, origin: { type: 'string' }, account: { type: 'string' }, name: { type: 'string' }, handle: { type: 'string' }, positioning: { type: 'string' }, audience: { type: 'string' }, persona: { type: 'string' }, style: { type: 'string' }, avoid: { type: 'string' }, internal: { type: 'string' }, status: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
   })
   const print = (data: unknown, text: string) => console.log(o.json ? JSON.stringify(data, null, 2) : text)
   if (o.help) { console.log(HELP); return 0 }
@@ -144,12 +144,12 @@ function run(argv: string[]): number {
     case 'xhs-accounts': {
       // 小红书账号（约定 11.14）：知识库里登记的，一个账号一份文件
       const accounts = listAccounts()
-      print({ accounts }, accounts.length ? accounts.map((a) => `- ${a.name}${a.handle ? `（${a.handle}）` : ''}｜定位：${a.positioning || '—'}｜写给：${a.audience || '—'}｜人设：${a.persona || '—'}｜风格：${a.style || '—'}｜不碰：${a.avoid.join('、') || '—'}｜${a.path}`).join('\n') : '还没有登记小红书账号。问老板账号名、定位、写给谁看、人设、风格、不碰的东西，用 xhs-account-save 登记')
+      print({ accounts }, accounts.length ? accounts.map((a) => `- ${a.name}${a.handle ? `（${a.handle}）` : ''}｜定位：${a.positioning || '—'}｜写给：${a.audience || '—'}｜人设：${a.persona || '—'}｜风格：${a.style || '—'}｜不碰：${a.avoid.join('、') || '—'}｜内部用词：${a.internal.join('、') || '—'}｜${a.path}`).join('\n') : '还没有登记小红书账号。问老板账号名、定位、写给谁看、人设、风格、不碰的东西，用 xhs-account-save 登记')
       return 0
     }
     case 'xhs-account-save': {
       // 写知识库：先把要登记的几项说给老板听，他点头再跑
-      const r = saveAccount({ name: o.name, handle: o.handle, positioning: o.positioning, audience: o.audience, persona: o.persona, style: o.style, avoid: o.avoid }, (o.by ?? '').trim() || 'Codex')
+      const r = saveAccount({ name: o.name, handle: o.handle, positioning: o.positioning, audience: o.audience, persona: o.persona, style: o.style, avoid: o.avoid, internal: o.internal }, (o.by ?? '').trim() || 'Codex')
       print(r, `${r.created ? '登记好了' : '改好了'}小红书账号「${r.name}」：${r.path}`)
       return 0
     }

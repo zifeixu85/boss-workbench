@@ -8,16 +8,19 @@
 //        返回 1：确认页没在运行，也没有结果（先 --daemon）。
 //        正常流程不靠它：页面最后一屏请老板回 Codex 发一句“确认好了，接着搭工作台”，AI 收到这句话再读 result.json（2026-12-01）
 //   node server.mjs <工作目录> --shutdown           关掉这个工作目录的确认页
+//   node server.mjs <工作目录> --check-run <编号>   老板贴回来的选择带的“启动编号”是不是这次开的确认页：对上返回 0；对不上返回 3（请他重开，不存）
 //   node server.mjs <工作目录> [--port 5062] [--no-open]   前台运行（调试用）
 //
 // 页面读 GET /api/recommendations，确认时 POST /api/result 写 result.json，然后服务自动退出。
 // 配色不用写在 recommendations.json 里：预设在 themes.json（和工作台模板同一份），推荐写 "theme": "<编号>" 就行。
 // 每次新启动时，上一次留下的 result.json 会改名成 result-上次-<时间>.json，免得把旧结果当成新确认。
+// 每次启动生成一个“启动编号”（run_id，外测 B5）：页面、回执、result.json 都带它；旧页面交上来的编号对不上就不收，请老板重开。
 import { createServer, request } from 'node:http'
 import { readFile, writeFile, stat, rm, rename } from 'node:fs/promises'
 import { existsSync, readFileSync, openSync, closeSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join, extname, resolve, dirname, sep } from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -33,7 +36,7 @@ const THEME_IDS = THEMES.themes.map((t) => t.id)
 const BROWSER_BLOCKED_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080])
 
 function parseArgs(argv) {
-  const opts = { dir: null, port: 5062, open: true, daemon: false, wait: false, waitTimeout: 590, shutdown: false }
+  const opts = { dir: null, port: 5062, open: true, daemon: false, wait: false, waitTimeout: 590, shutdown: false, checkRun: null }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--port') opts.port = Number(argv[++i])
@@ -42,6 +45,7 @@ function parseArgs(argv) {
     else if (a === '--wait') opts.wait = true
     else if (a === '--wait-timeout') opts.waitTimeout = Number(argv[++i])
     else if (a === '--shutdown') opts.shutdown = true
+    else if (a === '--check-run') opts.checkRun = String(argv[++i] ?? '')
     else if (!a.startsWith('--') && !opts.dir) opts.dir = resolve(a)
   }
   if (!opts.dir) fail('缺少工作目录。用法：node server.mjs <工作目录> --daemon')
@@ -67,6 +71,10 @@ function localRequest(url, method = 'GET') {
 
 function fail(msg, code = 1) { console.error(msg); process.exit(code) }
 const lockPath = (dir) => join(dir, '.confirm_ui.lock')
+// 最近一次启动的编号：页面关了也留着，老板事后贴回选择时拿它对
+const runPath = (dir) => join(dir, '.confirm_ui.run')
+const newRunId = () => `${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomBytes(4).toString('hex')}`
+const lastRun = (dir) => { try { return readFileSync(runPath(dir), 'utf8').trim() } catch { return '' } }
 const logPath = (dir) => join(dir, '.confirm_ui.log')
 const readLock = (dir) => { try { return JSON.parse(readFileSync(lockPath(dir), 'utf8')) } catch { return null } }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
@@ -149,6 +157,8 @@ async function readBody(req, limit = 1_000_000) {
 async function serve(opts) {
   const recPath = await checkRecommendations(opts.dir)
   const resultPath = join(opts.dir, 'result.json')
+  const runId = newRunId()
+  await writeFile(runPath(opts.dir), runId + '\n', 'utf8')
   if (existsSync(resultPath)) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     await rename(resultPath, join(opts.dir, `result-上次-${stamp}.json`))
@@ -168,24 +178,25 @@ async function serve(opts) {
       if (req.method === 'POST' && (!okOrigin(req.headers.origin) || !/application\/json/.test(req.headers['content-type'] || ''))) {
         return sendJson(res, 403, { error: '只接受确认页自己的提交' })
       }
-      if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, dir: opts.dir })
+      if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, dir: opts.dir, run_id: runId })
       if (url.pathname === '/api/recommendations') {
         const text = await readFile(recPath, 'utf8')
-        return sendJson(res, 200, JSON.parse(text))
+        return sendJson(res, 200, { ...JSON.parse(text), run_id: runId })
       }
       if (url.pathname === '/api/result' && req.method === 'POST') {
         const body = JSON.parse(await readBody(req))
         if (!body || body.status !== 'confirmed') return sendJson(res, 400, { error: '结果格式不对：缺少 status: confirmed' })
+        if (body.run_id != null && body.run_id !== runId) return sendJson(res, 409, { error: '这一页已过期，请回 Codex 说“重新打开确认页”', expired: true })
         if (!Array.isArray(body.modules) || typeof body.theme !== 'string') return sendJson(res, 400, { error: '结果格式不对：缺少 modules 或 theme' })
         if (!(await knownTheme(recPath, body.theme))) return sendJson(res, 400, { error: `配色“${body.theme}”认不出来` })
         if (body.appearance != null && !['light', 'dark', 'system'].includes(body.appearance)) return sendJson(res, 400, { error: '浅色、深色只能是 light、dark、system' })
         const scheduleProblem = scheduleError(body)
         if (scheduleProblem) return sendJson(res, 400, { error: scheduleProblem })
-        const out = { ...body, saved_at: new Date().toISOString() }
+        const out = { ...body, run_id: runId, saved_at: new Date().toISOString() }
         const tmp = resultPath + '.tmp'
         await writeFile(tmp, JSON.stringify(out, null, 2) + '\n', 'utf8')
         await rename(tmp, resultPath) // 先写临时文件再改名，--wait 不会读到写了一半的结果
-        sendJson(res, 200, { ok: true, path: resultPath })
+        sendJson(res, 200, { ok: true, path: resultPath, run_id: runId })
         setTimeout(() => shutdown('老板已确认，结果写入 result.json'), 800)
         return
       }
@@ -234,7 +245,7 @@ async function serve(opts) {
     fail(`确认页没能开端口：${e.code || e.message}${hint}`)
   })
   const url = `http://127.0.0.1:${opts.port}/`
-  await writeFile(lockPath(opts.dir), JSON.stringify({ pid: process.pid, port: opts.port, url, dir: opts.dir, started_at: new Date().toISOString() }), 'utf8')
+  await writeFile(lockPath(opts.dir), JSON.stringify({ pid: process.pid, port: opts.port, url, dir: opts.dir, run_id: runId, started_at: new Date().toISOString() }), 'utf8')
   console.log(`确认页已打开：${url}`)
   if (opts.open) openBrowser(url)
   touch()
@@ -313,8 +324,17 @@ async function shutdownRemote(opts) {
   console.log('确认页已关闭')
 }
 
+/** 老板贴回来的选择：编号要和最近一次启动的确认页对上才存 */
+function checkRun(opts) {
+  const want = lastRun(opts.dir)
+  if (want && opts.checkRun === want) { console.log(`编号对上了（${want}）：可以存成 result.json`); return process.exit(0) }
+  console.log(`编号对不上（贴回来的是 ${opts.checkRun || '空的'}，这次确认页是 ${want || '没开过'}）：这是旧确认页的选择，不存。请老板说“重新打开确认页”，在新页面里再点一遍。`)
+  process.exit(3)
+}
+
 const opts = parseArgs(process.argv.slice(2))
-if (opts.shutdown) await shutdownRemote(opts)
+if (opts.checkRun !== null) checkRun(opts)
+else if (opts.shutdown) await shutdownRemote(opts)
 else if (opts.daemon) await daemon(opts)
 else if (opts.wait) await waitForResult(opts)
 else await serve(opts)

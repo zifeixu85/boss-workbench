@@ -22,7 +22,8 @@ function refreshSoon() {
 }
 
 const item = (s: SessionView) => ({ id: s.id, title: s.title, sub: `${s.object?.name ?? s.folder} · ${s.tool_name}`, at: s.last_at, link: s.link })
-const recent = () => listSessions({ days: 14 })
+/** 驾驶舱的卡和今日摘要（外测 B8）：只算文件夹在知识库里、或认得出工作台对象的对话，本机别的项目的对话不混进来 */
+const recent = () => listSessions({ days: 14, scoped: true })
 
 export function homeCards() {
   refreshSoon()

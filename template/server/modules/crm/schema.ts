@@ -35,6 +35,10 @@ export const promiseInput = z.object({
   due: date.nullable().optional(),
   who: text(20).default(() => identity().owner), // 没写谁答应的：默认是老板本人（设置里的称呼）
   to_whom: text(40).optional().nullable(),
+  /** 哪次往来里说的（同一批写入里的电话、见面记录编号） */
+  interaction_id: z.string().trim().min(1).optional().nullable(),
+  /** 说的日期：哪天说的（不写就用那次往来的日期） */
+  said_on: date.nullable().optional(),
 })
 /** 标黄的答应老板怎么定：这次算例外（写原因），或者规则该改了（预览后追加进知识库的待确认发现） */
 export const decisionInput = z.object({

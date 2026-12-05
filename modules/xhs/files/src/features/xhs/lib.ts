@@ -39,9 +39,9 @@ export function useParam<T extends string>(key: string, fallback: T): [T, (v: T)
 }
 
 /** 边改边查：词表从服务端取一次（知识库和客户表现读），规则在 shared/xhs-check.ts，和服务端同一套 */
-export function useChecks(draft: Draft | null | undefined, publishOn?: string | null) {
+export function useChecks(draft: Draft | null | undefined, publishOn?: string | null, account?: string | null) {
   const { data: rules } = useApi<Rules>('/m/xhs/check-rules')
-  return useMemo(() => (draft && rules ? runChecks(draft, rules.rules, rules.sources, publishOn || rules.today || todayStr()) : null), [draft, rules, publishOn])
+  return useMemo(() => (draft && rules ? runChecks(draft, rules.rules, rules.sources, publishOn || rules.today || todayStr(), account) : null), [draft, rules, publishOn, account])
 }
 
 /** ISO 时间 → 本地“07:12” */

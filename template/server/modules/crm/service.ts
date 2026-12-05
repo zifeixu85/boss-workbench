@@ -138,9 +138,9 @@ export function profile(idOrName: string) {
   const cid = base.client.id
   const row = clientList().find((c) => c.id === cid)!
   const orders = all<OrderRow>('SELECT * FROM orders WHERE client_id = :cid ORDER BY date DESC, id DESC', { cid })
-  // said_on：这件事是哪天说的（所属往来记录的日期；第二轮修 #8，原来显示的是写进工作台的时间）
+  // said_on：这件事是哪天说的——先用记下的“说的日期”（外测 B10），再看所属往来记录的日期，都没有才退回写进工作台的时间
   const promises = all<{ id: string; interaction_id: string | null; status: string; due: string | null }>(
-    `SELECT p.*, COALESCE(i.date, substr(p.created_at, 1, 10)) AS said_on, i.channel AS said_channel FROM client_promises p LEFT JOIN interactions i ON i.id = p.interaction_id
+    `SELECT p.*, COALESCE(p.said_date, i.date, substr(p.created_at, 1, 10)) AS said_on, i.channel AS said_channel FROM client_promises p LEFT JOIN interactions i ON i.id = p.interaction_id
      WHERE p.client_id = :cid ORDER BY CASE p.status WHEN '待兑现' THEN 0 ELSE 1 END, COALESCE(p.due, '9999'), p.created_at`, { cid })
   const interactions = (base.interactions as { id: string }[]).map((i) => ({ ...i, promises: promises.filter((p) => p.interaction_id === i.id) }))
   const dates = all<{ date: string }>('SELECT * FROM client_dates WHERE client_id = :cid', { cid })

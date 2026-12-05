@@ -40,12 +40,16 @@ export function clientContactSummaries(rows: { id: string; name: string; kb_path
         ? objects.filter((o) => o.name === r.name && layoutFor(o.type, profileText, extensions).base === 'client') : []
     let k = hits.length === 1 ? hits[0] : null
     if (!k && r.kb_path && !hits.length) try { k = readKnowledge(r.kb_path, '客户') } catch { /* 无权或缺文件，照旧显示工作台记录 */ }
-    const latest = k?.timeline.filter((t) => t.at).sort((a, b) => b.at.localeCompare(a.at))[0]
+    // 和详情页“上次联系”同一个口径：只算有具体日期的真实往来，AI 工作对话不算
+    const latest = k?.timeline.filter((t) => contactLike(t)).sort((a, b) => b.at.localeCompare(a.at))[0]
     return [r.id, latest && (!r.last_contact || latest.at > r.last_contact)
       ? { last_contact: latest.at, last_summary: latest.text }
       : { last_contact: r.last_contact, last_summary: r.last_summary || k?.timeline[0]?.text || null }]
   }))
 }
+
+/** 算不算“联系过”：有具体日期、不是 AI 工作对话（列表和详情共用） */
+const contactLike = (t: ObjectTimeline) => !!t.at && !t.source.startsWith('AI ·') && /^\d{4}-\d{2}-\d{2}$/.test(t.at)
 
 function coreRow(kind: 'project' | 'client', id: string) {
   const table = kind === 'project' ? 'projects' : 'clients'
@@ -109,10 +113,11 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
   const risks = data && 'project' in data ? data.project.risks.map((r) => r.text) : core?.risk ? [core.risk] : []
   const cid = core?.clientId
   // 答应的事目前属于客户，没有项目字段：项目页明确标为“关联客户”，不伪称只属于此项目。
-  const promises = cid ? all<Record<string, unknown>>('SELECT * FROM client_promises WHERE client_id = :cid ORDER BY due', { cid }) : []
+  const promises = cid ? all<Record<string, unknown>>(`SELECT p.*, COALESCE(p.said_date, i.date, substr(p.created_at, 1, 10)) AS said_on, i.channel AS said_channel
+    FROM client_promises p LEFT JOIN interactions i ON i.id = p.interaction_id WHERE p.client_id = :cid ORDER BY p.due`, { cid }) : []
   const interactions = core?.kind === 'client' ? all<Record<string, unknown>>('SELECT * FROM interactions WHERE client_id = :cid', { cid: core.id }) : []
   const timeline: ObjectTimeline[] = [...(knowledge?.timeline ?? []), ...interactions.map((r) => ({ id: `db:${r.id}`, at: str(r.date), text: str(r.summary), source: `工作台 · ${str(r.channel)}`, basePath: str(r.source_file) || knowledge?.path }))].sort((a, b) => b.at.localeCompare(a.at))
-  const lastContact = knowledge?.timeline.filter((t) => !t.source.startsWith('AI ·') && /^\d{4}-\d{2}-\d{2}$/.test(t.at)).map((t) => t.at).sort().at(-1)
+  const lastContact = knowledge?.timeline.filter(contactLike).map((t) => t.at).sort().at(-1)
   if (core?.kind === 'client' && lastContact && lastContact > core.lastContact) core.lastContact = lastContact
   const type = knowledge?.type ?? typeOf(core!.kind)
   const layout = layoutFor(type, profileText, detailExtensions({ kind, id: core?.id, path: knowledge?.path }))

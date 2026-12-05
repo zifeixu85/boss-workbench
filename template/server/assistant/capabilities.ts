@@ -114,6 +114,8 @@ export type CapabilityInput = {
   /** 模块 id → 名字（列“收起来的模块”用） */
   moduleNames?: Record<string, string>
   objectDetails?: ObjectLayout[]
+  /** 被模块接管的旧入口 → 接管它的新页面 key（装了“我的助理”后 projects → focus-项目）；老说法照样打得开 */
+  aliases?: Record<string, string>
 }
 export type Capabilities = {
   object_details: ObjectLayout[]
@@ -234,7 +236,9 @@ export function resolveOpen(args: OpenArgs, input: CapabilityInput, lookup?: Loo
   }
   const want = args.page?.trim()
   if (!want) throw new OpenError('告诉我打开什么：page（页面 key、名字或地址）或 target（{kind, id}）。有哪些看 workbench_capabilities')
-  const page = findPage(pages, want)
+  // 外测 B6：旧入口被接管了（菜单里没有了），按接管它的新页面打开
+  const alias = input.aliases?.[norm(want)] ?? input.aliases?.[want.trim()]
+  const page = alias && !pages.some((p) => norm(p.key) === norm(want)) ? findPage(pages, alias) : findPage(pages, want)
   if (!on(page.module)) throw closed(page.module)
   return { kind: 'page', key: page.key, title: page.title, trail: page.trail, path: embedPath(page.to), module: page.module, verified: true }
 }

@@ -80,7 +80,9 @@ export type Overview = {
   headline: { id: string; title: string; due: string | null; due_time?: string | null } | null
   events: CalEvent[]; upcoming: CalEvent[]
   todos: { today: Todo[]; week: Todo[]; open: number }
-  follow: { due: FollowUps['due']; dueCount: number; otherDueCount?: number; waitingCount?: number; waitingOn: FollowUps['waitingOn'] }
+  follow: { due: FollowUps['due']; dueCount: number; otherDueCount?: number; waitingCount?: number; waitingOn: FollowUps['waitingOn']
+    /** 答应客户但没定日期的事（外测 B8） */
+    undatedPromises?: { id: string; client_id: string; client_name: string; text: string; to_whom: string | null; said_on: string }[]; undatedCount?: number }
   risks_count?: number
   risks: { id: string; name: string; client_name: string | null; risks: Risk[] }[]
   cash: { outstanding: number; overdue: { amount: number; count: number }; due_30: number; month: { m: string; inflow: number; outflow: number }; overdueList: Receivable[]; dueSoon: Receivable[]; attentionCount?: number }

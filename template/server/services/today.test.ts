@@ -60,3 +60,21 @@ test('首页预览截断前保留总量：7 个风险项目仍返回总数 7，�
   assert.equal(o.follow.dueCount, before.follow.dueCount + 7)
   assert.equal(o.follow.otherDueCount, o.follow.dueCount - o.key_clients.slice(0, 5).filter(c => c.next_follow && c.next_follow <= addDays(today(), 2)).length)
 })
+
+test('外测 B8：答应客户但没定日期的事单列“没定日期的承诺”；定了日期的、已兑现的不进这组；客户模块关着不列', async () => {
+  const { createClient } = await import('./clients.ts')
+  const { addPromise } = await import('../modules/crm/actions.ts')
+  const modules = await import('./modules.ts')
+  const c = createClient({ name: '哆啦铜锣烧铺' }, '网页')
+  addPromise({ client_id: c.id, text: '给大雄留两盒试吃', to_whom: '大雄', said_on: '2026-12-01' }, '网页')
+  addPromise({ client_id: c.id, text: '周五前发报价', due: addDays(today(), 3) }, '网页')
+  const done = addPromise({ client_id: c.id, text: '已经寄了样品' }, '网页') as { id: string }
+  db.run("UPDATE client_promises SET status = '已兑现' WHERE id = :id", { id: done.id })
+  modules.setModules('all', '网页')
+  const o = overview()
+  assert.deepEqual(o.follow.undatedPromises.map((p) => [p.client_name, p.text, p.to_whom, p.said_on]), [['哆啦铜锣烧铺', '给大雄留两盒试吃', '大雄', '2026-12-01']])
+  assert.equal(o.follow.undatedCount, 1)
+  modules.toggleModules([], ['clients'], '网页')
+  assert.equal(overview().follow.undatedCount, 0)
+  modules.setModules('all', '网页')
+})

@@ -12,6 +12,10 @@
   var PRESETS = window.BossThemes || { default: 'jade', legacy: {}, themes: [] };
 
   var rec = null;
+  // 这一页是哪次启动的确认页（外测 B5）：交上去、心跳时对一下，对不上或断开就算过期，不再给复制
+  var RUN = null;
+  var EXPIRED = '这一页已过期，请回 Codex 说“重新打开确认页”';
+  var expired = false;
   var state = { step: 0, fixes: {}, wants: {}, mods: {}, active: null, theme: null, look: 'light', boot: null, view: null, mode: 'manual', autostart: false };
 
   /* ---------- 读取推荐 ---------- */
@@ -23,6 +27,7 @@
 
   function init(data) {
     rec = data;
+    RUN = data.run_id || null;
     (rec.wants || []).forEach(function (w) { state.wants[w.id] = !!w.selected; });
     (rec.modules || []).forEach(function (m) { state.mods[m.id] = !!m.selected || !!m.locked; });
     var firstRec = (rec.modules || [])[0];
@@ -364,6 +369,7 @@
     return {
       schema: 'boss-workbench-confirm/2',
       status: 'confirmed',
+      run_id: RUN,
       confirmed_at: new Date().toISOString(),
       boss: rec.boss,
       profile_fixes: Object.keys(state.fixes).map(function (id) {
@@ -382,17 +388,23 @@
   }
 
   function submit() {
+    if (expired) { showExpired(); return; }
     var btn = $('next'); btn.disabled = true; btn.textContent = '正在保存…';
     $('sendFail').hidden = true;
     var body = JSON.stringify(result());
     fetch('/api/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
-      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-      .then(function (r) { showDone(r && r.path); })
-      .catch(function () {
-        if (location.protocol === 'file:') { showDone(null, '（演示页面：没有连着 Codex，选择没有真正保存。）'); return; }
-        showSendFail(JSON.stringify(result(), null, 2));
+      .then(function (r) {
+        if (r.ok) return r.json();
+        return r.json().catch(function () { return {}; }).then(function (b) { var e = new Error(b && b.error || ''); e.expired = r.status === 409 || !!(b && b.expired); e.status = r.status; throw e; });
       })
-      .then(function () { btn.disabled = false; btn.textContent = NEXT_LABEL[state.step] || '下一步'; });
+      .then(function (r) { showDone(r && r.path); })
+      .catch(function (e) {
+        if (location.protocol === 'file:') { showDone(null, '（演示页面：没有连着 Codex，选择没有真正保存。）'); return; }
+        // 连不上（服务关了）或编号对不上：这一页过期了，不给复制，请老板重开
+        if (!e || e.expired || !e.status) { showExpired(); return; }
+        showSendFail(e.message || '没交上去，请再点一次“确认”');
+      })
+      .then(function () { btn.disabled = expired; btn.textContent = NEXT_LABEL[state.step] || '下一步'; });
   }
 
   // 存好了：Codex 不会自己接着做，请老板回 Codex 发一句话。给一句能一键复制的
@@ -417,23 +429,31 @@
     else fallback();
   }
 
-  // 交不上去（确认页服务已经关了）：选择不丢，给老板一段文字复制回 Codex
-  function showSendFail(text) {
+  // 交上去被拒（格式不对这类）：说清原因，页面还连着，改好再点
+  function showSendFail(msg) {
     var box = $('sendFail');
-    box.innerHTML = '<b>没交上去</b><p>这个页面和 Codex 断开了。你的选择都还在：点“复制”，回到 Codex 对话框里粘贴发出去，它照样接着搭。</p>' +
-      '<textarea readonly rows="5" aria-label="你的选择"></textarea><div><button type="button" class="btn sm pri" id="copyResult">复制</button></div>';
-    box.querySelector('textarea').value = text;
+    box.textContent = msg;
     box.hidden = false;
-    $('copyResult').addEventListener('click', function () { copyText(text, box.querySelector('textarea'), '复制好了，去 Codex 里粘贴'); });
-    $('copyResult').focus();
   }
 
-  // 页面开着时每分钟打个招呼，确认页服务就不会因为“没人用”自己关掉；连不上就提示
+  // 过期了（和 Codex 断开，或已经开了新的确认页）：不再给复制选择，旧页面的选择不能当新结果
+  function showExpired() {
+    expired = true;
+    $('offline').textContent = EXPIRED;
+    $('offline').hidden = false;
+    var box = $('sendFail');
+    box.textContent = EXPIRED;
+    box.hidden = false;
+    $('next').disabled = true;
+  }
+
+  // 页面开着时每分钟打个招呼，确认页服务就不会因为“没人用”自己关掉；连不上、或者服务已经换了一次启动，就是过期了
   function heartbeat() {
-    if (location.protocol === 'file:') return;
+    if (location.protocol === 'file:' || state.step >= 4) return;
     fetch('/api/health', { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(); $('offline').hidden = true; })
-      .catch(function () { if (state.step < 4) $('offline').hidden = false; });
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (h) { if (RUN && h && h.run_id && h.run_id !== RUN) throw new Error(); if (!expired) $('offline').hidden = true; })
+      .catch(function () { showExpired(); });
   }
   setInterval(heartbeat, 60 * 1000);
 

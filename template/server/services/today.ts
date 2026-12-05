@@ -50,7 +50,12 @@ export function followUps() {
   ]
   const waitingForMe = todos.filter((x) => x.client_id && x.status !== '等别人' && x.due && daysBetween(t, x.due) <= 3)
     .map((x) => ({ ...x, left: daysBetween(t, x.due!) })).sort((a, b) => a.left - b.left)
-  return { due, waitingOn, waitingForMe }
+  // 外测 B8：答应客户但没定日期的事，单列一组（没有截止日就进不了“今天要做”和“快到期”，容易忘）；先说的在前
+  const undatedPromises = all<{ id: string; client_id: string; client_name: string; text: string; to_whom: string | null; said_on: string }>(
+    `SELECT p.id, p.client_id, c.name AS client_name, p.text, p.to_whom, COALESCE(p.said_date, i.date, substr(p.created_at, 1, 10)) AS said_on
+     FROM client_promises p JOIN clients c ON c.id = p.client_id LEFT JOIN interactions i ON i.id = p.interaction_id
+     WHERE p.status = '待兑现' AND (p.due IS NULL OR p.due = '') ORDER BY said_on, p.created_at`)
+  return { due, waitingOn, waitingForMe, undatedPromises }
 }
 
 export function overview() {
@@ -115,7 +120,8 @@ export function overview() {
     headline: top && on.has('tasks') ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
     events, upcoming,
     todos: { today: todayTodos, week: weekTodos, open: todos.length },
-    follow: { due: fu.due.slice(0, 6), dueCount: fu.due.length, otherDueCount: fu.due.filter((c) => !shownKeyIds.has(c.id)).length, waitingOn: fu.waitingOn.slice(0, 5), waitingCount: fu.waitingOn.length },
+    follow: { due: fu.due.slice(0, 6), dueCount: fu.due.length, otherDueCount: fu.due.filter((c) => !shownKeyIds.has(c.id)).length, waitingOn: fu.waitingOn.slice(0, 5), waitingCount: fu.waitingOn.length,
+      undatedPromises: on.has('clients') ? fu.undatedPromises.slice(0, 5) : [], undatedCount: on.has('clients') ? fu.undatedPromises.length : 0 },
     risks_count: risks.length,
     risks: risks.slice(0, 5).map((p) => ({ id: p.id, name: p.name, client_name: p.client_name, risks: p.risks })),
     cash: { outstanding: cash.outstanding, overdue: cash.overdue, due_30: cash.due_30, month: cash.month, overdueList: overdueRecs.slice(0, 4), dueSoon: dueRecs.slice(0, 4), attentionCount: overdueRecs.length + dueRecs.length },

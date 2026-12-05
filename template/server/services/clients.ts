@@ -3,6 +3,7 @@ import { all, get, run, tx, uid, nowIso, logChange, params } from '../db.ts'
 import { clientInput, interactionInput, dealInput, type ClientInput } from '../../shared/schema.ts'
 import { type Actor, NotFound, BadRequest, today, daysBetween, setClause, onlyGiven } from './common.ts'
 import { syncFollowTodo } from '../modules/crm/follow.ts'
+import { clientContactSummaries } from './object-detail.ts'
 
 export type Client = {
   id: string; name: string; label: string | null; kind: string; stage: string
@@ -21,10 +22,13 @@ export function listClients() {
       (SELECT summary FROM interactions i WHERE i.client_id = c.id ORDER BY date DESC, created_at DESC LIMIT 1) AS last_summary
     FROM clients c ORDER BY c.kind, COALESCE(c.next_follow, '9999') ASC`)
   const t = today()
+  // 外测 B10：“上次联系”和详情同一套读法——知识库里的往来比工作台记的新就用它（只读，不回写数据库）
+  const contacts = clientContactSummaries(rows.map((r) => ({ id: String(r.id), name: String(r.name), kb_path: (r.kb_path as string | null) ?? null, last_contact: (r.last_contact as string | null) ?? null, last_summary: (r.last_summary as string | null) ?? null })))
   return rows.map((r) => {
     const c = decode(r)
+    const seen = contacts.get(c.id)
     const overdue = c.next_follow ? daysBetween(c.next_follow, t) : null
-    return { ...c, open_amount: Number(r.open_amount), open_deals: Number(r.open_deals), last_summary: r.last_summary as string | null, follow_overdue: overdue }
+    return { ...c, last_contact: seen?.last_contact ?? c.last_contact, open_amount: Number(r.open_amount), open_deals: Number(r.open_deals), last_summary: seen ? seen.last_summary : r.last_summary as string | null, follow_overdue: overdue }
   })
 }
 

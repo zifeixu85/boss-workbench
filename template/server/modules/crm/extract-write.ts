@@ -136,9 +136,9 @@ export function confirmExtraction(id: string, input: unknown, actor: Actor) {
     const promiseIds = d.promises.map((p) => {
       const pid = uid('pr')
       const decided = p.conflict && p.decision ? { decision: p.decision, note: p.decision_note ?? null, at: today() } : { decision: null, note: null, at: null }
-      run(`INSERT INTO client_promises (id, client_id, interaction_id, text, due, status, who, to_whom, conflict, source_file, decision, decision_note, decision_at, created_at)
-           VALUES (:id, :cid, :iid, :text, :due, '待兑现', :who, :to, :conflict, :src, :dec, :dnote, :dat, :at)`, {
-        id: pid, cid: c.id, iid, text: clean(tidy(p.text, y)), due: p.due ?? null, who: p.who, to: p.to_whom ?? null, conflict: p.conflict?.trim() || null, src: r.source_path,
+      run(`INSERT INTO client_promises (id, client_id, interaction_id, text, due, status, who, to_whom, conflict, source_file, decision, decision_note, decision_at, said_date, created_at)
+           VALUES (:id, :cid, :iid, :text, :due, '待兑现', :who, :to, :conflict, :src, :dec, :dnote, :dat, :said, :at)`, {
+        id: pid, cid: c.id, iid, said: d.date, text: clean(tidy(p.text, y)), due: p.due ?? null, who: p.who, to: p.to_whom ?? null, conflict: p.conflict?.trim() || null, src: r.source_path,
         dec: decided.decision, dnote: decided.note, dat: decided.at, at,
       })
       if (decided.decision) recordEdit(c.id, '答应的事', pid, '和判断规则对不上', decided.decision === '例外' ? '这次算例外' : '规则该改了', decided.note ?? '提取时定的', actor)

@@ -148,7 +148,7 @@ function Topic({ p }: { p: Piece }) {
 
 function Draft({ d }: { d: PieceDetail }) {
   const p = d.piece
-  const checks = useChecks(d.has_draft ? d.draft : null, p.scheduled_date)
+  const checks = useChecks(d.has_draft ? d.draft : null, p.scheduled_date, p.account)
   return (
     <>
       <RelatedNotes items={d.related} />

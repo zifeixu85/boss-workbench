@@ -24,6 +24,7 @@ import { backupDatabase, open } from './db.ts'
 import { today, addDays, dayOf } from './services/common.ts'
 import { now as clockNow } from './clock.ts'
 import { REMIND_HELP, isRemindCommand, runRemindCli } from './reminders/cli.ts'
+import { eventRemindText } from './reminders/settings.ts'
 import { JOBS_HELP, isJobCommand, runJobsCli } from './jobs/cli.ts'
 import { CALENDAR_HELP, isCalendarCommand, runCalendarCli } from './calendar/cli.ts'
 import { SERVER_MODULES } from './modules.gen.ts'
@@ -253,6 +254,7 @@ function main() {
         ...part('tasks', ['\n## 今天的日程', line(v.events as R[], (e) => `${String(e.start).slice(11) || '全天'} ${e.title}`),
           '\n## 今天要做（含已逾期和进行中）', line(v.todos.today as R[], (t) => `[${t.id}] ${t.title}（${t.status}，截止 ${t.due ?? '没写'}）`)]),
         ...part('clients', ['\n## 该联系了', line(v.follow.due as R[], (c) => `${c.name}（${c.label}）计划 ${c.next_follow}，${Number(c.overdue) > 0 ? `已过 ${c.overdue} 天` : '快到了'}`)]),
+        ...part('clients', v.follow.undatedCount ? [`\n## 没定日期的承诺（${v.follow.undatedCount} 件）`, line(v.follow.undatedPromises as R[], (p) => `${p.client_name}：答应${p.to_whom ? ` ${p.to_whom}` : ''}“${p.text}”（${p.said_on} 说的，还没定哪天）`)] : []),
         ...part('projects', ['\n## 有风险的项目', line(v.risks as R[], (p) => `${p.name}：${(p.risks as { text: string }[]).map((r) => r.text).join('；')}`)]),
         ...part('clients', [`\n## 钱：应收 ${v.cash.outstanding} 万，其中逾期 ${v.cash.overdue.amount} 万（${v.cash.overdue.count} 笔）`])].filter((x) => x !== '').join('\n'))
     }
@@ -341,7 +343,9 @@ function main() {
     }
     case 'event-add': {
       const e = schedule.createEvent({ title: a1, start: o.start, end: o.end, kind: o.kind, location: o.location, client_id: clientId(o.client), all_day: !String(o.start ?? '').includes('T') }, ACTOR) as R
-      return print(e, `已新增日程 ${String(e.start).replace('T', ' ')} ${e.title}`)
+      // 外测 B9：回执里说清提醒开没开、到时候会不会弹
+      const remind = eventRemindText(!!e.all_day)
+      return print({ ...e, remind }, `${e.existed ? '这条日程已经有了，没有重复建' : '已新增日程'} ${String(e.start).replace('T', ' ')} ${e.title}（${String(e.id)}）\n${remind}`)
     }
     case 'collect': {
       const r = money.collect({ receivable_id: a1, amount: Number(a2), date: o.date ?? today() }, ACTOR)

@@ -622,6 +622,29 @@ async function readTodos(ctx) {
   }
 }
 
+/**
+ * 事项表（外测 B5）：“全局/当前事项.md”这类只做导航的清单，一行一件在办的事（列表项或表格行；打了 [x]、[-] 的不算）。
+ * 有它就说明老板有在推的事，确认页默认勾上“待办与日程”。只读找到的第一份
+ */
+async function readItems(ctx) {
+  const about = ctx.result.positions?.['关于我']
+  const places = [...new Set([about && `${about}/当前事项.md`, '全局/当前事项.md', '当前事项.md', about && `${about}/近期事项.md`].filter(Boolean))]
+  for (const rel of places) {
+    if (inZone(rel, [...ctx.zones.noread, ...ctx.zones.readonly, ...ctx.zones.raw]) || isTemplatePath(rel, ctx.zones.templates)) continue
+    let body
+    try { body = lines(await head(join(ctx.root, rel), 64000)) } catch { continue }
+    const rows = body.map((l) => l.trim()).filter((l) =>
+      (/^[-*]\s+\S/.test(l) && !/^[-*]\s*\[[xX-]\]/.test(l)) ||
+      (/^\|.*\|$/.test(l) && !/^\|[\s:|-]+\|$/.test(l)))
+    // 表格的第一行是表头，不算一件事
+    const tableHead = body.findIndex((l) => /^\s*\|.*\|\s*$/.test(l))
+    const count = rows.length - (tableHead >= 0 && /^\s*\|[\s:|-]+\|\s*$/.test(body[tableHead + 1] || '') ? 1 : 0)
+    if (count <= 0) continue
+    Object.assign(ctx.result.items, { files: [rel], count, samples: rows.filter((l) => !/^\|/.test(l)).slice(0, 5).map((l) => l.replace(/^[-*]\s*(\[.\]\s*)?/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, '$2')) })
+    return
+  }
+}
+
 const EVENT_HEAD = /^#{2,3}\s*(未来七天日程|近期日程|日程)\s*([（(].*[）)])?\s*$/
 // 日期后面可以跟时间（15:00、15：00、9:00），时间可以是一段（15:00-16:00，只取开始），时间和事项之间可以没有空格
 const EVENT_LINE = /^[-*]\s*(\d{4}-\d{2}-\d{2})(?:\s*(\d{1,2})[:：](\d{2})(?:\s*[-~～—–至到]\s*\d{1,2}[:：]\d{2})?)?\s*(.+)$/
@@ -847,6 +870,7 @@ function emptyResult(root) {
     kb: true, root, entry: null, build: null, short_context: false, entry_excerpt: '', legacy_map: false, legacy_ignored: false, format: null, sample: false, demo_date: null, sample_from: null, editor: 'plain', warnings: [],
     files: 0, truncated: false, layers: [], growth_modules: [], folder_guides: [], by_type: {},
     customers: [], creators: [], projects: [], todos: { files: [], open: 0, doing: 0, samples: [] },
+    items: { files: [], count: 0, samples: [] },
     events: { files: [], items: [], skipped: [] },
     works: { index: null, rows: 0, cards: 0 }, inbox: [], findings: [], unconfirmed: 0, privacy: {},
     unrecognized_files: [], skipped: { readonly_files: 0, raw_files: 0, template_files: 0, noread_folders: 0 },
@@ -908,6 +932,7 @@ export async function scanKnowledgeBase(rootArg, { max = 3000 } = {}) {
   // 3. 待办、必读文件、作品索引 .csv、客户层和项目层的对账、老板的别名
   await readProfiles(ctx)
   await readTodos(ctx)
+  await readItems(ctx)
   await readWorkCsv(ctx)
   if (registered) await readRegisteredObjects(ctx)
   else await mapLayers(ctx)

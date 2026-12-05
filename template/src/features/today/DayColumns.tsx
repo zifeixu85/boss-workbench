@@ -75,6 +75,15 @@ export function SideColumn({ o }: { o: Overview }) {
           </div>
         ))}
         {!others.length && <Empty icon={Users} title="没有别的要联系的人" hint="客户上写了“下次跟进”的日子，到了会排在这里" />}
+        {!!o.follow.undatedPromises?.length && <>
+          <div className="mt-2 border-t px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">没定日期的承诺{o.follow.undatedCount && o.follow.undatedCount > o.follow.undatedPromises.length ? `（共 ${o.follow.undatedCount} 件）` : ''}</div>
+          {o.follow.undatedPromises.map((p) => (
+            <button key={p.id} className="flex w-full min-w-0 flex-col rounded-lg px-3 py-1.5 text-left hover:bg-muted/60" onClick={() => ov.openDetail('client', p.client_id)}>
+              <span className="min-w-0 truncate text-sm">{p.client_name} · {p.text}</span>
+              <span className="truncate text-xs text-muted-foreground">答应{p.to_whom ? ` ${p.to_whom}` : ''}，{p.said_on} 说的，还没定哪天</span>
+            </button>
+          ))}
+        </>}
       </Panel>}
 
       {has('clients') && <Panel footer={<PanelMore to="/clients/receivables" total={o.cash.attentionCount} shown={6} unit="笔" />} title="钱" desc={`应收 ${wan(o.cash.outstanding)}，其中逾期 ${wan(o.cash.overdue.amount)}`} action={<GoLink to="/clients/receivables">应收款</GoLink>} className={CARD} bodyClass={BODY}>

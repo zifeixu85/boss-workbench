@@ -8,7 +8,7 @@
 //   "steps": [
 //     { "do": "log", "client": "云杉物流", "text": "王总要两套年会礼盒报价", "date": "2026-10-28", "channel": "电话", "step": "10/30 前发方案", "next": "2026-11-04" },
 //     { "do": "todo", "title": "做两套报价方案", "owner": "小周", "due": "2026-10-30", "client": "云杉物流" },
-//     { "do": "promise", "client": "云杉物流", "text": "10/30 前发两套方案", "to": "王总", "due": "2026-10-30" },
+//     { "do": "promise", "client": "云杉物流", "text": "10/30 前发两套方案", "to": "王总", "due": "2026-10-30" },   ← 自动挂到同一批里这位客户的往来上；说的日期用那次往来的日期（也可写 "said": "2026-10-28"）
 //     { "do": "stage", "client": "云杉物流", "stage": "方案中", "reason": "王总要两套方案" },
 //     { "do": "follow", "client": "云杉物流", "date": "2026-11-04", "step": "问预算定了没" },
 //     { "do": "project", "project": "年底企业团购", "next_step": "等云杉定预算", "waiting_on": "云杉财务" },
@@ -17,7 +17,7 @@
 //     { "do": "inbox-done", "id": "n_xxx", "result": "已拆进云杉物流的往来、待办" }
 //   ]
 // }
-import { tx } from '../db.ts'
+import { get, tx } from '../db.ts'
 import { type Actor, BadRequest } from './common.ts'
 import { findClient, logInteraction } from './clients.ts'
 import { createEvent, createTodo, updateTodo } from './schedule.ts'
@@ -26,6 +26,8 @@ import { doneInbox } from './today.ts'
 import { addPromise, applyFollow, changeStage } from '../modules/crm/actions.ts'
 
 type Step = Record<string, unknown> & { do?: string }
+/** 同一批写入里记下的往来：客户编号 → 这次往来的编号和日期（承诺挂上去） */
+type Batch = { talks: Map<string, { id: string; date: string }> }
 export type ApplyResult = { done: boolean; steps: { n: number; do: string; text: string }[] }
 
 const STEP_KINDS = ['log', 'todo', 'todo-set', 'promise', 'stage', 'follow', 'project', 'milestone', 'event', 'inbox-done'] as const
@@ -44,11 +46,13 @@ const need = <T>(v: T | undefined, what: string): T => {
 }
 
 /** 做一步，返回一句人话 */
-function runStep(s: Step, material: string | undefined, actor: Actor): string {
+function runStep(s: Step, material: string | undefined, actor: Actor, batch: Batch = { talks: new Map() }): string {
   switch (s.do) {
     case 'log': {
       const c = need(clientOf(s), '客户（client）')
-      logInteraction({ client_id: c.id, date: s.date, channel: s.channel ?? '微信', summary: s.text, next_step: s.step, next_follow: s.next }, actor)
+      const r = logInteraction({ client_id: c.id, date: s.date, channel: s.channel ?? '微信', summary: s.text, next_step: s.step, next_follow: s.next }, actor)
+      const saved = get<{ date: string }>('SELECT date FROM interactions WHERE id = :id', { id: r.id })
+      batch.talks.set(c.id, { id: r.id, date: saved?.date ?? String(s.date ?? '') })
       return `${c.name} 往来记录：${String(s.text ?? '').slice(0, 40)}`
     }
     case 'todo': {
@@ -64,7 +68,8 @@ function runStep(s: Step, material: string | undefined, actor: Actor): string {
     }
     case 'promise': {
       const c = need(clientOf(s), '客户（client）')
-      addPromise({ client_id: c.id, text: s.text, due: s.due, who: s.who, to_whom: s.to }, actor)
+      const talk = batch.talks.get(c.id)
+      addPromise({ client_id: c.id, text: s.text, due: s.due, who: s.who, to_whom: s.to, interaction_id: str(s.interaction) ?? talk?.id, said_on: str(s.said) ?? talk?.date }, actor)
       return `${c.name} 答应的事：${String(s.text ?? '')}`
     }
     case 'stage': {
@@ -91,9 +96,9 @@ function runStep(s: Step, material: string | undefined, actor: Actor): string {
     case 'event': {
       const c = clientOf(s)
       const p = projectOf(s)
-      createEvent({ title: s.title, start: s.start, end: s.end, kind: s.kind, location: s.location, client_id: c?.id, project_id: p?.id,
-        all_day: !String(s.start ?? '').includes('T') }, actor)
-      return `日程 ${String(s.start ?? '').replace('T', ' ')} ${String(s.title ?? '')}`
+      const e = createEvent({ title: s.title, start: s.start, end: s.end, kind: s.kind, location: s.location, client_id: c?.id, project_id: p?.id,
+        all_day: !String(s.start ?? '').includes('T') }, actor) as { existed?: boolean }
+      return `日程 ${String(s.start ?? '').replace('T', ' ')} ${String(s.title ?? '')}${e.existed ? '（已经有了，没有重复建）' : ''}`
     }
     case 'inbox-done': {
       doneInbox(need(str(s.id), '收件箱编号（id）'), need(str(s.result), '处理结果（result）'), actor)
@@ -119,10 +124,11 @@ export function applyPlan(plan: unknown, opts: { yes: boolean; actor: Actor }): 
   const material = str(p.material)
   const out: ApplyResult['steps'] = []
   try {
+    const batch: Batch = { talks: new Map() }
     tx(() => {
       (p.steps as Step[]).forEach((s, i) => {
         try {
-          out.push({ n: i + 1, do: String(s.do), text: runStep(s, material, opts.actor) })
+          out.push({ n: i + 1, do: String(s.do), text: runStep(s, material, opts.actor, batch) })
         } catch (err) {
           throw new BadRequest(`第 ${i + 1} 步（${String(s.do)}）没办成：${plain(err)}。整张清单都没写入`)
         }

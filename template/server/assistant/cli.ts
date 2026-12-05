@@ -56,6 +56,7 @@ export async function currentInput(): Promise<CapabilityInput & { owner: string;
     objectDetails: detailLayouts(),
     nav, modules: SERVER_MODULES, enabled: modules.enabled(), owner: s.owner, business: s.business,
     moduleNames: Object.fromEntries(MODULES.map((m) => [m.id, m.name])),
+    aliases: Object.fromEntries(dynamic.filter((n) => n.replaces).map((n) => [n.replaces!, n.key])),
   }
 }
 

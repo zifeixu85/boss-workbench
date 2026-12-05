@@ -2,7 +2,7 @@
 // 有问题的项放上面、展开写哪里有、建议怎么改；都过了就一行，点开看全部。下面是 Codex 写稿时自己核过的（之后有人改过就写清楚）。
 import { useState } from 'react'
 import { ChevronDown, CircleAlert, CircleCheck, OctagonAlert, TriangleAlert } from 'lucide-react'
-import type { CheckItem, CheckResult } from '@shared/xhs-check'
+import { verdictText, type CheckItem, type CheckResult } from '@shared/xhs-check'
 import { cn } from '@/lib/utils'
 import { useDocParam } from './KbDoc'
 import { ExampleTag } from './badges'
@@ -19,7 +19,7 @@ function Row({ i, checklist = false }: { i: CheckItem; checklist?: boolean }) {
   const tips = [...new Set((i.hits ?? []).filter((h) => h.suggest).map((h) => h.suggest!))]
   return (
     <li className={cn('grid grid-cols-[18px_minmax(0,1fr)] gap-x-2.5 px-3 py-2', i.level === 'block' && 'bg-danger-soft/60', i.level === 'warn' && 'bg-warn-soft/50')}>
-      <span className="mt-0.5">{checklist ? (i.level === 'ok' ? <CircleCheck className="size-5 rounded-full bg-ok-soft text-ok" aria-label="通过" /> : <CircleAlert className={cn("size-5 rounded-full", i.level === 'block' ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn")} aria-label="提醒" />) : ICON[i.level]}</span>
+      <span className="mt-0.5">{checklist ? (i.level === 'ok' && !i.unverified ? <CircleCheck className="size-5 rounded-full bg-ok-soft text-ok" aria-label="通过" /> : <CircleAlert className={cn("size-5 rounded-full", i.level === 'block' ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn")} aria-label="提醒" />) : ICON[i.level]}</span>
       <div className="min-w-0">
         <div className={checklist ? "grid gap-1" : "flex flex-wrap items-baseline gap-x-2"}>
           <span className={cn('num text-[13px] font-medium', i.level === 'block' && 'text-danger', i.level === 'warn' && 'text-warn')}>{i.label}</span>
@@ -31,8 +31,9 @@ function Row({ i, checklist = false }: { i: CheckItem; checklist?: boolean }) {
   )
 }
 
+/** 整体结论：规则和服务端同一份（有没核验的项不说“能发”） */
 export function verdictOf(c: CheckResult) {
-  return c.blocks ? `先改 ${c.blocks} 处再发` : c.warns ? `能发，${c.warns} 项提醒看一眼` : `${c.items.length} 项都过了`
+  return verdictText(c)
 }
 
 export function ChecksPanel({ checks, ai, dirty, checklist = false }: { checklist?: boolean; checks: CheckResult | null; ai?: AiCheck | null; dirty?: boolean }) {

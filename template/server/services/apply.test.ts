@@ -93,3 +93,47 @@ test('模块开关：整组设、打开、收起，关依赖要先关用它的',
   modules.setModules('all', 'Codex')
   assert.equal(modules.list().all_on, true)
 })
+
+test('外测 B10：同一批写入里的承诺挂到这次电话上，说的日期用电话那天（不是写进工作台那天）；单独加的承诺说的日期留空，显示退回往来或创建日', async () => {
+  const { profile } = await import('../modules/crm/service.ts')
+  const { addPromise } = await import('../modules/crm/actions.ts')
+  const c = clients.createClient({ name: '哆啦铜锣烧铺', stage: '需求确认' }, '网页')
+  applyPlan({ steps: [
+    { do: 'log', client: '哆啦铜锣烧铺', text: '大雄问年会要 50 盒铜锣烧', date: '2030-12-09', channel: '电话' },
+    { do: 'promise', client: '哆啦铜锣烧铺', text: '周五前给两档报价', to: '大雄' },
+  ] }, { yes: true, actor: 'Codex' })
+  const talk = get<{ id: string }>("SELECT id FROM interactions WHERE client_id = :id AND date = '2030-12-09'", { id: c.id })!
+  const p = get<{ interaction_id: string | null; said_date: string | null }>("SELECT interaction_id, said_date FROM client_promises WHERE client_id = :id AND text = '周五前给两档报价'", { id: c.id })!
+  assert.equal(p.interaction_id, talk.id, '承诺带上这次电话的编号')
+  assert.equal(p.said_date, '2030-12-09', '说的日期是电话那天')
+  const shown = (profile(c.id).promises as unknown as { text: string; said_on: string }[]).find((x) => x.text === '周五前给两档报价')!
+  assert.equal(shown.said_on, '2030-12-09')
+  // 写清了说的日期就用写的
+  applyPlan({ steps: [{ do: 'promise', client: '哆啦铜锣烧铺', text: '下周补一张试吃券', said: '2030-12-08' }] }, { yes: true, actor: 'Codex' })
+  assert.equal(get<{ said_date: string }>("SELECT said_date FROM client_promises WHERE text = '下周补一张试吃券'")!.said_date, '2030-12-08')
+  // 旧数据 / 手动加、没写日期：said_date 为空，显示退回创建日
+  const loose = addPromise({ client_id: c.id, text: '记得问口味' }, '网页') as { id: string; said_date: string | null; created_at: string }
+  assert.equal(loose.said_date, null)
+  assert.equal((profile(c.id).promises as unknown as { id: string; said_on: string }[]).find((x) => x.id === loose.id)!.said_on, loose.created_at.slice(0, 10))
+  // 挂到别的客户的往来上：不收
+  const other = clients.createClient({ name: '静香烘焙', stage: '需求确认' }, '网页')
+  assert.throws(() => addPromise({ client_id: other.id, text: '挂错了', interaction_id: talk.id }, '网页'), /不是静香烘焙的/)
+})
+
+test('外测 B9：同名同时间的日程不重复建，回原来那条；回执说清提醒开没开', async () => {
+  const { eventRemindText } = await import('../reminders/settings.ts')
+  const { run } = await import('../db.ts')
+  const a = schedule.createEvent({ title: '和大雄试吃铜锣烧', start: '2030-12-10T15:00' }, 'Codex') as { id: string; existed?: boolean }
+  const b = schedule.createEvent({ title: '和大雄试吃铜锣烧', start: '2030-12-10T15:00' }, 'Codex') as { id: string; existed?: boolean }
+  assert.equal(b.id, a.id)
+  assert.equal(b.existed, true)
+  assert.equal(count("SELECT COUNT(*) AS n FROM events WHERE title = '和大雄试吃铜锣烧'"), 1)
+  assert.notEqual((schedule.createEvent({ title: '和大雄试吃铜锣烧', start: '2030-12-11T15:00' }, 'Codex') as { id: string }).id, a.id, '换了时间是另一条')
+  const r = applyPlan({ steps: [{ do: 'event', title: '和大雄试吃铜锣烧', start: '2030-12-10T15:00' }] }, { yes: true, actor: 'Codex' })
+  assert.match(r.steps[0].text, /已经有了，没有重复建/)
+  run("INSERT INTO settings (key, value) VALUES ('remind_on', '0') ON CONFLICT(key) DO UPDATE SET value = '0'")
+  assert.match(eventRemindText(false), /提醒现在关着：到时候不会弹提醒.*说“打开提醒”/)
+  run("UPDATE settings SET value = '1' WHERE key = 'remind_on'")
+  assert.match(eventRemindText(false), /提醒开着：开始前 15 分钟会弹一条提醒/)
+  assert.match(eventRemindText(true), /全天的日程不单独弹/)
+})

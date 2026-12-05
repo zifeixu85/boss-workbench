@@ -7,12 +7,27 @@ export type CheckDraft = { title: string; titles: string[]; cover_text: string; 
 export type CheckRule = {
   word: string; category: string; level: 'warn' | 'block'; suggest?: string; until?: string; pattern?: string
   blockIn?: Place[]; replace?: string; relative?: boolean
+  /** 只对这个账号的稿子查（账号文件里“内部用词”配的词）；不写就对所有稿子查 */
+  account?: string
 }
 export type Place = '标题' | '封面' | '图片' | '正文' | '话题'
 export type CheckHit = { word: string; where: string; category: string; suggest?: string; level?: 'warn' | 'block' }
-export type CheckItem = { key: string; label: string; level: 'ok' | 'warn' | 'block'; detail: string; hits?: CheckHit[] }
+/** unverified：这一项没法核验（比如客户名单是空的），不能算“通过”，整体结论也不能说“能发” */
+export type CheckItem = { key: string; label: string; level: 'ok' | 'warn' | 'block'; detail: string; hits?: CheckHit[]; unverified?: boolean }
 export type CheckSource = { label: string; path?: string; count: number; note?: string }
-export type CheckResult = { items: CheckItem[]; blocks: number; warns: number; sources: CheckSource[]; on: string }
+export type CheckResult = { items: CheckItem[]; blocks: number; warns: number; unverified: number; sources: CheckSource[]; on: string }
+
+/** 客户名字、按账号配的内部用词的类别名（词表在服务端现读） */
+export const CLIENT_CATEGORY = '客户名字'
+export const INTERNAL_CATEGORY = '内部用词'
+
+/** 整体结论：有要改的先改；有没核验的项不能说“能发” */
+export function verdictText(c: Pick<CheckResult, 'blocks' | 'warns' | 'items'> & { unverified?: number }) {
+  const unverified = c.unverified ?? c.items.filter((i) => i.unverified).length
+  if (c.blocks) return `先改 ${c.blocks} 处再发`
+  if (unverified) return `还不能说能发：${unverified} 项没核验，自己看一遍`
+  return c.warns ? `能发，${c.warns} 项提醒看一眼` : `${c.items.length} 项都过了`
+}
 
 /** 字数：中文一个字算 1，英文字母和数字也算 1，空白不算（近似小红书后台） */
 export const charCount = (s: string) => Array.from(s.replace(/[\s｜|]/g, '')).length
@@ -23,9 +38,14 @@ const AI_TONE: [RegExp, string][] = [
   [/让我们一起/, '让我们一起'], [/(首先|第一)[，,][\s\S]{2,40}(其次|第二)[，,][\s\S]{2,40}(最后|第三)[，,]/, '首先……其次……最后'],
 ]
 const BACKEND: [RegExp, string][] = [
-  [/[\w一-龥-]+\/[\w一-龥-]+\.md|\.md\b/, '文件路径'], [/知识库/, '知识库'], [/skill/i, 'Skill'], [/工作台/, '工作台'],
-  [/(?<![A-Za-z])AI(?![A-Za-z])/, 'AI'], [/codex/i, 'Codex'], [/\[K-\d+\]|参考了[:：]/, '出处编号'],
+  [/[\w一-龥-]+\/[\w一-龥-]+\.md|\.md\b/, '文件路径'], [/skill/i, 'Skill'], [/工作台/, '工作台'],
+  [/codex/i, 'Codex'], [/\[K-\d+\]|参考了[:：]/, '出处编号'],
 ]
+// “AI”“知识库”这类词要不要拦因账号而异（讲 AI 的账号天天说），不写死：在账号文件开头“内部用词”里配，服务端读成 INTERNAL_CATEGORY 的词；没配不拦
+
+/** 按词找：英文词前后不接字母（“AI”不算“PAID”里的），中文照原样找 */
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const wordRe = (w: string) => new RegExp(/^[A-Za-z0-9]/.test(w) ? `(?<![A-Za-z])${esc(w)}(?![A-Za-z])` : esc(w), /^[A-Za-z]/.test(w) ? 'i' : '')
 
 type Part = { where: string; place: Place; text: string }
 function parts(d: CheckDraft): Part[] {
@@ -63,8 +83,10 @@ export function datePattern(until: string, on: string) {
 }
 
 /** 查一篇稿子。on：打算哪天发（没排期按今天）；新品上线那天起可以说名字和日子 */
-export function runChecks(d: CheckDraft, rules: CheckRule[], sources: CheckSource[], on: string): CheckResult {
+export function runChecks(d: CheckDraft, rules: CheckRule[], sources: CheckSource[], on: string, account?: string | null): CheckResult {
   const ps = parts(d)
+  // 别的账号配的内部用词不查这一篇
+  rules = rules.filter((r) => !r.account || r.account === account)
   const items: CheckItem[] = []
   const t = charCount(d.title), b = charCount(d.body), n = d.tags.length, pages = d.pages.length, ct = charCount(d.cover_text)
 
@@ -99,8 +121,12 @@ export function runChecks(d: CheckDraft, rules: CheckRule[], sources: CheckSourc
     const words = [...new Set(hits.map((h) => `“${h.word}”`))].join('、')
     items.push({ key, label, level, detail: level === 'ok' ? okText : `${words} 出现在${[...new Set(hits.map((h) => h.where))].join('、')}`, hits })
   }
-  summarize('voice', '不能说的话', '没有功效词、极限词，没贬低别家', hitsBy((r) => !['企业客户名字', '新品名字', '新品上线日'].includes(r.category)))
-  summarize('client', '客户名字', '没有提到任何一家企业客户', hitsBy((r) => r.category === '企业客户名字'))
+  summarize('voice', '不能说的话', '没有功效词、极限词，没贬低别家', hitsBy((r) => ![CLIENT_CATEGORY, INTERNAL_CATEGORY, '新品名字', '新品上线日'].includes(r.category)))
+  const clientHits = hitsBy((r) => r.category === CLIENT_CATEGORY)
+  if (!rules.some((r) => r.category === CLIENT_CATEGORY)) {
+    // 客户名单是空的：查不了，不能显示“通过”
+    items.push({ key: 'client', label: '客户名字', level: 'warn', unverified: true, detail: '没核验（客户名单是空的，请自己看一遍）', hits: [] })
+  } else summarize('client', '客户名字', '没有提到任何一位登记的客户', clientHits)
 
   const launchRules = rules.filter((r) => r.category === '新品名字' || r.category === '新品上线日')
   const open = launchRules.length > 0 && launchRules.every((r) => r.until && on >= r.until)
@@ -114,9 +140,11 @@ export function runChecks(d: CheckDraft, rules: CheckRule[], sources: CheckSourc
   items.push({ key: 'tone', label: 'AI 腔', level: tone.length ? 'warn' : 'ok', detail: tone.length ? `${[...new Set(tone.map((h) => `“${h.word}”`))].join('、')}：换成同事聊天的说法` : '没有模板化句式', hits: tone })
 
   const back: CheckHit[] = []
-  for (const p of ps) for (const [re, word] of BACKEND) if (re.test(p.text)) back.push({ word, where: p.where, category: '内部用词' })
+  for (const p of ps) for (const [re, word] of BACKEND) if (re.test(p.text)) back.push({ word, where: p.where, category: INTERNAL_CATEGORY })
+  const own = rules.filter((r) => r.category === INTERNAL_CATEGORY)
+  for (const p of ps) for (const r of own) if (wordRe(r.word).test(p.text)) back.push({ word: r.word, where: p.where, category: INTERNAL_CATEGORY, suggest: r.suggest })
   const todo = ps.filter((p) => /【待补/.test(p.text)).map((p) => ({ word: '【待补】', where: p.where, category: '还没补完' }))
-  items.push({ key: 'backend', label: '内部用词', level: back.length ? 'block' : todo.length ? 'warn' : 'ok', detail: back.length ? `${[...new Set(back.map((h) => h.word))].join('、')}：发出去的稿子里不出现这些` : todo.length ? `还有 ${todo.length} 处【待补】没填` : '没有文件路径、编号、“AI”“工作台”这类内部用词', hits: [...back, ...todo] })
+  items.push({ key: 'backend', label: '内部用词', level: back.length ? 'block' : todo.length ? 'warn' : 'ok', detail: back.length ? `${[...new Set(back.map((h) => h.word))].join('、')}：发出去的稿子里不出现这些` : todo.length ? `还有 ${todo.length} 处【待补】没填` : own.length ? `没有文件路径、编号，也没有账号设的${own.map((r) => `“${r.word}”`).join('')}` : '没有文件路径、编号、“工作台”这类内部用词', hits: [...back, ...todo] })
 
-  return { items, blocks: items.filter((i) => i.level === 'block').length, warns: items.filter((i) => i.level === 'warn').length, sources, on }
+  return { items, blocks: items.filter((i) => i.level === 'block').length, warns: items.filter((i) => i.level === 'warn').length, unverified: items.filter((i) => i.unverified).length, sources, on }
 }

@@ -23,9 +23,9 @@ function Field({ label, count, max, hint, summary, children }: { label: string; 
   )
 }
 
-export function DraftEditor({ draft, onChange, readOnly, hasDraft, publishOn, ai, dirty }: { draft: Draft; onChange: (p: Partial<Draft>) => void; readOnly: boolean; hasDraft: boolean; publishOn?: string | null; ai?: AiCheck | null; dirty?: boolean }) {
+export function DraftEditor({ draft, onChange, readOnly, hasDraft, publishOn, account, ai, dirty }: { draft: Draft; onChange: (p: Partial<Draft>) => void; readOnly: boolean; hasDraft: boolean; publishOn?: string | null; account?: string | null; ai?: AiCheck | null; dirty?: boolean }) {
   const [tag, setTag] = useState('')
-  const checks = useChecks(hasDraft ? draft : null, publishOn)
+  const checks = useChecks(hasDraft ? draft : null, publishOn, account)
   if (!hasDraft) {
     return (
       <div className="grid place-items-center px-8 py-16 text-center">

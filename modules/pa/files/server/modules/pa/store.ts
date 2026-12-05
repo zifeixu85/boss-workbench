@@ -3,6 +3,7 @@ import { demoNow } from './demo-fixture.ts'
 // 进展：数据库里的对话元信息 + 用户点过的标记 → 带状态、带归类的清单。状态和归类每次现算（知识库、时间都会变）。
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
+import { belongsHere } from './scope.ts'
 import { all, get, run, logChange, nowIso, ROOT } from '../../db.ts'
 import { BadRequest, NotFound, type Actor } from '../../services/common.ts'
 import { allObjects } from './kb.ts'
@@ -71,8 +72,9 @@ const SELECT = `SELECT s.*, m.read_at, m.status AS m_status, m.status_at, m.obje
 let memo = new Map<string, { at: number; list: SessionView[] }>()
 export const clearSessionCache = () => { memo = new Map() }
 
-export function listSessions(opts: { days?: number; all?: boolean } = {}): SessionView[] {
-  const key = `${opts.days ?? 30}|${opts.all ? 1 : 0}`
+/** scoped：只要这个工作台的对话（驾驶舱的卡、今日摘要用）；进展页不加，未归类的对话还要能手动指 */
+export function listSessions(opts: { days?: number; all?: boolean; scoped?: boolean } = {}): SessionView[] {
+  const key = `${opts.days ?? 30}|${opts.all ? 1 : 0}|${opts.scoped ? 1 : 0}`
   const hit = memo.get(key)
   if (hit && Date.now() - hit.at < 3000) return hit.list
   const since = new Date(now() - (opts.days ?? 30) * 864e5).toISOString()
@@ -81,7 +83,7 @@ export function listSessions(opts: { days?: number; all?: boolean } = {}): Sessi
   for (const r of all<{ session_id: string; path: string }>("SELECT session_id, path FROM pa_outputs WHERE session_id IS NOT NULL AND action <> '修改' AND kind <> '代码'")) if (!isContentDraftFile(r.path)) counts.set(r.session_id, (counts.get(r.session_id) ?? 0) + 1)
   // 对象清单取一次（它每次都要核对一遍知识库文件的修改时间，原来每个对话取一次）
   const objects = allObjects()
-  const list = rows.map((r) => view(r, counts.get(r.id) ?? 0, objects))
+  const list = rows.map((r) => view(r, counts.get(r.id) ?? 0, objects)).filter((s) => !opts.scoped || belongsHere(s, ROOT))
   memo.set(key, { at: Date.now(), list })
   return list
 }

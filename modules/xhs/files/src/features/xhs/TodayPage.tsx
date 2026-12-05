@@ -89,7 +89,7 @@ function MainPiece({ m, next }: { m: PieceDetail; next: Next[] }) {
   const p = m.piece
   const sheet = usePieceParam()
   const [pub, setPub] = useState(false)
-  const checks = useChecks(m.has_draft ? m.draft : null, p.scheduled_date)
+  const checks = useChecks(m.has_draft ? m.draft : null, p.scheduled_date, p.account)
   const { owner } = useIdentity()
   const patch = usePatchPiece(`记下了：${owner}看过了`)
   const last = m.versions[0]

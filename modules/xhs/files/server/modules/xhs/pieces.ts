@@ -80,7 +80,7 @@ const CHECKED: Status[] = ['已选', '写稿中', '待发布']
 function shape(r: PieceJoined) {
   const d = r.vdata ? normalizeDraft(parseJson(r.vdata, {}), undefined, r.pillar_id) : null
   const { vdata: _v, ...rest } = r
-  const check = d && CHECKED.includes(r.status) ? checkDraft(d, r.scheduled_date) : null
+  const check = d && CHECKED.includes(r.status) ? checkDraft(d, r.scheduled_date, r.account) : null
   return {
     ...rest,
     start: parseJson<Record<string, string> | null>(r.start, null),
@@ -141,7 +141,7 @@ export function pieceDetail(id: string) {
   const vs = versions(id)
   return {
     piece: p, draft, version: cur?.version ?? 0, has_draft: !!cur,
-    checks: cur ? checkDraft(draft, publishOn) : null,
+    checks: cur ? checkDraft(draft, publishOn, p.account) : null,
     ai_check: aiCheck(vs),
     versions: vs.map(({ data, ...v }) => ({ ...v, title: data.title, body_len: charCount(data.body) })),
     comments: p.note_id ? topComments(p.note_id) : [],

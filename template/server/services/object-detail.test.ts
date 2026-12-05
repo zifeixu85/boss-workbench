@@ -147,3 +147,14 @@ test('对象详情的日程不被旧 LIMIT 截断，过去/完成的数据仍可
     assert.equal(d.events.filter((e) => e.date.startsWith('2099')).length, 25)
   }
 })
+
+test('外测 B10：基础版客户列表（/clients 用的 listClients）的“上次联系”和详情同一套读法，读知识库里的往来；AI 工作对话不算', async () => {
+  const { listClients } = await import('./clients.ts')
+  put('客户/哆啦铜锣烧铺.md', '---\n类型: 客户\n名称: 哆啦铜锣烧铺\n---\n## 往来记录\n- 2026-12-09｜电话｜大雄要 50 盒年会铜锣烧\n')
+  const c = createClient({ name: '哆啦铜锣烧铺' }, 'Codex')
+  const row = listClients().find((r) => r.id === c.id)!
+  assert.equal(row.last_contact, '2026-12-09', '列表不再是空的')
+  assert.equal(row.last_summary, '大雄要 50 盒年会铜锣烧')
+  assert.equal(unifiedObject({ kind: 'client', id: c.id }).core?.lastContact, row.last_contact, '和详情一致')
+  assert.equal(db.get<{ last_contact: string | null }>('SELECT last_contact FROM clients WHERE id=:id', { id: c.id })!.last_contact, null, '只读，不回写数据库')
+})

@@ -24,7 +24,7 @@ export function PreviewOverlay({ draft, piece, ai, dirty, onClose }: { draft: Dr
   const view: View = !wide && picked === '手机' ? '笔记页' : picked
   const desk = wide && view === '笔记页'
   const [checksOpen, setChecksOpen] = useState(false)
-  const checks = useChecks(draft, piece.scheduled_date)
+  const checks = useChecks(draft, piece.scheduled_date, piece.account)
   const box = useRef<HTMLDivElement>(null)
   // Esc 先收起检查面板，再按一次才关预览
   const checksRef = useRef(checksOpen)

@@ -183,3 +183,14 @@ test('对象能力列出每类页签；核心和模块对象都能直达页签�
   assert.match(resolveOpen({target:{kind:'project',id:'p_1',tab:'timeline'}}, input).path, /tab=timeline/)
   assert.throws(() => resolveOpen({target:{kind:'pa-object',id:'学员/小林.md',tab:'不存在'}}, configured, lookup), /没有.*页签/)
 })
+
+test('外测 B6：旧入口被接管后，open projects 认得出，打开接管它的“我关注的 · 项目”；没接管时照旧', () => {
+  const taken = NAV.filter((n) => n.key !== 'projects')
+  const focus: Nav = { key: 'focus-项目', to: `/focus/${encodeURIComponent('项目')}`, label: '项目', section: '我关注的', module: 'pa' }
+  const input = { nav: [...taken, focus], modules: [], aliases: { projects: 'focus-项目' } }
+  const opened = resolveOpen({ page: 'projects' }, input)
+  assert.equal(opened.key, 'focus-项目')
+  assert.equal(opened.path, embedPath(focus.to))
+  assert.throws(() => resolveOpen({ page: 'projects' }, { nav: taken, modules: [] }), OpenError, '没有登记接管就照旧报没有')
+  assert.equal(resolveOpen({ page: 'projects' }, { nav: NAV, modules: [], aliases: { projects: 'focus-项目' } }).key, 'projects', '旧页面还在菜单里就打开旧的')
+})

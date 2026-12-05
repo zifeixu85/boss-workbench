@@ -32,8 +32,10 @@ function kb(t, files) {
 }
 const mod = (rec, id) => rec.modules.find((m) => m.id === id)
 
+// 没开总助、没有事项表的库（外测 B5 之后：开过总助或有当前事项表的，待办与日程默认勾上，见文末）
+const noChief = Object.fromEntries(Object.entries(handbook).map(([k, v]) => [k.replace('总助-柳晴', '内容-柳晴'), v]))
 test('没有待办和日程：待办与日程可选、不勾；我的助理必选（带上助理的名字和本机读什么的小字）；今日、项目、收件箱、知识库必选', async (t) => {
-  const rec = await draft(kb(t, handbook), { today: '2026-12-01' })
+  const rec = await draft(kb(t, noChief), { today: '2026-12-01' })
   assert.deepEqual([mod(rec, 'tasks').status, mod(rec, 'tasks').selected, mod(rec, 'tasks').locked], ['optional', false, false])
   assert.match(mod(rec, 'tasks').why, /以后想在工作台里记待办/)
   const pa = mod(rec, 'pa')
@@ -92,7 +94,7 @@ test('示例库：AGENTS.md 或 README 里写了“演示日期”就认得出�
 })
 
 test('补复述：--with 只写 boss、profile（可选 wants、theme、某个模块的 why），锁不锁改不了；勾了但模块没勾的“最想先看到”先不勾', async (t) => {
-  const base = await draft(kb(t, handbook), { today: '2026-12-01' })
+  const base = await draft(kb(t, noChief), { today: '2026-12-01' })
   const rec = merge(base, {
     boss: { call: '哆啦', business: '哆啦 AI 工作室' },
     profile: [{ id: 'who', title: '你是谁、做什么', text: '哆啦，一人公司，给中小企业做 AI 落地。', sources: ['全局/关于我.md'] }],
@@ -128,4 +130,24 @@ test('命令行：初稿缺称呼和复述时确认页不让开；补上以后�
     assert.equal(s2.status, 0, s2.stderr)
     assert.equal(JSON.parse(readFileSync(join(out, 'recommendations.json'), 'utf8')).boss.call, '哆啦')
   } finally { spawnSync(process.execPath, [SERVER, out, '--shutdown'], { encoding: 'utf8' }) }
+})
+
+// ── 2026-12-06 外测 B5：示例库默认没勾“待办与日程”。有“全局/当前事项.md”这类事项表，或已经开过总助，就默认勾上
+test('有当前事项表：kb_scan 读出件数，待办与日程推荐、勾上，预览列事项名', async (t) => {
+  const root = kb(t, { ...noChief, '全局/当前事项.md': '# 当前事项\n\n只做导航。\n\n- [远山科技-二期客服助手](../工作/客户项目/远山科技-二期客服助手/README.md)\n- [铜锣烧新品](../工作/铜锣烧新品/README.md)\n- [x] 已经收尾的不算\n' })
+  const scan = await scanKnowledgeBase(root)
+  assert.deepEqual([scan.items.files, scan.items.count], [['全局/当前事项.md'], 2])
+  assert.deepEqual(scan.items.samples, ['远山科技-二期客服助手', '铜锣烧新品'])
+  const rec = await draft(root, { today: '2026-12-09' })
+  assert.deepEqual([mod(rec, 'tasks').status, mod(rec, 'tasks').selected, mod(rec, 'tasks').locked], ['recommended', true, false])
+  assert.match(mod(rec, 'tasks').why, /2 件在办的事/)
+  assert.deepEqual(mod(rec, 'tasks').preview.todos.map((x) => x.title), ['远山科技-二期客服助手', '铜锣烧新品'])
+})
+
+test('事项表用表格写：表头不算一件；已经开过总助、没有事项表也默认勾上', async (t) => {
+  const root = kb(t, { ...noChief, '全局/当前事项.md': '# 当前事项\n\n| 事项 | 状态 |\n|---|---|\n| 铜锣烧新品 | 进行中 |\n| 竹蜻蜓维修 | 在谈 |\n' })
+  assert.equal((await scanKnowledgeBase(root)).items.count, 2)
+  const chief = await draft(kb(t, handbook), { today: '2026-12-09' })
+  assert.deepEqual([mod(chief, 'tasks').status, mod(chief, 'tasks').selected], ['recommended', true])
+  assert.match(mod(chief, 'tasks').why, /总助柳晴/)
 })

@@ -286,3 +286,47 @@ test('今日预览：没放待办与日程时，不画“今天的安排”“�
   assert.doesNotMatch(without, /今天的安排|打勾就算完成/)
   assert.match(ctx.Previews.render(today, EXAMPLE.modules, pal, { boss: '林总' }), /今天的安排/)
 })
+
+// ── 2026-12-06 外测 B5：断开或换了启动编号，这一页就过期：不给复制选择，只请老板回 Codex 重开
+async function pageWith(fetchImpl) {
+  const els = new Map(); const timers = []
+  const fakeEl = (id) => { const h = {}; return { handlers: h, id, hidden: false, innerHTML: '', textContent: '', value: '', disabled: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(t, fn) { h[t] = fn }, focus() {}, querySelector: () => null, querySelectorAll: () => [] } }
+  const document = { getElementById: (id) => { if (!els.has(id)) els.set(id, fakeEl(id)); return els.get(id) }, querySelectorAll: () => [], querySelector: () => null }
+  const ctx = { document, console, URLSearchParams, navigator: {}, location: { protocol: 'http:', search: '' }, fetch: fetchImpl, setInterval: (fn) => { timers.push(fn); return timers.length }, clearInterval() {}, setTimeout: () => 0, clearTimeout() {}, scrollTo() {} }
+  ctx.window = ctx
+  vm.createContext(ctx)
+  for (const f of ['themes.js', 'previews.js', 'app.js']) vm.runInContext(read(join(PAGE, f)), ctx, { filename: f })
+  const tick = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)) }
+  await tick()
+  return { el: (id) => document.getElementById(id), tick, timers }
+}
+const withRun = (run) => ({ ...copy(EXAMPLE), run_id: run })
+
+test('交的时候连不上：显示“这一页已过期”，不给复制选择', async () => {
+  const p = await pageWith((url, opts) => (opts?.method === 'POST' ? Promise.reject(new Error('断开')) : Promise.resolve({ ok: true, json: () => Promise.resolve(withRun('20261206-aaaaaaaa')) })))
+  for (let i = 0; i < 3; i++) { p.el('next').handlers.click({ target: { dataset: {}, closest: () => null } }); await p.tick() }
+  p.el('next').handlers.click({ target: { dataset: {}, closest: () => null } }); await p.tick()
+  assert.equal(p.el('sendFail').hidden, false)
+  assert.equal(p.el('sendFail').textContent, '这一页已过期，请回 Codex 说“重新打开确认页”')
+  assert.doesNotMatch(p.el('sendFail').innerHTML, /textarea|copyResult|复制/)
+  assert.equal(p.el('offline').hidden, false)
+  assert.equal(p.el('next').disabled, true)
+})
+
+test('服务换了一次启动（编号对不上）或连不上：心跳一到就提示过期；交上去被 409 拒也一样', async () => {
+  let health = { ok: true, run_id: '20261206-aaaaaaaa' }
+  const p = await pageWith((url, opts) => {
+    if (opts?.method === 'POST') return Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ error: '这一页已过期，请回 Codex 说“重新打开确认页”', expired: true }) })
+    if (String(url).includes('health')) return Promise.resolve({ ok: true, json: () => Promise.resolve(health) })
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(withRun('20261206-aaaaaaaa')) })
+  })
+  p.timers.forEach((fn) => fn()); await p.tick()
+  assert.equal(p.el('offline').hidden, true, '编号对得上：不提示')
+  health = { ok: true, run_id: '20261206-bbbbbbbb' }
+  p.timers.forEach((fn) => fn()); await p.tick()
+  assert.equal(p.el('offline').hidden, false)
+  assert.equal(p.el('offline').textContent, '这一页已过期，请回 Codex 说“重新打开确认页”')
+  const p2 = await pageWith((url, opts) => (opts?.method === 'POST' ? Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ expired: true }) }) : Promise.resolve({ ok: true, json: () => Promise.resolve(withRun('20261206-aaaaaaaa')) })))
+  for (let i = 0; i < 4; i++) { p2.el('next').handlers.click({ target: { dataset: {}, closest: () => null } }); await p2.tick() }
+  assert.equal(p2.el('sendFail').textContent, '这一页已过期，请回 Codex 说“重新打开确认页”')
+})

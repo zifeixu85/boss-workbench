@@ -151,3 +151,29 @@ test('交上来的配色：现有编号、旧编号能收；认不出的拒收�
   assert.equal(ok.status, 200)
   assert.equal(JSON.parse(ok.body).path, join(dir, 'result.json'))
 }))
+
+// ── 2026-12-06 外测 B5：每次启动一个编号；旧页面交上来的编号对不上不收；老板贴回来的选择先对编号再存
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    request(url, { agent: false, headers: { Connection: 'close' } }, res => { let b = ''; res.on('data', x => { b += x }); res.on('end', () => resolve(JSON.parse(b))) }).on('error', reject).end()
+  })
+}
+test('启动编号：页面、回执、result.json 都带；编号对不上的提交不存；--check-run 对上才放行', async () => withPage(async (dir, url) => {
+  const lock = JSON.parse(readFileSync(join(dir, '.confirm_ui.lock'), 'utf8'))
+  assert.match(lock.run_id, /^\d{8}-[0-9a-f]{8}$/)
+  assert.equal((await getJson(url + 'api/health')).run_id, lock.run_id)
+  assert.equal((await getJson(url + 'api/recommendations')).run_id, lock.run_id)
+  const stale = await post(url, { ...manual(), run_id: '20261201-deadbeef' })
+  assert.equal(stale.status, 409)
+  assert.match(JSON.parse(stale.body).error, /这一页已过期，请回 Codex 说“重新打开确认页”/)
+  assert.equal(existsSync(join(dir, 'result.json')), false, '旧页面的选择不存')
+  const okRun = run(dir, '--check-run', lock.run_id)
+  assert.equal(okRun.status, 0, okRun.stdout)
+  const bad = run(dir, '--check-run', '20261201-deadbeef')
+  assert.equal(bad.status, 3)
+  assert.match(bad.stdout, /重新打开确认页/)
+  assert.equal(run(dir, '--check-run', '').status, 3, '没带编号（旧版页面贴回来的）也不存')
+  const done = await post(url, { ...manual(), run_id: lock.run_id })
+  assert.equal(done.status, 200)
+  assert.equal(JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')).run_id, lock.run_id)
+}))

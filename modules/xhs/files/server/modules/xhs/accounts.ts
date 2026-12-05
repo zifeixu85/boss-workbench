@@ -13,6 +13,8 @@ import { readPositions } from '../../../scripts/kb-check.mjs'
 
 export type Account = {
   name: string; handle: string; positioning: string; audience: string; persona: string; style: string; avoid: string[]; status: string; updated: string
+  /** 发出去的稿子里不出现的词（开头“内部用词”，如“AI”“知识库”）：发布前检查按账号拦，没配不拦 */
+  internal: string[]
   /** 知识库里的文件 */
   path: string
 }
@@ -39,7 +41,7 @@ function readAccount(path: string): Account | null {
   const list = (k: string) => { const m = meta.find((x) => x.key === k); return m ? (m.list.length ? m.list.map(unquote) : m.value ? unquote(m.value).split(/[、,，]/).map((x) => x.trim()).filter(Boolean) : []) : [] }
   if (get('类型') && get('类型') !== '账号') return null
   const name = get('名称') || path.split('/').pop()!.replace(/\.md$/, '')
-  return { name, handle: get('小红书号'), positioning: get('定位'), audience: get('写给谁看'), persona: get('人设'), style: get('风格'), avoid: list('不碰'), status: get('状态') || '在用', updated: get('更新'), path }
+  return { name, handle: get('小红书号'), positioning: get('定位'), audience: get('写给谁看'), persona: get('人设'), style: get('风格'), avoid: list('不碰'), internal: list('内部用词'), status: get('状态') || '在用', updated: get('更新'), path }
 }
 
 /** 知识库里登记的账号（停用的不算） */
@@ -67,19 +69,22 @@ const yq = (s: string) => JSON.stringify(s.replace(/\s+/g, ' ').trim())
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|#^[\]\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)
 
 /** 登记或改一个账号：只改给了的几项，正文和别的项不动；改之前备份。写知识库前要老板点头（命令说明里写明） */
-export function saveAccount(input: Partial<Record<'name' | 'handle' | 'positioning' | 'audience' | 'persona' | 'style' | 'avoid', string>>, by: string) {
+export function saveAccount(input: Partial<Record<'name' | 'handle' | 'positioning' | 'audience' | 'persona' | 'style' | 'avoid' | 'internal', string>>, by: string) {
   const name = (input.name ?? '').trim().slice(0, 40)
   if (!name) throw new BadRequest('要用 --name 写账号名')
   const old = listAccounts().find((a) => a.name === name)
   const path = old?.path ?? `${accountsFolder()}/${safeName(name)}.md`
   const prev = old ? readKbTextFile(join(ROOT, path)) : ''
   const { meta, body } = splitFrontmatter(prev)
-  const keep = meta.filter((m) => !['类型', '平台', '名称', '更新', ...FIELDS.map(([, k]) => k), '不碰'].includes(m.key))
+  const keep = meta.filter((m) => !['类型', '平台', '名称', '更新', ...FIELDS.map(([, k]) => k), '不碰', '内部用词'].includes(m.key))
   const val = (key: keyof Account, _label: string) => (input[key as keyof typeof input] ?? (old ? String(old[key] ?? '') : '')).trim()
-  const avoid = input.avoid !== undefined ? input.avoid.split(/[、,，]/).map((x) => x.trim()).filter(Boolean) : old?.avoid ?? []
+  const splitList = (v: string) => v.split(/[、,，]/).map((x) => x.trim()).filter(Boolean)
+  const avoid = input.avoid !== undefined ? splitList(input.avoid) : old?.avoid ?? []
+  const internal = input.internal !== undefined ? splitList(input.internal) : old?.internal ?? []
   const lines = ['---', '类型: 账号', '平台: 小红书', `名称: ${yq(name)}`,
     ...FIELDS.map(([k, label]) => { const v = val(k, label); return v ? `${label}: ${yq(v)}` : '' }).filter(Boolean),
     ...(avoid.length ? ['不碰:', ...avoid.map((x) => `  - ${yq(x)}`)] : []),
+    ...(internal.length ? ['内部用词:', ...internal.map((x) => `  - ${yq(x)}`)] : []),
     ...(old ? keep.map((m) => (m.list.length ? [`${m.key}:`, ...m.list.map((x) => `  - ${x}`)].join('\n') : `${m.key}: ${m.value}`)) : ['状态: 在用', '确认: 待确认', '隐私: 内部']),
     `更新: ${localDate(now())}`, '---', '']
   const text = `${lines.join('\n')}${old ? body.replace(/^\n+/, '\n') : `\n# ${name}\n\n账号的定位、写给谁看、人设、风格和不碰的东西写在开头；想多写的（怎么拍、常用的开头）写在下面。小红书助理写稿前先读这一份。（${by} 登记）\n`}`

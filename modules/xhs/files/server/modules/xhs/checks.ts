@@ -2,14 +2,17 @@ import { readKbTextFile as readFileSync, canReadKbPath } from '../../services/kb
 // 发布前检查的词表（本地规则，不用 AI）。归属：小红书内容模块。
 // 查的词从知识库和工作台现拿（文件改了自动重读）：
 //   ① 03-生意/品牌与口吻.md 的“不能说的话”表（功效、极限词、贬低别家…）
-//   ② 工作台客户表里的企业客户和渠道客户名字（“不提企业客户的名字”）
+//   ② 工作台登记的所有客户（不分分组）的名字，和知识库客户档案开头写的别名（“不提客户的名字”）；名单是空的就标“没核验”，不说能发
+//   ④ 账号文件开头“内部用词”配的词（如“AI”“知识库”），只查这个账号的稿子；没配不拦
 //   ③ 03-生意/产品与服务/零售商品清单.md 里“待上线 / 上线前保密”的新品名字和上线日（找不到再看 06-项目）
 // 怎么查（规格、AI 腔、后台字眼）在 shared/xhs-check.ts，网页和服务端共用。
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT, all } from '../../db.ts'
 import { today } from '../../services/common.ts'
-import { runChecks, type CheckRule, type CheckSource, type CheckResult } from '../../../shared/xhs-check.ts'
+import { runChecks, CLIENT_CATEGORY, INTERNAL_CATEGORY, type CheckRule, type CheckSource, type CheckResult } from '../../../shared/xhs-check.ts'
+import { splitFrontmatter } from '../../../shared/frontmatter.ts'
+import { listAccounts } from './accounts.ts'
 import type { Draft } from './draft.ts'
 import { identity } from '../../services/identity.ts'
 import { storeClosure } from '../crm/closure.ts'
@@ -41,15 +44,31 @@ function voiceRules(): CheckRule[] {
   return out
 }
 
-/** 企业客户、渠道客户：全名算红线；去掉“科技 / 律师事务所 / 置业…”后的简称算提醒 */
+/** 客户档案开头的别名（列表，或“老张、张哥”一格写几个） */
+function clientAliases(kbPath: string | null): string[] {
+  if (!kbPath) return []
+  try {
+    const { meta } = splitFrontmatter(readFileSync(join(ROOT, kbPath), 'utf8'))
+    return meta.filter((m) => ['别名', 'aliases', '别的叫法'].includes(m.key))
+      .flatMap((m) => (m.list.length ? m.list : m.value.replace(/^\[|\]$/g, '').split(/[、,，]/)))
+      .map((x) => x.trim().replace(/^["']|["']$/g, '').replace(/[（(][^）)]*[）)]/g, '').trim()).filter((x) => x.length >= 2)
+  } catch { return [] }
+}
+
+/** 所有登记的客户（不分分组）：全名和别名算红线；去掉“科技 / 律师事务所 / 置业…”后的简称算提醒 */
 function clientRules(): CheckRule[] {
   const SUFFIX = /(律师事务所|会计师事务所|建筑设计院|设计工作室|医疗器械|精品酒店|跨境电商|科技|置业|资本|瑜伽|财税|广告|物流|教育|建设|地产|医药|民宿|咖啡)$/
   const out: CheckRule[] = []
   const owner = identity().owner
-  for (const r of all<{ name: string }>("SELECT name FROM clients WHERE segment IN ('企业茶礼', '渠道合作') ORDER BY name")) {
-    out.push({ word: r.name, category: '企业客户名字', level: 'block', suggest: `要讲案例就说“一家科技公司”，而且先问${owner}` })
-    const short = r.name.replace(SUFFIX, '')
-    if (short !== r.name && short.length >= 2) out.push({ word: short, category: '企业客户名字', level: 'warn', suggest: '看一下是不是在说这家客户' })
+  const seen = new Set<string>()
+  const push = (rule: CheckRule) => { if (!seen.has(rule.word)) { seen.add(rule.word); out.push(rule) } }
+  const suggest = `要讲案例就说“一位客户”“一家公司”，而且先问${owner}`
+  for (const r of all<{ name: string; kb_path: string | null }>('SELECT name, kb_path FROM clients ORDER BY name')) {
+    for (const word of [r.name, ...clientAliases(r.kb_path)]) push({ word, category: CLIENT_CATEGORY, level: 'block', suggest })
+  }
+  for (const r of out.filter((x) => x.level === 'block')) {
+    const short = r.word.replace(SUFFIX, '')
+    if (short !== r.word && short.length >= 2) push({ word: short, category: CLIENT_CATEGORY, level: 'warn', suggest: '看一下是不是在说这位客户' })
   }
   return out
 }
@@ -83,6 +102,13 @@ function launchRules(): CheckRule[] {
   return out
 }
 
+/** 账号文件开头“内部用词”配的词：只查这个账号的稿子 */
+function internalRules(): CheckRule[] {
+  try {
+    return listAccounts().flatMap((a) => a.internal.map((word) => ({ word, category: INTERNAL_CATEGORY, level: 'block' as const, account: a.name, suggest: `账号“${a.name}”设了这个词不出现在发出去的稿子里` })))
+  } catch { return [] }
+}
+
 /** 门店停业的日子（排期时提醒“品茶会、门店活动别排”）：按项目里程碑和日程算，不写死；没有就是 null。读的是大客户模块的同一套算法，只读 */
 function storeClosed() {
   try { const c = storeClosure(); return c ? { from: c.from, to: c.to } : null } catch { return null }
@@ -90,15 +116,18 @@ function storeClosed() {
 
 /** 现在的词表（网页拿去边改边查；文件或客户变了自动重读） */
 export function checkRules() {
-  const key = [VOICE, PRODUCTS, PROJECT].map(p => `${mtime(p)}:${canReadKbPath(join(ROOT, p))}`).join('|') + `|${all<{ n: number }>('SELECT COUNT(*) AS n FROM clients')[0]?.n}`
+  const clients = all<{ n: number; t: string | null }>('SELECT COUNT(*) AS n, MAX(updated_at) AS t FROM clients')[0]
+  const internal = internalRules()
+  const key = [VOICE, PRODUCTS, PROJECT].map(p => `${mtime(p)}:${canReadKbPath(join(ROOT, p))}`).join('|') + `|${clients?.n}:${clients?.t}|${JSON.stringify(internal.map((r) => [r.account, r.word]))}`
   if (cache?.key === key) return { rules: cache.rules, sources: cache.sources, today: today(), store_closed: storeClosed() }
-  const v = voiceRules(), c = clientRules(), l = launchRules()
+  const v = voiceRules(), c = clientRules(), l = launchRules(), n = internal
   const launch = l.find((r) => r.category === '新品名字' && r.level === 'block')
   cache = {
-    key, rules: [...v, ...c, ...l],
+    key, rules: [...v, ...c, ...l, ...n],
     sources: [
       { label: '品牌与口吻', path: VOICE, count: v.length, note: `${v.length} 个词` },
-      { label: '客户名单', count: c.filter((r) => r.level === 'block').length, note: `企业和渠道客户 ${c.filter((r) => r.level === 'block').length} 家` },
+      { label: '客户名单', count: c.filter((r) => r.level === 'block').length, note: c.length ? `登记的客户和别名 ${c.filter((r) => r.level === 'block').length} 个` : '还没有登记客户，客户名字这一项没核验' },
+      ...(n.length ? [{ label: '账号的内部用词', count: n.length, note: [...new Set(n.map((r) => r.word))].join('、') }] : []),
       { label: '零售商品清单', path: PRODUCTS, count: l.length, note: launch ? `待上线：${launch.word}${launch.until ? `，${Number(launch.until.slice(5, 7))}/${Number(launch.until.slice(8, 10))} 上线` : ''}` : '没有待上线的' },
     ],
   }
@@ -106,7 +135,7 @@ export function checkRules() {
 }
 
 export type { CheckResult }
-export function checkDraft(d: Draft, publishOn?: string | null): CheckResult {
+export function checkDraft(d: Draft, publishOn?: string | null, account?: string | null): CheckResult {
   const { rules, sources } = checkRules()
-  return runChecks(d, rules, sources, publishOn || today())
+  return runChecks(d, rules, sources, publishOn || today(), account)
 }

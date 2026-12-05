@@ -21,3 +21,12 @@ export function readRemindSettings(): RemindSettings {
     demo_system: s.get('remind_demo_system') === '1',
   }
 }
+
+/** 写日程的回执里那一句（外测 B9）：提醒开着会怎么提醒；关着就说不会弹，要的话怎么打开 */
+export function eventRemindText(allDay: boolean, s: RemindSettings = readRemindSettings()): string {
+  if (!s.on) return '提醒现在关着：到时候不会弹提醒，只在工作台日程里看得到。要提醒的话说“打开提醒”。'
+  const quiet = s.quiet_start && s.quiet_end ? `（${s.quiet_start}—${s.quiet_end} 免打扰时段不弹）` : ''
+  return allDay
+    ? `提醒开着：全天的日程不单独弹，会算进每天${s.notify_at ? ` ${s.notify_at} ` : '开机 5 分钟后'}那条汇总提醒里。`
+    : `提醒开着：开始前 15 分钟会弹一条提醒，工作台页面开着用浏览器通知，关着用电脑系统通知${quiet}。`
+}

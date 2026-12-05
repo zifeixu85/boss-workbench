@@ -224,7 +224,7 @@ export function Workspace({ id }: { id: string }) {
               <div className="sticky top-0 z-20 border-b bg-surface-2/95 px-4 py-2 text-[13px] text-muted-foreground backdrop-blur">这篇已经发出去了，稿件只读。要再写，在单篇里点“从这篇翻新”。</div>
             )}
             <XhsPreviewName.Provider value={p.account || ''}><div className={flash ? 'xhs-draft-flash' : undefined}>
-              {bodyTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} ai={data.ai_check} dirty={dirty} />}
+              {bodyTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} account={p.account} ai={data.ai_check} dirty={dirty} />}
               {bodyTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} />}
               {bodyTab === 'versions' && <VersionsTab id={p.id} account={p.account} versions={data.versions} current={data.version} dirty={dirty} readOnly={locked || saving} onRestored={() => setDirty(false)} />}
             </div></XhsPreviewName.Provider>
