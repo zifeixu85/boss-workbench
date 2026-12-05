@@ -12,6 +12,7 @@ import { BadRequest, NotFound } from '../../services/common.ts'
 import { backupKbFile, findClientNote, kbPath } from '../../services/kb.ts'
 import { preparedFor } from './prepared.ts'
 import { identity } from '../../services/identity.ts'
+import { findingsFile, toRootFrom } from '../../services/findings-file.ts'
 import { objectClass, readObjectParts, writableLog } from '../../services/kb-objects.ts'
 import { writeKbFiles, type KbFileChange } from '../../services/kb-file-changes.ts'
 import { appendLogText } from '../../../scripts/kb-check.mjs'
@@ -396,14 +397,15 @@ export function kbDecisionNotesRemoveAll() {
   return n
 }
 
-// ───────────── “规则该改了”：在 90-持续生长/待确认的发现.md 加一节（照 90-持续生长/README.md 的发现卡） ─────────────
+// ───────────── “规则该改了”：在知识库待确认文件加一节（全局/待确认.md；旧库回退见 services/findings-file.ts） ─────────────
 
-export const FINDINGS_FILE = '90-持续生长/待确认的发现.md'
+/** 知识库待确认文件（相对知识库根目录）：每次现找，老板新建了 全局/待确认.md 马上就认 */
+export const findingsPath = () => findingsFile(ROOT)
 /** 工作台加的发现卡末尾的标记：写的时候带老板的称呼，认的时候不管称呼 */
 const findingMark = () => `工作台“答应过的事”里${identity().owner}点了“规则该改了”`
 const FINDING_MARK_RE = /工作台“答应过的事”里\S{0,20}点了“规则该改了”/
-/** 发现卡里链到判断规则：按方法选择表找到的那份（从 90-持续生长/ 起的相对路径）；知识库里还没有就只写“判断规则”，不放链接 */
-const ruleLink = () => { const f = methodFiles().rules; return f ? `[判断规则](../${f})` : '判断规则' }
+/** 发现卡里链到判断规则：按方法选择表找到的那份（从待确认文件所在文件夹起的相对路径）；知识库里还没有就只写“判断规则”，不放链接 */
+const ruleLink = () => { const f = methodFiles().rules; return f ? `[判断规则](${toRootFrom(findingsPath())}${f})` : '判断规则' }
 
 export type FindingInput = { client: string; promise: string; said: string; source: string | null; conflict: string; note: string; today: string }
 
@@ -430,28 +432,30 @@ function findingSection(x: FindingInput, n: number) {
 
 /** 要加的那一节（先给老板看） */
 export function findingPreview(x: FindingInput) {
-  const abs = kbPath(FINDINGS_FILE)
+  const file = findingsPath()
+  const abs = kbPath(file)
   const text = existsSync(abs) ? readFileSync(abs, 'utf8') : ''
   const n = Math.max(0, ...[...text.matchAll(/^##\s*发现\s*(\d+)/gm)].map((m) => Number(m[1]))) + 1
-  return { path: FINDINGS_FILE, lines: findingSection(x, n), n, exists: !!text }
+  return { path: file, lines: findingSection(x, n), n, exists: !!text }
 }
 
 /** 加在“## 来源”前面；写之前备份 */
 export function findingAppend(x: FindingInput, stamp: string) {
-  const abs = kbPath(FINDINGS_FILE)
-  if (!existsSync(abs)) throw new BadRequest(`知识库里没有 ${FINDINGS_FILE}，先让知识库 Skill 建好`)
+  const file = findingsPath()
+  const abs = kbPath(file)
+  if (!existsSync(abs)) throw new BadRequest(`知识库里没有 ${file}，先让知识库 Skill 建好`)
   const pv = findingPreview(x)
-  const backup = backupOf(FINDINGS_FILE, stamp)
+  const backup = backupOf(file, stamp)
   const lines = readFileSync(abs, 'utf8').split('\n')
   const src = lines.findIndex((l) => /^##\s*来源/.test(l.trim()))
   const at = src >= 0 ? src : lines.length
   writeFileSync(abs, [...lines.slice(0, at), ...pv.lines, ...lines.slice(at)].join('\n'), 'utf8')
-  return { path: FINDINGS_FILE, title: pv.lines[0].replace(/^##\s*/, ''), lines: pv.lines, backup }
+  return { path: file, title: pv.lines[0].replace(/^##\s*/, ''), lines: pv.lines, backup }
 }
 
 /** 撤销 / 演示复原：删掉工作台加的那一节（按标题找，到下一个“## ”为止） */
 export function findingRemove(title: string) {
-  const abs = kbPath(FINDINGS_FILE)
+  const abs = kbPath(findingsPath())
   if (!existsSync(abs)) return false
   const lines = readFileSync(abs, 'utf8').split('\n')
   const at = lines.findIndex((l) => l.replace(/^##\s*/, '') === title)
@@ -464,7 +468,7 @@ export function findingRemove(title: string) {
 
 /** 撤销一次提取写入：写入后老板在工作台对这件事点了“规则该改了”，那一节跟着删（按标题里的客户和答应的事找） */
 export function findingRemoveFor(client: string, promise: string) {
-  const abs = kbPath(FINDINGS_FILE)
+  const abs = kbPath(findingsPath())
   if (!existsSync(abs)) return 0
   const short = promise.length > 18 ? `${promise.slice(0, 18)}…` : promise
   const titles = readFileSync(abs, 'utf8').split('\n\n## ').filter((sec) => FINDING_MARK_RE.test(sec) && sec.split('\n')[0].includes(`${client}“${short}”`))
@@ -474,7 +478,7 @@ export function findingRemoveFor(client: string, promise: string) {
 
 /** 演示复原：工作台加的“规则该改了”几节都删掉 */
 export function findingRemoveAllFromWorkbench() {
-  const abs = kbPath(FINDINGS_FILE)
+  const abs = kbPath(findingsPath())
   if (!existsSync(abs)) return 0
   const titles = readFileSync(abs, 'utf8').split('\n\n## ').filter((sec) => FINDING_MARK_RE.test(sec)).map((sec) => sec.split('\n')[0].replace(/^##\s*/, ''))
   return titles.filter(findingRemove).length

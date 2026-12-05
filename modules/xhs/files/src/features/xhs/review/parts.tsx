@@ -37,7 +37,7 @@ export function Ideas({ week, ideas }: { week: string; ideas: Idea[] }) {
 
 function SaveDialog({ week, i, onClose }: { week: string; i: number; onClose: () => void }) {
   const { data } = useApi<{ path: string; number: number; markdown: string; source: string }>(`/m/xhs/reviews/${week}/learnings/${i}/preview`)
-  const save = useWrite(() => api.post(`/m/xhs/reviews/${week}/learnings/${i}/save`, {}), '存进知识库了：追加到“待确认的发现”，等整理知识库时一起看')
+  const save = useWrite(() => api.post(`/m/xhs/reviews/${week}/learnings/${i}/save`, {}), '存进知识库了：追加到知识库的待确认文件，等整理知识库时一起看')
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[640px]">

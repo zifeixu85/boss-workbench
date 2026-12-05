@@ -183,3 +183,17 @@ test('嵌入与独立登记扫描出同样的业务数据，摘录只含登记�
   assert.equal(a.entry, 'AGENTS.md')
   assert.doesNotMatch(JSON.stringify(a.profile_files), /老板的私有规则/)
 })
+
+test('待确认文件：优先读 全局/待确认.md，没有才回退到 <报告>/待确认的发现.md；不算成报告', async (t) => {
+  const both = fixture(t, {
+    ...matters,
+    '全局/待确认.md': '# 待确认\n\n## 发现 1：报价要老板定\n状态: 待确认\n\n## 发现 2：交付日期先过目\n状态: 待确认\n',
+    '全局/报告/待确认的发现.md': '## 发现 1：旧位置\n状态: 待确认\n',
+  })
+  const r = await scanKnowledgeBase(both)
+  assert.deepEqual(r.findings.map((f) => [f.file, f.title]), [['全局/待确认.md', '发现 1：报价要老板定'], ['全局/待确认.md', '发现 2：交付日期先过目']])
+  assert.deepEqual(r.reports.files, ['全局/报告/周报.md'])
+  const legacy = fixture(t, { ...matters, '全局/报告/待确认的发现.md': '## 发现 1：旧位置\n状态: 待确认\n' })
+  const l = await scanKnowledgeBase(legacy)
+  assert.deepEqual(l.findings.map((f) => f.file), ['全局/报告/待确认的发现.md'])
+})

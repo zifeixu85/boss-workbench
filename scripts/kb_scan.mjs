@@ -717,10 +717,11 @@ async function readRegisteredObjects(ctx) {
     if (rel.endsWith('/作品索引.md') && inZone(rel, ctx.archive.enabled.map((m) => m.路径))) {
       await readObjects(join(ctx.root, rel), rel, '作品索引.md', {}, ctx)
     }
-    if (rel === `${ctx.result.positions['报告']}/待确认的发现.md`) {
-      readFindings(lines(await readFile(join(ctx.root, rel), 'utf8')), rel, ctx.result)
-    }
   }
+  // 待确认文件：统一在 全局/待确认.md；旧库的 <报告>/待确认的发现.md 作兼容回退。只读找到的第一份。
+  const normal = new Set(ctx.normal.map((f) => f.rel))
+  const findings = ['全局/待确认.md', `${ctx.result.positions['报告']}/待确认的发现.md`].find((rel) => normal.has(rel))
+  if (findings) readFindings(lines(await readFile(join(ctx.root, findings), 'utf8')), findings, ctx.result)
 }
 
 function finishRegistered(ctx, files) {

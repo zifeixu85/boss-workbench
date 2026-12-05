@@ -1,7 +1,7 @@
 import { readKbTextFile as readFileSync, writeKbTextFile as writeFileSync, canReadKbPath } from '../../services/kb.ts'
 // 每周复盘：一周按周二到下周一算（和知识库 01-AI协作/任务手册/每周复盘.md 一样，每周二 07:30 的定时任务写上一周），
 // 这里是小红书那一段的细账。生成复盘现场调本机 Codex（<review>）；下周选题建议可以放进灵感池；
-// 可沉淀的经验，老板点“存进知识库”才追加到 90-持续生长/待确认的发现.md（照那里的发现卡格式，只追加不改别的）。归属：小红书内容模块。
+// 可沉淀的经验，老板点“存进知识库”才追加到知识库待确认文件（全局/待确认.md，旧库见下面 findingsFile；照发现卡格式，只追加不改别的）。归属：小红书内容模块。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { all, get, run, uid, nowIso, logChange, ROOT } from '../../db.ts'
@@ -15,7 +15,14 @@ import { parseReply } from './parse.ts'
 import { createPiece } from './pieces.ts'
 import { startJob, finishJob } from './topics.ts'
 
-export const FINDINGS = '90-持续生长/待确认的发现.md'
+// 知识库待确认文件：新库统一在 全局/待确认.md；旧手册库 全局/报告/待确认的发现.md、旧编号库 90-持续生长/待确认的发现.md 作兼容回退。
+// 哪个在用哪个；都没有时旧编号库（只有 90-持续生长/）回退到它，其余新建 全局/待确认.md。模块可能装在旧核心上，这里自带一份，不依赖核心。
+export const FINDINGS_CANDIDATES = ['全局/待确认.md', '全局/报告/待确认的发现.md', '90-持续生长/待确认的发现.md'] as const
+export function findingsFile(root: string = ROOT): string {
+  const hit = FINDINGS_CANDIDATES.find((rel) => existsSync(join(root, rel)))
+  if (hit) return hit
+  return existsSync(join(root, '90-持续生长')) && !existsSync(join(root, '全局')) ? FINDINGS_CANDIDATES[2] : FINDINGS_CANDIDATES[0]
+}
 
 type Learning = { rule: string; evidence: string; scope?: string; prior?: string | null; prior_path?: string | null; status: '待定' | '已存进知识库' | '不要'; saved_at?: string | null; kb_path?: string | null; number?: number | null }
 type Idea = { title: string; reason: string; pillar?: string | null; piece_id?: string | null }
@@ -150,7 +157,7 @@ export function updateLearning(week: string, idx: number, input: { rule?: string
   const r = getReview(week)
   if (!r?.learnings[idx]) throw new NotFound('没有这一条经验')
   const l = { ...r.learnings[idx] }
-  if (l.status === '已存进知识库') throw new BadRequest('这条已经存进知识库了；要改，去知识库的“待确认的发现”里改')
+  if (l.status === '已存进知识库') throw new BadRequest('这条已经存进知识库了；要改，去知识库的待确认文件里改')
   if (typeof input.rule === 'string' && input.rule.trim()) l.rule = input.rule.trim().slice(0, 200)
   if (input.status === '不要' || input.status === '待定') l.status = input.status
   saveField(week, 'learnings', r.learnings.map((x, i) => (i === idx ? l : x)))
@@ -158,15 +165,16 @@ export function updateLearning(week: string, idx: number, input: { rule?: string
   return getReview(week)
 }
 
-/** 知识库里的相对链接：从 90-持续生长/ 出发 */
-const link = (path: string, name?: string) => `[${name ?? path.split('/').pop()!.replace(/\.md$/, '')}](../${path})`
+/** 知识库里的相对链接：从待确认文件所在文件夹出发 */
+const link = (path: string, name?: string) => `[${name ?? path.split('/').pop()!.replace(/\.md$/, '')}](${'../'.repeat(findingsFile().split('/').length - 1)}${path})`
 
-/** 存进知识库之前，先给老板看要追加的那一节（照 90-持续生长/README.md 的发现卡格式） */
+/** 存进知识库之前，先给老板看要追加的那一节（照知识库的发现卡格式） */
 export function learningPreview(week: string, idx: number) {
   const r = getReview(week)
   const l = r?.learnings[idx]
   if (!r || !l) throw new NotFound('没有这一条经验')
-  const body = existsSync(join(ROOT, FINDINGS)) ? readFileSync(join(ROOT, FINDINGS), 'utf8') : ''
+  const file = findingsFile()
+  const body = existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), 'utf8') : ''
   const n = Math.max(0, ...[...body.matchAll(/^##\s*发现\s*(\d+)/gm)].map((m) => Number(m[1]))) + 1
   const head = l.rule.split(/[：:，,。；;]/)[0] || l.rule
   const title = head.length > 28 ? `${head.slice(0, 27)}…` : head
@@ -186,10 +194,10 @@ export function learningPreview(week: string, idx: number) {
     `- 提出：${today()}，小红书每周复盘（${span}，${r.written_by}写；${owner}在工作台点了“存进知识库”）`,
   ].join('\n')
   const source = `- 发现 ${n}：工作台小红书每周复盘（${span}）的笔记数据，截至 ${through}；${today()} ${owner}在工作台点了“存进知识库”。`
-  return { path: FINDINGS, number: n, markdown: md2, source, exists: !!body }
+  return { path: file, number: n, markdown: md2, source, exists: !!body }
 }
 
-/** 追加到 90-持续生长/待确认的发现.md：发现卡插在“## 来源”前面，来源里追加一行；别的不改（文件开头的日期、90 的索引由整理知识库时改） */
+/** 追加到知识库待确认文件（findingsFile）：发现卡插在“## 来源”前面，来源里追加一行；别的不改（文件开头的日期、90 的索引由整理知识库时改） */
 export function saveLearning(week: string, idx: number, actor: Actor) {
   const r = getReview(week)
   const l = r?.learnings[idx]
@@ -198,7 +206,7 @@ export function saveLearning(week: string, idx: number, actor: Actor) {
   if (l.status !== '待定') throw new BadRequest('这条标了“不要”，先放回待定再存')
   const { markdown, source, path, number } = learningPreview(week, idx)
   const abs = join(ROOT, path)
-  const body = existsSync(abs) ? readFileSync(abs, 'utf8') : `# 待确认的发现\n\n## 来源\n`
+  const body = existsSync(abs) ? readFileSync(abs, 'utf8') : `# ${path.endsWith('待确认.md') ? '待确认' : '待确认的发现'}\n\n## 来源\n`
   const at = body.search(/^##\s*来源\s*$/m)
   let next: string
   if (at >= 0) {
