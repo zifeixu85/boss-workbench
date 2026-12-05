@@ -28,11 +28,13 @@ function Gallery({ d }: { d: PhoneDraft }) {
     <div className="xp-desk-media">
       <div className="xp-desk-gallery">
         <div className="xp-gallery-track" style={{ transform: `translateX(-${cur * 100}%)` }}>{slides}</div>
+        {/* 点图片左半边上一张、右半边下一张 */}
+        {n > 1 && <><span className="xp-desk-zone is-prev" aria-hidden onClick={() => go(-1)} /><span className="xp-desk-zone is-next" aria-hidden onClick={() => go(1)} /></>}
         {n > 1 && <>
           <span className="xp-count">{cur + 1}/{n}</span>
-          <button type="button" className="xp-desk-arrow is-prev" aria-label="上一张（←）" onClick={() => go(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M15 5l-7 7 7 7" /></svg></button>
-          <button type="button" className="xp-desk-arrow is-next" aria-label="下一张（→）" onClick={() => go(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M9 5l7 7-7 7" /></svg></button>
-          <div className="xp-desk-dots">{slides.map((_, i) => <i key={i} className={i === cur ? 'on' : ''} />)}</div>
+          <button type="button" className="xp-desk-arrow is-prev" aria-label="上一张（←）" title="上一张（←）" onClick={() => go(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <button type="button" className="xp-desk-arrow is-next" aria-label="下一张（→）" title="下一张（→）" onClick={() => go(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M9 5l7 7-7 7" /></svg></button>
+          <div className="xp-desk-dots">{slides.map((_, i) => <button key={i} type="button" className={i === cur ? 'on' : ''} aria-label={`第 ${i + 1} 张`} aria-current={i === cur} onClick={() => setAt(i)} />)}</div>
         </>}
       </div>
     </div>
