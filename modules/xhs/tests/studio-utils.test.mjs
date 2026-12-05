@@ -17,9 +17,9 @@ test('分隔条：默认比例、上下限、异常值、缩窗后仍给稿件�
 })
 test('账号胶囊：零个有提示、一个只读、多个可选；不冒充已绑定', () => {
   assert.deepEqual(accountState([], null), { mode: 'empty', label: '还没登记账号' })
-  assert.deepEqual(accountState(['木槿花艺'], '木槿花艺'), { mode: 'single', label: '木槿花艺' })
-  assert.deepEqual(accountState(['木槿花艺', 'ABC茶社'], null), { mode: 'select', label: '选择账号' })
-  assert.equal(accountState(['木槿花艺', 'ABC茶社'], 'ABC茶社').label, 'ABC茶社')
+  assert.deepEqual(accountState(['晴川花艺'], '晴川花艺'), { mode: 'single', label: '晴川花艺' })
+  assert.deepEqual(accountState(['晴川花艺', 'ABC茶社'], null), { mode: 'select', label: '选择账号' })
+  assert.equal(accountState(['晴川花艺', 'ABC茶社'], 'ABC茶社').label, 'ABC茶社')
 })
 test('版本按编号倒序，不改原列表，缺作者和来源不猜测', () => {
   const items = [{ version: 1, author: '阿柚', origin: 'AI 写稿' }, { version: 3, author: null, origin: '' }, { version: 2, author: '老板', origin: '恢复' }]

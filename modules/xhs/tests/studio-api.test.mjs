@@ -40,30 +40,30 @@ test('账号接口严格验证并留痕，命令和助理产出同步；恢复�
       return { status: response.status, body: await response.json() }
     }
     assert.deepEqual((await request('/accounts')).body.data, [])
-    const first = saveAccount({ name: '木槿花艺' }, '阿柚')
+    const first = saveAccount({ name: '晴川花艺' }, '阿柚')
     assert.equal((await request('/accounts')).body.data.length, 1)
     const second = saveAccount({ name: 'ABC茶社' }, '阿柚')
     const original = [first, second].map(a => readFileSync(join(ROOT, a.path), 'utf8'))
     const p = createPiece({ title: '行政别慌，送客户的圣诞礼盒这样选', status: '写稿中' }, '阿柚')
     const before = get('SELECT COUNT(*) AS n FROM changes').n
-    for (const account of ['', '未登记', null, 12, {}, ['木槿花艺']]) {
+    for (const account of ['', '未登记', null, 12, {}, ['晴川花艺']]) {
       const result = await request('/pieces/' + p.id, 'PATCH', { account })
       assert.equal(result.status, 400, JSON.stringify(result))
     }
     assert.equal(get('SELECT COUNT(*) AS n FROM changes').n, before)
-    assert.equal((await request('/pieces/' + p.id, 'PATCH', { account: '木槿花艺' })).status, 200)
+    assert.equal((await request('/pieces/' + p.id, 'PATCH', { account: '晴川花艺' })).status, 200)
     assert.equal((await request('/pieces/' + p.id, 'PATCH', { account: 'ABC茶社' })).status, 200)
     assert.equal(pieceRow(p.id).account, 'ABC茶社')
     assert.equal(pieceRow(p.id).created_by, '阿柚')
     assert.equal(findPieces({ account: 'ABC茶社' }).some(x => x.id === p.id), true)
-    assert.equal(findPieces({ account: '木槿花艺' }).some(x => x.id === p.id), false)
+    assert.equal(findPieces({ account: '晴川花艺' }).some(x => x.id === p.id), false)
     assert.equal(xhsHooks.works, undefined, '内容中心管理稿件，不登记为助理通用产出')
     const cli = spawnSync(process.execPath, ['server/cli.ts', 'xhs-pieces', '--account', 'ABC茶社', '--json'], { encoding: 'utf8' })
     assert.equal(cli.status, 0, cli.stderr)
     assert.equal(JSON.parse(cli.stdout).some(x => x.id === p.id && x.account === 'ABC茶社'), true)
     assert.match(get('SELECT summary FROM changes WHERE entity_id = :id ORDER BY id DESC LIMIT 1', { id: p.id }).summary, /ABC茶社/)
     assert.deepEqual([first, second].map(a => readFileSync(join(ROOT, a.path), 'utf8')), original)
-    const d = { title: p.title, body: '木槿花艺的礼盒指南', pages: [{ role: '封面', text: '礼盒' }, { role: '内页', text: '先看预算' }], tags: ['送礼'], cover: { template: 'a_cover1', pad: 'a_pad0', tone: '米白' } }
+    const d = { title: p.title, body: '晴川花艺的礼盒指南', pages: [{ role: '封面', text: '礼盒' }, { role: '内页', text: '先看预算' }], tags: ['送礼'], cover: { template: 'a_cover1', pad: 'a_pad0', tone: '米白' } }
     saveVersion(p.id, d, { origin: 'AI 写稿', author: '阿柚' })
     const old = versions(p.id)[0]
     const saved = await request('/pieces/' + p.id + '/versions', 'POST', { data: { ...d, body: '手动修改' }, note: '手动修改' })
