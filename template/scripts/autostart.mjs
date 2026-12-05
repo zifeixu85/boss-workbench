@@ -6,7 +6,8 @@
 //
 // Mac：写 ~/Library/LaunchAgents/com.boss-workbench.<短名>.plist，用 launchctl bootstrap / bootout（gui/<用户号>）加载、卸下。
 //      KeepAlive 只在出错退出时重启（端口被占时工作台正常退出，不会反复重启）。日志在 <程序>/日志/。
-// Windows：程序文件夹里生成 启动工作台.bat（UTF-8，第二行 chcp 65001）和 启动工作台.vbs（UTF-16，隐藏窗口运行 bat），
+// Windows：程序文件夹里生成开机自启用的 启动工作台.bat（UTF-8，第二行 chcp 65001，输出写进 日志/）和 启动工作台.vbs（UTF-16，隐藏窗口运行 bat），
+//      这两个只给任务计划用，不是给人双击的；双击用的“启动工作台”由 launcher.mjs 安装时写在知识库根目录（和 Mac 的 .command 同一处），
 //      用 schtasks /XML 建任务计划“老板工作台”（当前用户登录时运行 vbs；用电池也启动、不限运行时长）；
 //      建不了（有的电脑要管理员）就在“启动”文件夹放快捷方式。
 // 课程包的装环境工具“清空课程环境”认的就是这几样：Label 以 com.boss-workbench. 开头的 plist、任务“老板工作台”、
@@ -175,7 +176,7 @@ function macOff(ctx) {
     rmSync(a.file, { force: true })
     ctx.say(`✓ 已关掉开机自启：${a.label}（后台服务也停了，下次登录不会再自动开）`)
   }
-  ctx.say('  要用工作台时双击“启动工作台”，或运行 node server/index.ts；想再打开开机自启：--autostart on')
+  ctx.say('  要用工作台时双击知识库文件夹里的“启动工作台”，或运行 node server/index.ts；想再打开开机自启：--autostart on')
   return 0
 }
 
@@ -201,6 +202,8 @@ async function macStatus(ctx) {
 
 // ───────────── Windows ─────────────
 
+/** 开机自启的后台文件：固定在程序文件夹（任务计划和“启动”快捷方式指向这里，装环境工具也认这个位置）；
+ *  双击用的启动文件在知识库根目录（launcher.mjs），两处分开，名字一样但用途不同 */
 export const winFiles = (ctx) => ({ bat: join(ctx.app, '启动工作台.bat'), vbs: join(ctx.app, '启动工作台.vbs') })
 const startupLnk = (ctx) => join(ctx.env.APPDATA || join(ctx.home, 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', `${TASK}.lnk`)
 const winQuote = (s) => s.replace(/"/g, '')

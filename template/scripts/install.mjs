@@ -21,7 +21,7 @@ import { findCodex, findCodexBin } from './codex-check.mjs'
 import { checkModules } from './module.mjs'
 import { installCalendarHelper, installedHelper } from './mac-calendar.mjs'
 import { buildPlugin, pluginStatus } from './codex-plugin.mjs'
-import { writeMacLauncher } from './launcher.mjs'
+import { writeLauncher } from './launcher.mjs'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 知识库根目录和数据库位置：默认 程序/../.. 和 <知识库>/工作台/数据/workbench.db；
@@ -81,7 +81,7 @@ async function checkEnv() {
   say(C.dim(`  系统：${os.type()} ${os.release()}（${process.arch}）  工作台位置：${ROOT}`))
   const [maj, min] = process.versions.node.split('.').map(Number)
   if (maj > NEED.major || (maj === NEED.major && min >= NEED.minor)) ok(`Node ${process.versions.node}`)
-  else bad(`Node 版本太旧（现在 ${process.versions.node}，需要 ${NEED.major}.${NEED.minor} 以上）`, '到 https://nodejs.org/zh-cn/download 下载 LTS 版；国内下载慢可用 https://npmmirror.com/mirrors/node/ 。装好后重新双击“安装工作台”。')
+  else bad(`Node 版本太旧（现在 ${process.versions.node}，需要 ${NEED.major}.${NEED.minor} 以上）`, '到 https://nodejs.org/zh-cn/download 下载 LTS 版；国内下载慢可用 https://npmmirror.com/mirrors/node/ 。装好后在程序文件夹里运行 node scripts/install.mjs，或对 Codex 说“帮我重新运行工作台安装”。')
   const v = run(npm, ['-v'])
   if (v.status === 0) ok(`npm ${v.stdout.trim()}`)
   else bad('找不到 npm', '重新安装 Node（npm 会一起装上）')
@@ -169,14 +169,14 @@ function codexPlugin() {
 
 async function checkInstalled() {
   say(C.b('\n② 检查安装结果'))
-  existsSync(join(APP, 'node_modules')) ? ok('依赖已安装') : bad('还没装依赖', '双击“安装工作台”')
+  existsSync(join(APP, 'node_modules')) ? ok('依赖已安装') : bad('还没装依赖', '在程序文件夹里运行 node scripts/install.mjs 重新安装，或对 Codex 说“帮我重新运行工作台安装”')
   const dist = join(APP, 'dist', 'index.html')
   if (existsSync(dist)) {
     const newest = Math.max(...readdirSync(join(APP, 'src'), { recursive: true }).map((f) => { try { return statSync(join(APP, 'src', String(f))).mtimeMs } catch { return 0 } }))
-    statSync(dist).mtimeMs >= newest ? ok('网页已构建，是最新的') : warn('源码比网页新：有人改过模块但还没重新构建', '运行 npm run build，或重新双击“安装工作台”')
+    statSync(dist).mtimeMs >= newest ? ok('网页已构建，是最新的') : warn('源码比网页新：有人改过模块但还没重新构建', '在程序文件夹里运行 npm run build，或对 Codex 说“帮我重新运行工作台安装”')
   } else bad('网页还没构建', '运行 npm run build')
   const db = DB
-  if (!existsSync(db)) { bad('还没有数据库', '双击“安装工作台”'); return }
+  if (!existsSync(db)) { bad('还没有数据库', '在程序文件夹里运行 node scripts/install.mjs 重新安装，或对 Codex 说“帮我重新运行工作台安装”'); return }
   const res = run(process.execPath, ['server/cli.ts', 'todos', '--json'], { stdio: ['ignore', 'pipe', 'pipe'] })
   res.status === 0 ? ok(`数据库能正常读取（${JSON.parse(res.stdout || '[]').length} 条未完成待办）`) : bad('数据库读不出来', `详细原因在 ${LOG}`)
   say(C.b('\n③ 检查外壳（基础版页面、导航、设置页、AI 助手）'))
@@ -234,10 +234,9 @@ async function main() {
   findCodexBin()
   calendarHelper()
   codexPlugin()
-  if (process.platform === 'darwin') {
-    try { const f = writeMacLauncher({ app: APP, root: ROOT, db: DB, port: PORT }); if (f) ok(`双击启动的文件：${C.dim(f)}`) }
-    catch (err) { warn(`启动文件没写成：${err.message}`, '不影响工作台；在程序文件夹里运行 node server/index.ts 也能开') }
-  }
+  // 双击启动文件：Mac 写 启动工作台.command，Windows 写 启动工作台.bat，都放在知识库根目录（程序在库外时也放在 WORKBENCH_ROOT 指的知识库根目录）
+  try { const f = writeLauncher({ app: APP, root: ROOT, db: DB, port: PORT, node: process.execPath }); if (f) ok(`双击启动的文件：${C.dim(f)}`) }
+  catch (err) { warn(`启动文件没写成：${err.message}`, '不影响工作台；在程序文件夹里运行 node server/index.ts 也能开') }
   finish()
 }
 
@@ -252,8 +251,9 @@ function finish() {
     say(`${C.ok} ${C.b('体检通过')}`)
   } else {
     say(`${C.ok} ${C.b('安装完成')}`)
-    const launcher = ['启动工作台.command', '启动工作台.bat'].find((f) => existsSync(join(ROOT, f)))
-    say(launcher ? `   启动：双击知识库文件夹里的“启动工作台”，或在程序文件夹里运行 ${C.dim('node server/index.ts')}` : `   启动：在程序文件夹（${APP}）里运行 ${C.dim('node server/index.ts')}`)
+    // 和 launcher.mjs 写的位置一致：知识库根目录（程序在库外时是 WORKBENCH_ROOT 指的知识库根目录）
+    const launcher = join(ROOT, isWin ? '启动工作台.bat' : '启动工作台.command')
+    say(existsSync(launcher) ? `   启动：双击知识库文件夹里的“启动工作台”（${C.dim(launcher)}），或在程序文件夹里运行 ${C.dim('node server/index.ts')}` : `   启动：在程序文件夹（${APP}）里运行 ${C.dim('node server/index.ts')}`)
     say(`   打开：http://127.0.0.1:${PORT}`)
   }
 }
