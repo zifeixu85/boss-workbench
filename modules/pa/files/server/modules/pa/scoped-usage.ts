@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { all } from '../../db.ts'
+import { all, ROOT } from '../../db.ts'
 import { allObjects } from './kb.ts'
 import { usageRegistry } from './assistants.ts'
 import { now } from './store.ts'
@@ -28,7 +28,7 @@ export function scopedUsage() {
   const registry = usageRegistry()
   const projects = allObjects().filter((x) => x.cls.name === '项目' || x.object.type === '项目').map((x) => x.object)
   const sessions = [...new Map(rows.map((r) => [r.session_id, { id: r.session_id, title: r.title, cwd: r.cwd }])).values()]
-  const links = sessions.map((s) => ({ ...s, ...attributeUsage(s, registry.assistants, registry.dispatch, projects, homedir()), usage: summarizeScoped(rows.filter((r) => r.session_id === s.id)) }))
+  const links = sessions.map((s) => ({ ...s, ...attributeUsage(s, registry.assistants, registry.dispatch, projects, homedir(), ROOT), usage: summarizeScoped(rows.filter((r) => r.session_id === s.id)) }))
   const group = (kind: 'assistant' | 'project', key: string | null) => {
     const ids = new Set(links.filter((s) => s[kind] === key).map((s) => s.id))
     return summarizeScoped(rows.filter((r) => ids.has(r.session_id)))

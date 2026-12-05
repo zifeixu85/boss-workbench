@@ -169,3 +169,9 @@ test('摘要只留第一句、限长，像密钥的串遮掉；文件按后缀�
   assert.equal(redact('普通的话 2026-11-24 /Users/lin/工作'), '普通的话 2026-11-24 /Users/lin/工作')
   assert.deepEqual(['a.PNG', 'b.md', 'c.xlsx', 'd.html', 'e.ts', 'f.zip'].map(fileKind), ['图片', '文档', '表格', '网页', '代码', '其他'])
 })
+
+test('工作文件夹写相对路径：按知识库根目录认，不依赖本机绝对路径', () => {
+  const objs = [{ path: '06-在办的事/内容/礼盒.md', name: '礼盒', aliases: [], workdirs: ['演示资料/项目工作/礼盒'] }]
+  assert.deepEqual(matchObject({ cwd: '/kb/演示资料/项目工作/礼盒/output', title: '', first: '' }, objs, HOME, '/kb'), { path: '06-在办的事/内容/礼盒.md', by: '文件夹' })
+  assert.equal(matchObject({ cwd: '/elsewhere/演示资料/项目工作/礼盒', title: '', first: '' }, objs, HOME, '/kb'), null, '别的位置同名文件夹不算')
+})

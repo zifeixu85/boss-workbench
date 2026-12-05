@@ -3,7 +3,7 @@ import { demoNow } from './demo-fixture.ts'
 // 进展：数据库里的对话元信息 + 用户点过的标记 → 带状态、带归类的清单。状态和归类每次现算（知识库、时间都会变）。
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { all, get, run, logChange, nowIso } from '../../db.ts'
+import { all, get, run, logChange, nowIso, ROOT } from '../../db.ts'
 import { BadRequest, NotFound, type Actor } from '../../services/common.ts'
 import { allObjects } from './kb.ts'
 import { matchObject } from './match.ts'
@@ -47,9 +47,9 @@ function view(r: Row, outputs: number, objects = allObjects()): SessionView {
   }
   if (!object && r.m_object !== '-') {
     const registry = r.tool === 'workbuddy' ? usageRegistry() : null
-    const attributed = registry ? attributeUsage(r, registry.assistants, registry.dispatch, objects.map((x) => x.object), homedir()) : null
+    const attributed = registry ? attributeUsage(r, registry.assistants, registry.dispatch, objects.map((x) => x.object), homedir(), ROOT) : null
     const m = attributed ? (attributed.project ? { path: attributed.project, by: attributed.project_reason } : null)
-      : matchObject({ cwd: r.cwd, title: r.title, first: r.first }, objects.map((x) => x.object), homedir())
+      : matchObject({ cwd: r.cwd, title: r.title, first: r.first }, objects.map((x) => x.object), homedir(), ROOT)
     const o = m && objects.find((x) => x.object.path === m.path)
     if (m && o) object = { path: m.path, name: o.object.name, type: o.cls.name, by: m.by }
   }

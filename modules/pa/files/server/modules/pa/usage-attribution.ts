@@ -1,5 +1,6 @@
 // 用量归属只认登记和 cwd，不用正文、名字相似或首句推断。
 import { resolve, sep } from 'node:path'
+import { workdirPaths } from './match.ts'
 export type UsageSession = { id: string; title: string; cwd: string }
 export type UsageAssistant = { key: string; name: string; thread: string }
 export type UsageDispatch = { to: string; thread?: string; assistant?: string; project?: string }
@@ -9,7 +10,7 @@ export function threadMatches(ref: string, s: UsageSession) {
   const url = ref.match(/(?:codex:\/\/threads\/|claude:\/\/code\/continue\?session=)([^)\s]+)/)?.[1]
   return !!ref && (ref === s.id || ref === s.id.slice(s.id.indexOf(':') + 1) || (url ? s.id.endsWith(`:${url}`) : ref === s.title))
 }
-export function attributeUsage(s: UsageSession, assistants: UsageAssistant[], dispatch: UsageDispatch[], projects: UsageProject[], home: string) {
+export function attributeUsage(s: UsageSession, assistants: UsageAssistant[], dispatch: UsageDispatch[], projects: UsageProject[], home: string, root?: string) {
   const matches = dispatch.filter((d) => threadMatches(d.thread || d.to, s))
   const owners = unique([
     ...assistants.filter((a) => threadMatches(a.thread, s)).map((a) => a.key),
@@ -19,7 +20,7 @@ export function attributeUsage(s: UsageSession, assistants: UsageAssistant[], di
   let candidates = registered
   if (!candidates.length && s.cwd) {
     const cwd = resolve(s.cwd)
-    const dirs = projects.flatMap((p) => p.workdirs.map((w) => ({ path: p.path, dir: resolve(w.startsWith('~') ? home + w.slice(1) : w) })))
+    const dirs = projects.flatMap((p) => p.workdirs.flatMap((w) => workdirPaths(w, home, root).map((dir) => ({ path: p.path, dir }))))
       .filter((w) => cwd === w.dir || cwd.startsWith(w.dir.endsWith(sep) ? w.dir : w.dir + sep))
     const longest = Math.max(0, ...dirs.map((d) => d.dir.length))
     candidates = unique(dirs.filter((d) => d.dir.length === longest).map((d) => d.path))

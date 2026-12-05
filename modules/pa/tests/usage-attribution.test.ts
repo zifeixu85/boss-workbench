@@ -21,3 +21,8 @@ test('重复登记只计一次；冲突归没归类；没有父子或总助推�
   assert.equal(attributeUsage(session, assistants, [d, { ...d, assistant: 'chief' }], projects, '/home').assistant, null)
   assert.equal(attributeUsage(session, assistants, [{ to: session.title }], projects, '/home').assistant, null)
 })
+test('项目工作文件夹写相对知识库根目录：按根目录认 cwd', () => {
+  const rel = [{ path: '项目/礼盒.md', name: '礼盒', workdirs: ['演示资料/礼盒'] }]
+  assert.equal(attributeUsage({ ...session, cwd: '/kb/演示资料/礼盒/output' }, assistants, [], rel, '/home', '/kb').project, '项目/礼盒.md')
+  assert.equal(attributeUsage({ ...session, cwd: '/other/演示资料/礼盒' }, assistants, [], rel, '/home', '/kb').project, null)
+})
