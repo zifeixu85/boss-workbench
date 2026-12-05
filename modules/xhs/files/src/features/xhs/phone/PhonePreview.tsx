@@ -15,13 +15,13 @@ export type PhoneView = '发现页' | '笔记页'
 /** 小红书的数：一万以上写“1.2万” */
 export const xhsNum = (n: number | null | undefined) => (n == null ? '' : n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}万` : String(n))
 
-function Heart({ filled }: { filled?: boolean }) {
+export function Heart({ filled }: { filled?: boolean }) {
   return <svg viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><path d="M12 20s-7-4.4-9.2-8.6C1.2 8.2 3 4.8 6.4 4.5c2-.2 3.9 1 5.6 3 1.7-2 3.6-3.2 5.6-3 3.4.3 5.2 3.7 3.6 6.9C19 15.6 12 20 12 20z" /></svg>
 }
-function Star() {
+export function Star() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" strokeLinejoin="round" /></svg>
 }
-function Bubble() {
+export function Bubble() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12a8 7 0 1 1 3.4 5.8L4 19l1-3.2A6.8 6.8 0 0 1 4 12z" strokeLinejoin="round" /></svg>
 }
 
@@ -79,7 +79,7 @@ function Discover({ d, stats, selfNote }: { d: PhoneDraft; stats: PhoneStats; se
   )
 }
 
-function Comments({ total, items }: { total: number; items: Comment[] }) {
+export function Comments({ total, items }: { total: number; items: Comment[] }) {
   const xhs = useContext(Profile)
   return (
     <div className="xp-comments">

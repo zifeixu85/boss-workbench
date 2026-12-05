@@ -194,3 +194,31 @@
 
 /* 模板外层统一标来源，内部垫图不重复叠字。 */
 .xc .xc-pad-generated { display: none; }
+
+/* 电脑版笔记页：左图右文，只有右边滚动；高度跟着窗口，宽度 = 3:4 图 + 右栏 */
+.xp-desk { --h: min(820px, calc(100dvh - 72px)); display: flex; height: var(--h); width: min(100%, calc(var(--h) * 0.75 + 440px)); background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55); }
+.xp-desk-media { flex: 1 1 auto; min-width: 0; display: grid; place-items: center; background: #f5f5f5; container-type: size; }
+.xp-desk-gallery { position: relative; width: min(100cqw, 75cqh); aspect-ratio: 3 / 4; overflow: hidden; }
+.xp-desk-arrow { position: absolute; top: 50%; z-index: 2; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: #333; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); opacity: 0; transition: opacity 0.15s; }
+.xp-desk-arrow svg { width: 18px; height: 18px; }
+.xp-desk-arrow.is-prev { left: 12px; } .xp-desk-arrow.is-next { right: 12px; }
+.xp-desk-gallery:hover .xp-desk-arrow, .xp-desk-arrow:focus-visible { opacity: 1; }
+.xp-desk-dots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2; display: flex; justify-content: center; gap: 5px; }
+.xp-desk-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 0.6); box-shadow: 0 0 2px rgb(0 0 0 / 0.3); }
+.xp-desk-dots i.on { background: var(--xp-red); }
+.xp-desk-side { flex: 0 0 min(440px, 48%); min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--xp-line); }
+.xp-desk-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 22px 12px; }
+.xp-desk-head .xp-avatar { width: 38px; height: 38px; font-size: 14px; }
+.xp-desk-head .xp-nav-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+.xp-desk-head .xp-follow { padding: 6px 22px; font-size: 15px; }
+.xp-desk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.xp-desk .xp-note { padding: 8px 22px 16px; border-bottom: 1px solid var(--xp-line); margin: 0 0 0; }
+.xp-desk .xp-note h3 { font-size: 18px; margin: 0 0 10px; }
+.xp-desk .xp-note p { font-size: 15px; line-height: 1.8; }
+.xp-desk .xp-tags { font-size: 15px; }
+.xp-desk .xp-comments { margin: 14px 22px 20px; padding-top: 0; border-top: 0; }
+.xp-desk .xp-meta { margin-top: 14px; }
+.xp-desk .xp-bottom { padding: 12px 20px 14px; gap: 16px; font-size: 13px; }
+.xp-desk .xp-bottom .xp-say { padding: 9px 14px; font-size: 14px; }
+.xp-desk .xp-bottom .xp-act { font-size: 13px; }
+.xp-desk .xp-bottom svg { width: 21px; height: 21px; }
