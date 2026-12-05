@@ -115,7 +115,7 @@ test('老工作台在用“以前自带、现在是模块包”的功能：Skill
   assert.equal(U.upgrade(app, { check: true, without: ['xhs-pro-test'], catalog }).need[0].skip, true)
 }))
 
-// 2026-11-26：“把工作台升级到新版”一句话要把装着的模块一起换（坤汀、Mac mini 上的都靠这一句）。
+// 2026-11-26：“把工作台升级到新版”一句话要把装着的模块一起换（学员电脑上的实例都靠这一句）。
 // 新版 Skill 的 modules/ 里有同一个模块、内容和装着的不一样，就列进 updates；老板改过的文件列出来（升级时先挪进备份）
 test('升级时装着的模块一起换：Skill 里的模块包和装着的不一样就换，一样就不动；老板改过的文件列出来', () => withEnv(makeOld('kb3'), (app) => {
   const packs = join(tmp, 'kb3-packs')

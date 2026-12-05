@@ -144,7 +144,7 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 
 统一查看外部任务登记、模块已有定时任务、数据源导入历史。规则范围、最近结果、条数、下次计划、连续失败及长时间未运行一起展示；不实现外部执行器或微信读取。见 [自动任务登记](references/自动任务登记.md)。
 
-然姐课堂演示实例的显式灌入、隔离来源和恢复说明见 [然姐演示数据](references/然姐演示数据.md)。无参数运行 `node scripts/demo-seed.mjs` 不写入；只在独立演示库使用 `--instance ... --demo`。另一套哆啦演示夹具（`--fixture dora`）见 [哆啦演示数据](references/哆啦演示数据.md)。
+课堂演示实例（哆啦）的显式灌入、隔离来源和恢复说明见 [哆啦演示数据](references/哆啦演示数据.md)。无参数运行 `node scripts/demo-seed.mjs` 不写入；只在独立演示库使用 `--instance ... --demo`。
 
 ### 登记库的搭建扫描（核心 0.5.12）
 
@@ -154,7 +154,7 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 
 ### 本机 WorkBuddy 对话（核心 0.5.12 / 个人助理 0.8.0）
 
-进展、助理与项目 AI 对话新增 WorkBuddy 会话索引来源，只读元信息，未知轮数/Token 留空；未确认官方唤起方式时隐藏打开按钮。演示包 ranjie-v4 加 3 条虚构 WorkBuddy 会话。豆包工作的本机数据库尚不能可靠读取，不显示空来源。范围、环境变量与升级见 [个人助理模块](modules/pa/README.md#080--workbuddy-本机会话元信息2026-12-01)；调查记录见 [本机来源调查](references/WorkBuddy与豆包工作本机来源.md)。
+进展、助理与项目 AI 对话新增 WorkBuddy 会话索引来源，只读元信息，未知轮数/Token 留空；未确认官方唤起方式时隐藏打开按钮。演示包加 3 条虚构 WorkBuddy 会话。豆包工作的本机数据库尚不能可靠读取，不显示空来源。范围、环境变量与升级见 [个人助理模块](modules/pa/README.md#080--workbuddy-本机会话元信息2026-12-01)；调查记录见 [本机来源调查](references/WorkBuddy与豆包工作本机来源.md)。
 
 ### 搭建确认页：必选、配色、确认后回 Codex 说一声（核心 0.5.14 / 个人助理 0.8.1）
 

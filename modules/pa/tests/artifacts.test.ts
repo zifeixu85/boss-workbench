@@ -27,7 +27,7 @@ import { artifactUrl,serveArtifact } from '../files/server/modules/pa/artifact-s
 import { scanArtifacts,outputNames } from '../files/server/modules/pa/artifact-files.ts'
 
 test('受限文件响应、中文空格与 Windows 路径、注册目录及旧别名', async t => {
-  const root = mkdtempSync(join(tmpdir(),'然姐 '))
+  const root = mkdtempSync(join(tmpdir(),'哆啦 '))
   t.after(() => rmSync(root, { recursive:true, force:true }))
   const base = '助理/内容助理/成果 文件'
   assert.deepEqual(outputNames('## 成果\n| 项目 | 内容 |\n|---|---|\n| 成果文件夹 | 成果 文件 |\n'),['成果 文件','output','产出','草稿'])

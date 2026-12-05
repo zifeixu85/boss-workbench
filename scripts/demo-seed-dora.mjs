@@ -1,5 +1,5 @@
-// 哆啦演示夹具（dora-v1）。由 demo-seed.mjs --fixture dora 调用；保护规则与然姐版共用 demo-guard.mjs。
-// 只灌全新或已灌过哆啦的虚构实例；遇到然姐等其他演示包的 manifest 一律拒绝，避免两套人物混写。
+// 哆啦演示夹具（dora-v1）。由 demo-seed.mjs 调用；保护规则在 demo-guard.mjs。
+// 只灌全新或已灌过哆啦的虚构实例；遇到其他演示包的 manifest 一律拒绝，避免两套人物混写。
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -53,10 +53,12 @@ function clientMd(c) {
   return `---\n类型: 客户\n名称: ${c.name}\n阶段: ${c.stage}\n联系人: ${c.contact}\n上次联系: ${c.last}\n下次跟进: ${c.next}\n来源:\n${sources}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n---\n# ${c.name}\n\n## 当前判断与下一步\n${c.judge}\n\n## 在办的事\n${links}\n\n## 往来记录\n${c.logs.map(([d, k, t]) => `- ${d}｜${k}｜${t}`).join('\n')}\n`
 }
 
-function projectMd(p, outputDir, workdir) {
-  const [o1, o2] = p.outputs.map((o) => o[0])
+const originalPath = (rel) => `99-原始材料/${rel}`
+/** 项目档案：来源写原件（99-原始材料/…），工作文件夹写相对知识库根目录的路径，不写本机绝对路径 */
+function projectMd(p, sources, workdir) {
   const client = p.client ? `客户: ${JSON.stringify(`[[04-客户/${p.client}]]`)}\n` : ''
-  return `---\n类型: 项目\n名称: ${p.name}\n状态: ${p.status}\n负责人: ${p.owner}\n${client}来源:\n  - ${JSON.stringify(`[[${outputDir}/${o1}]]`)}\n  - ${JSON.stringify(`[[${outputDir}/${o2}]]`)}\n截止: ${p.due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${p.name}\n\n## 现在怎样\n${p.current}\n\n## 下一步\n- ${p.next}\n\n## 往来记录\n${p.logs.map(([d, k, t]) => `- ${d}｜${k}｜${t}`).join('\n')}\n\n## 来源\n- [[${outputDir}/${o1}]]\n- [[${outputDir}/${o2}]]\n`
+  const src = sources.map(originalPath)
+  return `---\n类型: 项目\n名称: ${p.name}\n状态: ${p.status}\n负责人: ${p.owner}\n${client}来源:\n${src.map((r) => `  - ${JSON.stringify(`[[${r}]]`)}`).join('\n')}\n截止: ${p.due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${p.name}\n\n## 现在怎样\n${p.current}\n\n## 下一步\n- ${p.next}\n\n## 往来记录\n${p.logs.map(([d, k, t]) => `- ${d}｜${k}｜${t}`).join('\n')}\n\n## 来源\n${src.map((r) => `- [[${r}]]`).join('\n')}\n`
 }
 
 function assistantFiles(a) {
@@ -73,8 +75,8 @@ function assistantFiles(a) {
     我不做的: '不替哆啦对外发消息、不发布、不写金额。',
   }
   const memory = {
-    知秋: ['2026-12-02｜远山二期约定“有进展就同步”王姐。', '2026-12-02｜青禾会上答应芳芳给新课程咨询话术。', '2026-12-08｜给哆啦的汇总先说要她定的事，再说进展。'],
-    小满: ['2026-12-02｜王姐是项目对接人，周总拍板；进展先给哆啦过目再发。', '2026-12-04｜开发按回复模板接入，文档跟着测试问题清单走。', '2026-12-07｜周报汇总的报价只写“待报价”或“三档方案见草稿”。'],
+    知秋: ['2026-11-25｜远山二期启动会约定“有进展就同步”王姐，至少一周一次。', '2026-12-02｜青禾会上答应芳芳给新课程咨询话术。', '2026-12-08｜给哆啦的汇总先说要她定的事，再说进展。'],
+    小满: ['2026-12-02｜王姐是项目对接人，周总拍板；进展先给哆啦过目再发。', '2026-12-04｜二期用王姐给的 50 条历史问答测，结果记进测试结果摘要。', '2026-12-07｜周报汇总的报价只写“待报价”或“三档方案见草稿”。'],
     橙子: ['2026-12-05｜写之前先读改稿记录。', '2026-12-07｜哆啦删了两处“赋能”：开头先说结论。', '2026-12-08｜对外写客户只写“一家做五金贸易的公司”这类说法，不写客户名。'],
     砚舟: ['2026-12-05｜AI 剪辑台需求池按三类整理；试用反馈待整理，不写下载量和用户数。', '2026-12-07｜青禾 v2 每步交互一句话。', '2026-12-08｜黑客松只留“会后五分钟出待办”。'],
     听风: ['2026-12-04｜江城大学学生想看从零做起的例子。', '2026-12-06｜内训练习题用一期试用里真实问过的问题（已脱敏）。', '2026-12-08｜第 3 讲案例最晚 12/9 定。'],
@@ -109,8 +111,8 @@ export async function seedDora(args) {
   const db = await imp('server/db.ts'); db.open()
   const { run, get, tx } = db
   const setting = (key, value) => run('INSERT INTO settings(key,value) VALUES (:key,:value) ON CONFLICT(key) DO UPDATE SET value=:value', { key, value })
-  // pa_demo_fixture=ranjie-v1 是 PA 的夹具读取协议（只读 会话计数.json、时钟 12/9 09:30），与人物无关；包版本记在 manifest。
-  for (const [key, value] of Object.entries({ demo_today: DAY, pa_demo_fixture: 'ranjie-v1', owner: OWNER, business: D.BUSINESS, assistant_on: '1', assistant_engine: 'codex', remind_on: '0', calendar_source: 'off', nav_mode: 'dual' })) setting(key, value)
+  // pa_demo_fixture=demo-v1 是 PA 的夹具读取协议（只读 会话计数.json、时钟 12/9 09:30），与人物无关；包版本记在 manifest。
+  for (const [key, value] of Object.entries({ demo_today: DAY, pa_demo_fixture: 'demo-v1', owner: OWNER, business: D.BUSINESS, assistant_on: '1', assistant_engine: 'codex', remind_on: '0', calendar_source: 'off', nav_mode: 'dual' })) setting(key, value)
   const { allJobs } = await imp('server/jobs/service.ts')
   const { loadHooks } = await imp('server/module-hooks.ts'); await loadHooks()
   for (const j of await allJobs()) setting(`job_off:${j.id}`, '1')
@@ -127,6 +129,7 @@ export async function seedDora(args) {
     mkdirSync(dirname(dest), { recursive: true }); renameSync(safe(rel), dest)
   }
   put('02-关于我/USER.md', USER_MD)
+  for (const [rel, text] of Object.entries(D.originals)) put(`${originalPath(rel)}.md`, `---\n类型: 原件\n确认: 已确认\n隐私: 内部\n示例: 是\n更新: ${DAY}\n---\n# ${rel.split('/').pop()}\n\n${text}\n\n（课堂虚构摘录，不对应真实公司或人物。）\n`)
   for (const c of D.clients) put(`04-客户/${c.name}.md`, clientMd(c))
 
   const { createProject, updateProject } = await imp('server/services/projects.ts')
@@ -142,16 +145,17 @@ export async function seedDora(args) {
 
   for (const [i, p] of projects.entries()) {
     const path = projectPath(p)
-    const workdir = safe(`演示资料/项目工作/${p.name}`); mkdirSync(workdir, { recursive: true }); workdirs.push(workdir)
-    const outputDir = `演示资料/项目工作/${p.name}/output`
-    put(path, projectMd(p, outputDir, workdir))
+    const workRel = `演示资料/项目工作/${p.name}`
+    const workdir = safe(workRel); mkdirSync(workdir, { recursive: true }); workdirs.push(workdir)
+    const outputDir = `${workRel}/output`
+    put(path, projectMd(p, D.projectOriginals[i], workRel))
     const existing = get('SELECT id FROM projects WHERE kb_path=:path OR name=:name ORDER BY CASE WHEN kb_path=:path THEN 0 ELSE 1 END LIMIT 1', { path, name: p.name })
     const input = { name: p.name, stage: p.status === '收尾' ? '收尾' : p.status === '等待' ? '进行中' : p.status, owner: p.owner, due: p.due, kb_path: path, next_step: p.next, waiting_on: p.status === '等待' ? OWNER : null, risk: p.status === '等待' ? p.current : null, goal: `把${p.name}推进到下一节点（虚构演示）` }
     const project = existing ? updateProject(existing.id, input, 'Codex').project : createProject(input, 'Codex').project
     ids.push(project.id)
     for (const [k, [title, ai, day, body]] of p.outputs.entries()) {
       const rel = `${outputDir}/${title}.md`
-      put(rel, `---\n类型: 产出\n示例: 是\n更新: ${day}\n---\n# ${title}\n\n${body}\n\n## 对应项目\n[[${path.replace(/\.md$/, '')}|${p.name}]]\n\n这是课堂虚构产出，不代表真实业务执行。\n`)
+      put(rel, `---\n类型: 产出\n关于: ${JSON.stringify(`[[${path.replace(/\.md$/, '')}]]`)}\n确认: 待确认\n隐私: 内部\n示例: 是\n更新: ${day}\n---\n# ${title}\n\n${body}\n\n## 对应项目\n[[${path.replace(/\.md$/, '')}|${p.name}]]\n\n这是课堂虚构产出，不代表真实业务执行。\n`)
       const a = assistants[ai]; const sid = `demo-task-${i + 1}-${k + 1}`
       const seq = sessions.length + 1; const hm = `${10 + seq % 9}:${String(seq * 7 % 60).padStart(2, '0')}` // 编号不同，时刻就不同
       session(sid, `${label(a)}｜${p.name} · ${title}`, workdir, k ? '做完未读' : '做完了', 1 + (i % 4), iso(day, hm), [safe(rel)])
@@ -171,13 +175,16 @@ export async function seedDora(args) {
   const residentState = [['进行中', '2026-12-09T09:28'], ['做完未读', '2026-12-09T08:05'], ['做完了', '2026-12-08T22:10'], ['做完未读', '2026-12-08T20:37'], ['做完了', '2026-12-07T21:48']]
   for (const [i, a] of assistants.entries()) {
     for (const [rel, text] of assistantFiles(a)) put(rel, text)
-    session(`demo-resident-${i + 1}`, `${label(a)}｜${a[3]}常驻`, root, residentState[i][0], i + 1, at(residentState[i][1]))
+    session(`demo-resident-${i + 1}`, `${label(a)}｜${a[3]}常驻`, root, residentState[i][0], i + 1.3, at(residentState[i][1]))
   }
   put(`${TEAM}/花名册.md`, `# 花名册（演示）\n\n| 名字 | 头像 | 职责 | 管什么 | 常驻对话 |\n|---|---|---|---|---|\n${assistants.map((a, i) => `| [[${TEAM}/${a[0]}/IDENTITY.md\\|${a[1]}]] | ${a[2]} | ${a[3]} | ${a[4]} | codex:demo-resident-${i + 1} |`).join('\n')}\n`)
   const mtg = 7, xhs = 6
   session('demo-unclassified', '临时资料整理（尚未归类）', safe('演示资料/临时'), '做完未读', 1, at('2026-12-07T16:42'))
-  session('demo-claude-1', 'AI 剪辑台需求池分类', workdirs[mtg], '做完未读', 2, at('2026-12-05T15:31'), [safe(`演示资料/项目工作/${projects[mtg].name}/output/需求池整理.md`)], 'claude')
+  session('demo-claude-1', 'AI 剪辑台需求池分类', workdirs[mtg], '做完未读', 2, at('2026-12-05T15:31'), [safe(`演示资料/项目工作/${projects[mtg].name}/output/需求池排序建议.md`)], 'claude')
   session('demo-workbuddy-1', '小红书封面素材清单', workdirs[xhs], '做完未读', 1, at('2026-12-08T11:12'), [], 'workbuddy')
+  // 另两条 WorkBuddy：一条只靠工作文件夹归到项目、没派单；一条在临时文件夹，没归类。都只有元信息。
+  session('demo-workbuddy-2', '远山二期测试记录核对', workdirs[0], '做完未读', 1, at('2026-12-08T15:46'), [], 'workbuddy')
+  session('demo-workbuddy-3', '临时文件归整', safe('演示资料/临时'), '做完未读', 1, at('2026-12-07T10:58'), [], 'workbuddy')
   put(`${TEAM}/总助-知秋/派单记录.md`, `# 派单记录（演示）\n\n| 哪天 | 什么事 | 交给谁 | 助理 | 对话编号 | 项目 | 到哪一档 | 做完怎么算 | 备注 |\n|---|---|---|---|---|---|---|---|---|\n${dispatch.join('\n')}\n| 2026-12-05 | AI 剪辑台需求池分类 | 砚舟 | 产品-砚舟 | claude:demo-claude-1 | ${projectPath(projects[mtg])} | 对方说做完了 | 三类需求清单 | 演示 |\n| 2026-12-08 | 小红书封面素材清单 | 橙子 | 内容-橙子 | workbuddy:demo-workbuddy-1 | ${projectPath(projects[xhs])} | 对方说做完了 | 素材清单交给阿杰 | 演示 |\n`)
   put('工作台/演示/会话计数.json', JSON.stringify({ demo: true, version: 1, sessions }, null, 2) + '\n')
   tx(() => { for (const t of ['pa_marks', 'pa_outputs', 'pa_usage', 'pa_files', 'pa_sessions', 'pa_state']) run(`DELETE FROM ${t}`) })
@@ -209,13 +216,13 @@ export async function seedDora(args) {
     }
   }
   for (const [i, [file, text, pi]] of D.inbox.entries()) {
-    put(`演示资料/收件箱/${file}.md`, `---\n类型: 待确认\n示例: 是\n更新: ${DAY}\n---\n${text}\n`)
+    put(`演示资料/收件箱/${file}.md`, `---\n类型: 待确认\n关于: ${JSON.stringify(`[[${projectPath(projects[pi]).replace(/\.md$/, '')}]]`)}\n确认: 待确认\n隐私: 内部\n示例: 是\n更新: ${DAY}\n---\n${text}\n`)
     run(`INSERT INTO inbox(id,text,source,kind,project_id,created_at) VALUES (:id,:text,:source,'材料',:project,:at)
       ON CONFLICT(id) DO UPDATE SET text=:text,source=:source,project_id=:project,done_at=NULL,result=NULL,created_at=:at`, { id: `demo-inbox-${i + 1}`, text, source: SOURCE, project: ids[pi], at: iso(DAY, `09:0${i}`) })
   }
 
   const counts = await seedXhs({ imp, run, get, put, safe })
-  put('工作台/演示/先读我.md', `# 哆啦演示实例\n\n全部人物、客户、内容与数字虚构，不写金额，固定日期 ${DAY}，演示时钟 09:30。对话和用量来自本目录“会话计数.json”，不读取真实 Codex、Claude Code、WorkBuddy 记录；夹具缺失会报错，不回退。演示对话链接只打开工作台进展。\n\n灌入前备份：${backup}\n\n同一版重跑是空操作；已灌过其他演示包（如然姐）的实例会被拒绝。请在工作台停止时灌入，不要把此实例当生产库。\n`)
+  put('工作台/演示/先读我.md', `# 哆啦演示实例\n\n全部人物、客户、内容与数字虚构，不写金额，固定日期 ${DAY}，演示时钟 09:30。对话和用量来自本目录“会话计数.json”，不读取真实 Codex、Claude Code、WorkBuddy 记录；夹具缺失会报错，不回退。演示对话链接只打开工作台进展。\n\n灌入前备份：${backup}\n\n同一版重跑是空操作；已灌过其他演示包的实例会被拒绝。请在工作台停止时灌入，不要把此实例当生产库。\n`)
   const result = { demo: true, version: VERSION, previous_version: previous?.version ?? null, complete: true, date: DAY, instance: root, app, backup, counts: { projects: projects.length, clients: D.clients.length, todos: D.todos.length, events: D.events.length, weekly_reports: Object.keys(D.weekly).length, daily_reports: Object.keys(D.daily).length, assistants: assistants.length, dispatch: dispatch.length + 2, sessions: sessions.length, waiting: D.waiting.length, automations: D.automations.length, ...counts }, changed_files: changed }
   put('工作台/演示/manifest.json', JSON.stringify(result, null, 2) + '\n')
   console.log(JSON.stringify(result, null, 2))

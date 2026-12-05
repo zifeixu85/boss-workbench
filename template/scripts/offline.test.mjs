@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { offlineBundle, buildFingerprint, restoreOffline } from './offline.mjs'
 
 test('空安装包走在线流程；错误平台或不完整离线包停在本机', t => {
-  const app = mkdtempSync(join(tmpdir(), '然姐 工作台'))
+  const app = mkdtempSync(join(tmpdir(), '哆啦 工作台'))
   t.after(() => rmSync(app, { recursive: true, force: true }))
   assert.equal(offlineBundle(app), null)
   mkdirSync(join(app, 'offline'))

@@ -13,7 +13,7 @@ const DRAFT = fileURLToPath(new URL('../confirm_ui/draft.mjs', import.meta.url))
 const SERVER = fileURLToPath(new URL('../confirm_ui/server.mjs', import.meta.url))
 const note = (meta, body = '') => `---\n${Object.entries(meta).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n${body}`
 const PROFILE = '# 知识库档案\n\n## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 全局 |\n| 助理 | 全局/助理 |\n\n## 我关注的\n\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 客户 | 工作/客户 | 待确认 |  |  |  | 方案中=未开始 |\n| 项目 | 工作 | 待确认 | 店面续租/README.md；大促/README.md |  |  | 在谈=未开始 |\n'
-/** 手册写法、做过升级检查的库（像然姐那样）：没建报告和收件箱文件夹，也没有待办和日程 */
+/** 手册写法、做过升级检查的库（像哆啦那样）：没建报告和收件箱文件夹，也没有待办和日程 */
 const handbook = {
   '知识库档案.md': PROFILE,
   'AGENTS.md': '# 入口\n\n先读 README。\n',
@@ -21,7 +21,7 @@ const handbook = {
   '全局/关于我.md': '# 关于我\n',
   '全局/助理/总助-柳晴/IDENTITY.md': '# 柳晴\n',
   '工作/客户/远山科技/README.md': note({ 类型: '客户', 名称: '远山科技', 状态: '方案中', 更新: '"2026-12-09"' }),
-  '工作/店面续租/README.md': note({ 类型: '项目', 名称: '店面续租', 状态: '在谈', 更新: '"2026-12-09"' }, '# 店面续租\n\n## 当前情况\n- 截至日期：2026-12-09\n\n## 下一步\n芳芳12月10日收齐材料，然姐谈条件。\n'),
+  '工作/店面续租/README.md': note({ 类型: '项目', 名称: '店面续租', 状态: '在谈', 更新: '"2026-12-09"' }, '# 店面续租\n\n## 当前情况\n- 截至日期：2026-12-09\n\n## 下一步\n芳芳12月10日收齐材料，哆啦谈条件。\n'),
   '工作/大促/README.md': note({ 类型: '项目', 名称: '大促', 状态: '进行中' }, '# 大促\n\n## 下一步\n- 阿杰交备货表\n'),
 }
 function kb(t, files) {
@@ -45,7 +45,7 @@ test('没有待办和日程：待办与日程可选、不勾；我的助理必�
   assert.equal(rec.theme, 'jade')
   assert.equal(rec.themes, undefined, '配色不用写颜色')
   const proj = mod(rec, 'projects').preview.items
-  assert.equal(proj.find((p) => p.name === '店面续租').next, '芳芳12月10日收齐材料，然姐谈条件。')
+  assert.equal(proj.find((p) => p.name === '店面续租').next, '芳芳12月10日收齐材料，哆啦谈条件。')
   assert.equal(proj.find((p) => p.name === '大促').at, 1)
 })
 
@@ -94,18 +94,18 @@ test('示例库：AGENTS.md 或 README 里写了“演示日期”就认得出�
 test('补复述：--with 只写 boss、profile（可选 wants、theme、某个模块的 why），锁不锁改不了；勾了但模块没勾的“最想先看到”先不勾', async (t) => {
   const base = await draft(kb(t, handbook), { today: '2026-12-01' })
   const rec = merge(base, {
-    boss: { call: '然姐', business: '山野小铺' },
-    profile: [{ id: 'who', title: '你是谁、做什么', text: '然姐，开网店和烘焙店。', sources: ['全局/关于我.md'] }],
+    boss: { call: '哆啦', business: '哆啦 AI 工作室' },
+    profile: [{ id: 'who', title: '你是谁、做什么', text: '哆啦，一人公司，给中小企业做 AI 落地。', sources: ['全局/关于我.md'] }],
     wants: [{ id: 'todo', label: '今天要做的事和日程', selected: true, module: 'tasks' }, { id: 'p', label: '项目推进到哪了', selected: true, module: 'projects' }],
     theme: 'vintage-paper',
     modules: { pa: { locked: false, why: '看柳晴在做什么' } },
   })
-  assert.equal(rec.boss.call, '然姐')
+  assert.equal(rec.boss.call, '哆啦')
   assert.equal(mod(rec, 'pa').locked, true)
   assert.equal(mod(rec, 'pa').why, '看柳晴在做什么')
   assert.equal(rec.wants[0].selected, false)
   assert.equal(rec.wants[1].selected, true)
-  assert.equal(mod(rec, 'today').preview.greeting, '早上好，然姐')
+  assert.equal(mod(rec, 'today').preview.greeting, '早上好，哆啦')
   assert.equal(rec._draft, undefined)
 })
 
@@ -119,13 +119,13 @@ test('命令行：初稿缺称呼和复述时确认页不让开；补上以后�
   const s1 = spawnSync(process.execPath, [SERVER, out, '--daemon', '--no-open', '--port', '47760'], { encoding: 'utf8', timeout: 20000 })
   assert.equal(s1.status, 1)
   const withFile = join(out, '复述.json')
-  writeFileSync(withFile, JSON.stringify({ boss: { call: '然姐', business: '山野小铺' }, profile: [{ id: 'who', title: '你是谁', text: '然姐', sources: [] }] }))
+  writeFileSync(withFile, JSON.stringify({ boss: { call: '哆啦', business: '哆啦 AI 工作室' }, profile: [{ id: 'who', title: '你是谁', text: '哆啦', sources: [] }] }))
   const r2 = spawnSync(process.execPath, [DRAFT, root, '--out', out, '--today', '2026-12-01', '--with', withFile], { encoding: 'utf8' })
   assert.equal(r2.status, 0, r2.stderr)
   assert.doesNotMatch(r2.stdout, /还要补/)
   try {
     const s2 = spawnSync(process.execPath, [SERVER, out, '--daemon', '--no-open', '--port', '47760'], { encoding: 'utf8', timeout: 20000 })
     assert.equal(s2.status, 0, s2.stderr)
-    assert.equal(JSON.parse(readFileSync(join(out, 'recommendations.json'), 'utf8')).boss.call, '然姐')
+    assert.equal(JSON.parse(readFileSync(join(out, 'recommendations.json'), 'utf8')).boss.call, '哆啦')
   } finally { spawnSync(process.execPath, [SERVER, out, '--shutdown'], { encoding: 'utf8' }) }
 })

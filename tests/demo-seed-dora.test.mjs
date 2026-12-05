@@ -1,4 +1,4 @@
-// 哆啦演示夹具（--fixture dora）：完整灌入临时实例、重跑空操作、与然姐夹具互不混写。只用临时目录。
+// 哆啦演示夹具：完整灌入临时实例、重跑空操作、拒绝其他演示包混写。只用临时目录。
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ const repo = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const base = mkdtempSync(join(tmpdir(), 'wb-dora-test-'))
 const app = join(base, 'app/工作台/程序')
 const dora = join(base, 'dora')
-const ranjie = join(base, 'ranjie')
+const other = join(base, 'other')
 const env = { ...process.env, WORKBENCH_ROOT: dora, WORKBENCH_DB: join(dora, '工作台/数据/workbench.db'), PA_CODEX_HOME: join(base, 'empty-codex'), PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(base, 'empty-claude'), PA_CLAUDE_APP_DIR: join(base, 'empty-app'), PA_IMAGE_DIRS: join(base, 'empty-images') }
 const call = (args, cwd = app, extra = {}) => spawnSync(process.execPath, args, { cwd, env: { ...env, ...extra }, encoding: 'utf8' })
 const ok = (r) => { assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout }
@@ -25,7 +25,7 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e
 after(() => rmSync(base, { recursive: true, force: true }))
 
 test('准备临时实例；无参数、未知夹具都不写入', () => {
-  mkdirSync(app, { recursive: true }); mkdirSync(dora); mkdirSync(ranjie)
+  mkdirSync(app, { recursive: true }); mkdirSync(dora); mkdirSync(other)
   cpSync(join(repo, 'template'), app, { recursive: true, filter: (p) => !/\/(node_modules|dist|\.vite|\.git)(\/|$)/.test(p) })
   symlinkSync(join(repo, 'template/node_modules'), join(app, 'node_modules'))
   for (const m of ['pa', 'xhs', 'codex-chat']) ok(call(['scripts/module.mjs', 'add', m, '--from', join(repo, 'modules', m), '--no-build'], app, { WORKBENCH_ROOT: join(base, 'app'), WORKBENCH_DB: join(base, 'app/工作台/数据/workbench.db') }))
@@ -35,7 +35,7 @@ test('准备临时实例；无参数、未知夹具都不写入', () => {
   assert.equal(existsSync(dbOf(dora)), false)
 })
 
-test('哆啦夹具拒绝未标演示的知识库和符号链接（与然姐共用保护）', () => {
+test('哆啦夹具拒绝未标演示的知识库和符号链接', () => {
   const guarded = join(base, 'guarded'); mkdirSync(guarded)
   writeFileSync(join(guarded, '知识库档案.md'), '# 自己的资料\n')
   assert.notEqual(call(seedArgs(guarded, 'dora')).status, 0)
@@ -49,8 +49,8 @@ test('完整灌入临时实例：计数、项目路径、六个等你回的对�
   ok(call(seedArgs(dora, 'dora')))
   const manifest = JSON.parse(readFileSync(join(dora, '工作台/演示/manifest.json'), 'utf8'))
   assert.equal(manifest.version, 'dora-v1'); assert.equal(manifest.complete, true); assert.equal(manifest.previous_version, null)
-  assert.deepEqual(manifest.counts, { projects: 11, clients: 3, todos: 24, events: 11, weekly_reports: 3, daily_reports: 7, assistants: 5, dispatch: 34, sessions: 40, waiting: 6, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
-  for (const [table, n] of Object.entries({ projects: 11, todos: 24, events: 11, pa_sessions: 40, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(dora, `SELECT count(*) AS n FROM ${table}`)[0].n, n, table)
+  assert.deepEqual(manifest.counts, { projects: 11, clients: 3, todos: 24, events: 11, weekly_reports: 3, daily_reports: 7, assistants: 5, dispatch: 34, sessions: 42, waiting: 6, automations: 5, topics: 12, drafts: 6, versions: 18, published: 3 })
+  for (const [table, n] of Object.entries({ projects: 11, todos: 24, events: 11, pa_sessions: 42, automation_registry: 5, xhs_pieces: 12, xhs_versions: 18, xhs_notes: 3 })) assert.equal(query(dora, `SELECT count(*) AS n FROM ${table}`)[0].n, n, table)
   assert.equal(query(dora, "SELECT count(*) AS n FROM pa_sessions WHERE origin!='演示夹具'")[0].n, 0)
   assert.equal(query(dora, "SELECT value FROM settings WHERE key='owner'")[0].value, '哆啦')
   for (const p of D.projects) assert.ok(existsSync(join(dora, `06-在办的事/${p.group}/${p.name}.md`)), p.name)
@@ -83,7 +83,7 @@ test('报告带两个总助案例，小红书灵感池按课堂要求留题不�
   const bodies = query(dora, 'SELECT data FROM xhs_versions').map((r) => r.data).join('\n')
   assert.doesNotMatch(bodies, /远山|青禾教育|云栖|王姐|周总|芳芳|小雨|赋能|抓手|闭环/)
   const all = walk(dora).map((f) => readFileSync(f, 'utf8')).join('\n') + readFileSync(join(dora, '工作台/演示/会话计数.json'), 'utf8')
-  const banned = ['sux' + 'iefang', '然姐', '山野小铺', '麦穗', '会议待办机'] // 真实客户名拆开写，仓库里不留原词
+  const banned = ['sux' + 'iefang', '会议待办机', '/Users/', 'Workspace/personal'] // 真实名字拆开写，仓库里不留原词；也不写本机路径
   for (const word of banned) assert.ok(!all.toLowerCase().includes(word), word)
   assert.doesNotMatch(all, /[0-9]+\s*(元|万元)|¥/)
 })
@@ -95,13 +95,40 @@ test('同版重跑完全不写', () => {
   assert.deepEqual([digest(dbOf(dora)), digest(manifest), statSync(manifest).mtimeMs], before)
 })
 
-test('不影响然姐夹具：默认仍灌然姐 v6；两套实例互相拒绝混写', () => {
-  ok(call(seedArgs(ranjie), app, { WORKBENCH_ROOT: ranjie, WORKBENCH_DB: dbOf(ranjie) }))
-  const rm = JSON.parse(readFileSync(join(ranjie, '工作台/演示/manifest.json'), 'utf8'))
-  assert.equal(rm.version, 'ranjie-v6'); assert.equal(rm.counts.sessions, 36); assert.equal(rm.counts.assistants, 4)
-  assert.equal(query(ranjie, "SELECT value FROM settings WHERE key='owner'")[0].value, '然姐')
-  const r0 = digest(dbOf(ranjie)), d0 = digest(dbOf(dora))
-  const doraOnRanjie = call(seedArgs(ranjie, 'dora')); assert.notEqual(doraOnRanjie.status, 0); assert.match(doraOnRanjie.stderr, /ranjie-v6/)
-  const ranjieOnDora = call(seedArgs(dora)); assert.notEqual(ranjieOnDora.status, 0)
-  assert.equal(digest(dbOf(ranjie)), r0); assert.equal(digest(dbOf(dora)), d0)
+test('项目档案：工作文件夹写相对路径，来源写原件；产出和待确认文件带 关于、确认、隐私', () => {
+  for (const [i, p] of D.projects.entries()) {
+    const text = readFileSync(join(dora, `06-在办的事/${p.group}/${p.name}.md`), 'utf8')
+    assert.match(text, new RegExp(`工作文件夹:\\n  - "演示资料/项目工作/${p.name}"\\n`), p.name)
+    for (const rel of D.projectOriginals[i]) { assert.ok(text.includes(`[[99-原始材料/${rel}]]`), rel); assert.ok(existsSync(join(dora, `99-原始材料/${rel}.md`)), rel) }
+    assert.doesNotMatch(text.split('\n---\n')[0], /output\//, '来源不写产出')
+    for (const [title] of p.outputs) {
+      const out = readFileSync(join(dora, `演示资料/项目工作/${p.name}/output/${title}.md`), 'utf8')
+      for (const field of ['关于: "[[06-在办的事/', '确认: 待确认', '隐私: 内部']) assert.ok(out.includes(field), `${p.name}/${title} ${field}`)
+    }
+  }
+  for (const [file] of D.inbox) {
+    const text = readFileSync(join(dora, `演示资料/收件箱/${file}.md`), 'utf8')
+    for (const field of ['关于: "[[06-在办的事/', '确认: 待确认', '隐私: 内部']) assert.ok(text.includes(field), `${file} ${field}`)
+  }
+})
+
+test('数字和日期与示例库一致：50 条历史问答、46 条能直接用，没有旧的 40 题', () => {
+  const all = walk(dora).map((f) => readFileSync(f, 'utf8')).join('\n')
+  assert.doesNotMatch(all, /40 (个|题|道)|40 个问题/)
+  const y = readFileSync(join(dora, '06-在办的事/客户/远山科技-二期客服助手.md'), 'utf8')
+  for (const t of ['50 条历史客服问答', '46 条能直接用', '12/04 v0.2', '12/07 v0.3', '订单查询', '2026-11-25｜会议', '2026-12-02｜微信']) assert.ok(y.includes(t), t)
+  const t = readFileSync(join(dora, '06-在办的事/课程/远山科技-员工内训.md'), 'utf8')
+  for (const w of ['约 20 人', '三楼会议室', '12/14 前出课件初稿']) assert.ok(t.includes(w), w)
+  assert.equal(query(dora, "SELECT red_id FROM xhs_account")[0].red_id, 'duola_demo_only')
+})
+
+test('其他演示包的实例拒绝灌入，数据不动；未知版本也拒绝', () => {
+  mkdirSync(join(other, '工作台/演示'), { recursive: true })
+  writeFileSync(join(other, '工作台/演示/manifest.json'), JSON.stringify({ demo: true, version: 'other-v6', complete: true }))
+  const r = call(seedArgs(other), app, { WORKBENCH_ROOT: other, WORKBENCH_DB: dbOf(other) })
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /other-v6/); assert.equal(existsSync(dbOf(other)), false)
+  const d0 = digest(dbOf(dora)), manifest = join(dora, '工作台/演示/manifest.json'), text = readFileSync(manifest, 'utf8')
+  writeFileSync(manifest, JSON.stringify({ ...JSON.parse(text), version: 'unexpected' }))
+  assert.notEqual(call(seedArgs(dora)).status, 0); assert.equal(digest(dbOf(dora)), d0)
+  writeFileSync(manifest, text)
 })

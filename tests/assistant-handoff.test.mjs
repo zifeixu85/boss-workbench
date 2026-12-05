@@ -14,18 +14,18 @@ const put = (p, s) => { mkdirSync(dirname(p), { recursive: true }); writeFileSyn
 
 test('无关项目：只改内容拦安装 → 配模块 → 自定义叫法与新助理档案 → 存稿放图 → 找回原篇改字不丢图', { skip: !existsSync(join(template, 'node_modules/hono')) }, async (t) => {
   const temp = mkdtempSync(join(tmpdir(), 'wb-handoff-'))
-  const app = join(temp, '程序'), kb = join(temp, '然姐的资料'), elsewhere = join(temp, '无关项目'), codex = join(temp, 'codex')
+  const app = join(temp, '程序'), kb = join(temp, '哆啦的资料'), elsewhere = join(temp, '无关项目'), codex = join(temp, 'codex')
   for (const p of [app, kb, elsewhere, codex]) mkdirSync(p, { recursive: true })
   cpSync(template, app, { recursive: true, filter: (p) => !/[\/](node_modules|dist|\.vite|Codex插件|数据)([\/]|$)/.test(p.slice(template.length)) })
   symlinkSync(join(template, 'node_modules'), join(app, 'node_modules'), 'junction')
   const env = { ...process.env, HOME: join(temp, 'home'), USERPROFILE: join(temp, 'home'), CODEX_HOME: codex, PA_CODEX_HOME: codex, PA_WORKBUDDY_HOME: '', PA_CLAUDE_HOME: join(temp, 'claude'), WORKBENCH_ROOT: kb, WORKBENCH_DB: join(temp, '数据/workbench.db'), WORKBENCH_NO_START: '1', NO_COLOR: '1', DEMO_TODAY: 'off' }
   let stop = async () => {}
   t.after(async () => { try { await stop() } finally { rmSync(temp, { recursive: true, force: true }) } })
-  put(join(kb, 'AGENTS.md'), '# 然姐的资料\n助理看 团队/花名册.md。\n')
+  put(join(kb, 'AGENTS.md'), '# 哆啦的资料\n助理看 团队/花名册.md。\n')
   put(join(kb, '知识库档案.md'), '## 位置\n\n| 用途 | 位置 |\n|---|---|\n| 关于我 | 关于我 |\n| 助理 | 团队 |\n| 你是谁这一页 | 关于我/USER.md |\n| 报告 | 报告 |\n| 小红书账号 | 关于我/小红书账号 |\n\n## 我关注的\n\n| 类型 | 文件夹 | 确认 |\n|---|---|---|\n| 学员 | 学员 | 已确认 |\n| 案子 | 案子 | 已确认 |\n| 作品 | 作品 | 已确认 |\n')
   for (const type of ['学员', '案子']) put(join(kb, type, '演练.md'), `---\n类型: ${type}\n名称: 演练${type}\n状态: 进行中\n---\n\n## 现在\n待核对。\n`)
   put(join(kb, '团队/花名册.md'), '| 头像 | 名字 | 职责 | 管什么 | 不管什么 | 怎么叫 | 常驻对话 |\n|---|---|---|---|---|---|---|\n| ✍️ | [[团队/内容助理-橙子/IDENTITY\\|橙子]] | 内容助理 | 写稿 | 发布 | 叫橙子 | 还没有 |\n')
-  put(join(kb, '团队/内容助理-橙子/IDENTITY.md'), '---\n类型: 角色\n名称: 橙子\n名字: 橙子\n头像: ✍️\n职责: 内容助理\n总协调: 否\n---\n\n## 我是谁\n先核事实。\n## 我怎么称呼你\n然姐。\n## 我管什么，不管什么\n写稿，不发布。\n')
+  put(join(kb, '团队/内容助理-橙子/IDENTITY.md'), '---\n类型: 角色\n名称: 橙子\n名字: 橙子\n头像: ✍️\n职责: 内容助理\n总协调: 否\n---\n\n## 我是谁\n先核事实。\n## 我怎么称呼你\n哆啦。\n## 我管什么，不管什么\n写稿，不发布。\n')
   put(join(kb, '团队/内容助理-橙子/SOUL.md'), ['我怎么想', '我怎么说话', '我会说的，和我绝不说的', '什么时候我会反对你', '每次开始先读什么', '我能自己做的', '要先问你的', '我不做的', '定期要做的'].map((s) => `## ${s}\n${'具体行为。\n'.repeat(15)}`).join('\n'))
   put(join(kb, '团队/内容助理-橙子/MEMORY.md'), '---\n类型: 角色\n---\n')
   put(join(kb, '团队/内容助理-橙子/参考/办事手册.md'), '## 看家本领\n1. **事实核对**。什么时候用：写稿。\n## 行业门道\n不编规格。\n## 示范\n先看产品资料。\n')

@@ -1,10 +1,10 @@
-// 演示灌入共用的安全检查：然姐、哆啦两套夹具都走这里，保护规则只维护一份。
+// 演示灌入的安全检查：拒绝真实目录、未标演示的知识库和符号链接；备份、隔离环境变量。
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, realpathSync, lstatSync, readdirSync } from 'node:fs'
 import { resolve, join, dirname, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 
-export const usage = '未写入。仅演示实例：node scripts/demo-seed.mjs --instance /绝对路径/演示库 --demo [--fixture ranjie|dora] [--app /绝对路径/程序]'
+export const usage = '未写入。仅演示实例：node scripts/demo-seed.mjs --instance /绝对路径/演示库 --demo [--fixture dora] [--app /绝对路径/程序]'
 
 /** 解析并核对实例：拒绝主目录、真实 Obsidian、真实 Codex/Claude 目录、仓库模板和含符号链接的内容目录。 */
 export function resolveInstance(args) {
