@@ -113,7 +113,8 @@ Mac 写 `~/Library/LaunchAgents/com.boss-workbench.<短名>.plist` 并用 `launc
 - **停后台服务**：开了开机自启的，用上面那条（Mac 上直接结束 node 进程会被系统拉起来）。没开自启、是双击“启动工作台”开的，关掉那个窗口就停了。看现在开没开：`node scripts/install.mjs --autostart status`。
 - **日志在哪**：开机自启的后台服务写在程序文件夹的 `日志/服务.log`（出错的在 `服务-错误.log`）；安装过程的日志是程序文件夹的 `install.log`。
 - **不想在 Codex 里用工作台了**：在程序文件夹里运行 `node scripts/codex-plugin.mjs uninstall`，再重开 Codex。工作台和数据都不动；想再接：`node scripts/codex-plugin.mjs install`。
-- **卸载两个 Skill（老板知识库、老板工作台）**：双击课程包里的“装环境-Mac”（Windows 是“装环境-Windows”），输入 3“清空课程环境”，再输入“清空”两个字确认。它会把两个 Skill、全局规则里记知识库的那一段、工作台的开机自启都挪进备份（`~/.boss-kb/备份/`，不删除，里面的 `说明.txt` 写着怎么恢复）。知识库和工作台的数据一个字不动；不想要了自己删“工作台”文件夹。
+- **卸载两个 Skill（老板知识库、老板工作台）**：先关掉开机自启（上面那条），再把 Skill 文件夹挪走：Codex 在 `~/.agents/skills/` 下（Windows 是 `%USERPROFILE%\.agents\skills\`），Claude Code 在 `~/.claude/skills/` 下，`boss-kb` 和 `boss-workbench` 两个文件夹拖进废纸篓（回收站）就行。知识库和工作台的数据一个字不动；不想要了自己删“工作台”文件夹。
+- **重装或换电脑前先装 Node**：工作台要 Node.js 22.18 以上。到 Node.js 官网下载 22 版（LTS）的安装包，按默认选项装完，在终端（Windows 是 PowerShell）运行 `node -v`，显示 v22.18 或更高就行。
 
 ## 示例数据（--demo）
 
