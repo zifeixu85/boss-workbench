@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, Smartphone, LineChart, PenLine, MoreHorizontal } from 'lucide-react'
+import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, LineChart, PenLine, MoreHorizontal } from 'lucide-react'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,6 @@ import { dateWithRel } from '@/lib/format'
 import { useStudio } from '../api'
 import { XhsPreviewName } from '../account-name'
 import { toast } from 'sonner'
-import { usePieceParam } from '../lib'
 import { ContentOverlays } from '../ContentOverlays'
 import { ScheduleDialog, PublishDialog } from '../dialogs'
 import { ChatPane } from './ChatPane'
@@ -38,7 +37,6 @@ const START_LABEL: Record<string, string> = { 选题: '从选题开始', 旧笔�
 export function Workspace({ id }: { id: string }) {
   const { data, error, refetch } = useStudio(id)
   const qc = useQueryClient()
-  const sheet = usePieceParam()
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const paneParam = params.get('pane')
@@ -167,7 +165,8 @@ export function Workspace({ id }: { id: string }) {
   const bodyTab: Tab = visibleTab === 'preview' ? 'draft' : visibleTab
   const shownTab = pane === 'chat' ? 'chat' : bodyTab
   const closeOverlay = () => setTab('draft')
-  const previewBtn = data.has_draft && <Button className="xhs-preview-btn" variant="outline" size="sm" onClick={async () => { await ensureSaved().catch(() => undefined); setTab('preview') }} title="看读者看到的样子"><Eye />预览</Button>
+  // 页头主按钮是“预览”（2026-12-05 A梦）；定稿、发布、排期这些流程动作收进“更多”
+  const previewBtn = data.has_draft && <Button className="xhs-solid xhs-preview-btn" size="sm" onClick={async () => { await ensureSaved().catch(() => undefined); setTab('preview') }} title="看读者看到的样子"><Eye />预览</Button>
   const bar = <DraftBar draft={draft} version={data.version} dirty={dirty} saving={saving} locked={locked} compact={narrow} onSave={() => { void ensureSaved().catch(() => undefined) }} onDiscard={discard} />
   return (
     <div ref={root} className="xhs-workspace" data-pane={pane}>
@@ -176,16 +175,15 @@ export function Workspace({ id }: { id: string }) {
           <AccountPicker id={id} account={p.account} disabled={data.running || saving} />
           {writers.length > 0 && <span className="xhs-head-writer hidden items-center gap-1 text-xs text-muted-foreground" title="选题是谁存的、每一版是谁写的"><PenLine className="size-3" />{writers.join('、')}</span>}
           <span className="xhs-stage"><i />{p.status}</span>
-          {['灵感池', '已选', '写稿中'].includes(p.status) && <Button className="xhs-solid" size="sm" disabled={!data.has_draft || locked} onClick={async () => { await ensureSaved(); setDlg('final') }}><CheckCheck />定稿 · 排期</Button>}
-          {p.status === '待发布' && <Button size="sm" onClick={async () => { await ensureSaved(); setDlg('publish') }}><Send />标记已发布</Button>}
-          {p.status === '已发布' && <Button size="sm" variant="outline" asChild><Link to={`/content/data?piece=${p.id}`}><LineChart />看数据</Link></Button>}
-          {/* 不常用的收进“更多”：排期、看单篇 */}
+          {previewBtn}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button className="xhs-more" variant="ghost" size="icon-sm" aria-label="更多" title="更多"><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
               {p.scheduled_date && p.status !== '已发布' && <><DropdownMenuLabel className="text-xs font-normal text-muted-foreground">排在 {dateWithRel(p.scheduled_date)} {p.scheduled_time}</DropdownMenuLabel><DropdownMenuSeparator /></>}
+              {['灵感池', '已选', '写稿中'].includes(p.status) && <DropdownMenuItem disabled={!data.has_draft || locked} onSelect={async () => { await ensureSaved(); setDlg('final') }}><CheckCheck />定稿 · 排期</DropdownMenuItem>}
+              {p.status === '待发布' && <DropdownMenuItem onSelect={async () => { await ensureSaved(); setDlg('publish') }}><Send />标记已发布</DropdownMenuItem>}
+              {p.status === '已发布' && <DropdownMenuItem asChild><Link to={`/content/data?piece=${p.id}`}><LineChart />看数据</Link></DropdownMenuItem>}
               {p.status !== '已发布' && <DropdownMenuItem onSelect={() => setDlg('schedule')}><CalendarClock />{p.scheduled_date ? '改排期' : '只排期，先不定稿'}</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </>}>
@@ -202,7 +200,6 @@ export function Workspace({ id }: { id: string }) {
           {([['draft', '稿件'], ['cover', '封面图片'], ['versions', `版本${data.versions.length ? ` ${data.versions.length}` : ''}`], ['chat', '对话']] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={shownTab === value} onClick={() => selectPane(value)}>{label}</button>)}
         </nav>
-        {narrow && previewBtn}
         {narrow && pane !== 'chat' && bar}
       </div>
       <div ref={grid} style={chat.style} className="xhs-workspace-grid">
@@ -214,7 +211,6 @@ export function Workspace({ id }: { id: string }) {
               { value: 'draft', label: '稿件', icon: FileText },
               { value: 'cover', label: '封面图片', icon: Images }, { value: 'versions', label: '版本', icon: History, count: data.versions.length },
             ]} />
-            {!narrow && previewBtn}
             {!narrow && bar}
           </div>
           <div className="xhs-draft-content relative min-h-0 flex-1 overflow-y-auto">
