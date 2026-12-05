@@ -3,7 +3,6 @@ import { artifactHostRoutes } from './artifact-origin.ts'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
-import { streamSSE } from 'hono/streaming'
 import { existsSync, watch, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { open, dataVersion, APP_DIR, ROOT, DB_PATH } from './db.ts'
@@ -19,6 +18,7 @@ import { loadHooks } from './module-hooks.ts'
 import { startJobs } from './jobs/service.ts'
 import { startCalendarSync } from './calendar/service.ts'
 import { recordService } from './assistant/launch.ts'
+import { createLive } from './live.ts'
 
 const PORT = Number(process.env.PORT || 4517) // 默认 4517；被占用时启动加 PORT=4527 这样换一个
 const HOST = '127.0.0.1'
@@ -48,29 +48,10 @@ app.use('/api/*', async (c, next) => {
 
 app.onError(errorResponse)
 
-// 实时推送。页面连上时带 ?notify=on 表示“这个浏览器点过开启提醒、也允许了通知”：有这样的页面开着，提醒走浏览器通知；
-// 一个都没有（页面关了、切到后台超过半分钟会断开、没允许通知），提醒走电脑系统通知（见 reminders/service.ts）
-type Sink = (data: string, event?: string) => Promise<void>
-const sinks = new Set<Sink>()
-const notifySinks = new Set<Sink>()
-const drop = (s: Sink) => { sinks.delete(s); notifySinks.delete(s) }
-function broadcast(payload: Record<string, unknown>, event = 'change') {
-  const data = JSON.stringify({ ...payload, at: Date.now() })
-  for (const s of sinks) s(data, event).catch(() => drop(s))
-}
-app.get('/api/live', (c) => streamSSE(c, async (stream) => {
-  const sink: Sink = (data, event = 'change') => stream.writeSSE({ data, event })
-  sinks.add(sink)
-  // 只认工作台自己的页面：别的网站也能连这个地址，不能让它“占个名额”把系统通知都改成浏览器通知
-  const origin = c.req.header('origin')
-  const site = c.req.header('sec-fetch-site')
-  const own = (!origin || isLocal(origin.replace(/^https?:\/\//, ''))) && (!site || site === 'same-origin')
-  // notify=on：页面里点过“开启提醒”（老版本页面发的 notify=1 不算：那时只看有没有权限，打开页面就会弹）
-  if (c.req.query('notify') === 'on' && own) notifySinks.add(sink)
-  stream.onAbort(() => { drop(sink) })
-  await stream.writeSSE({ data: JSON.stringify({ reason: 'hello' }), event: 'change' })
-  while (!stream.aborted) await stream.sleep(25000).then(() => stream.writeSSE({ data: '{}', event: 'ping' }))
-}))
+// 实时推送 /api/live（同一浏览器的页面共用一条连接、老页面限时，见 live.ts）。broadcast 在上面的中间件里用到，函数声明会提升
+const live = createLive({ isLocal })
+live.mount(app)
+function broadcast(payload: Record<string, unknown>, event = 'change') { live.broadcast(payload, event) }
 
 // 装进来的模块的接入点（今日页重点卡的数、导入目标……）：启动时加载一遍，之后装了新模块由 modules-live.ts 再加载
 await loadHooks()
@@ -140,7 +121,7 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
   if (d) console.log(`演示日期：${d}（DEMO_TODAY=off 可以换回真实日期）`)
   // 提醒：每 30 秒算一遍（不靠页面开着），见 reminders/
   startReminders({
-    browsers: () => notifySinks.size,
+    browsers: live.notifyBrowsers,
     push: (p: PushPayload) => broadcast({ ...p }, 'reminder'),
     base: `http://${HOST}:${PORT}`,
   })
