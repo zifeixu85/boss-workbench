@@ -196,9 +196,11 @@
 .xc .xc-pad-generated { display: none; }
 
 /* 电脑版笔记页：左图右文，只有右边滚动；高度跟着窗口，宽度 = 3:4 图 + 右栏 */
-.xp-desk { --h: min(680px, calc(100dvh - 140px)); display: flex; height: var(--h); width: min(100%, calc(var(--h) * 0.75 + 460px)); background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55); }
-.xp-desk-media { flex: 1 1 auto; min-width: 0; display: grid; place-items: center; background: #f5f5f5; container-type: size; }
-.xp-desk-gallery { position: relative; width: min(100cqw, 75cqh); aspect-ratio: 3 / 4; overflow: hidden; }
+/* 图片区固定 3:4，高度受窗口高和宽两头限制；里面的图按 3:4 整体等比缩放，不裁不拉 */
+.xp-desk { --side: 440px; --h: min(680px, calc(100dvh - 140px), calc((100vw - 48px - var(--side)) * 4 / 3)); display: flex; height: var(--h); width: calc(var(--h) * 0.75 + var(--side)); background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55); }
+.xp-desk-media { flex: none; height: 100%; aspect-ratio: 3 / 4; background: #f5f5f5; container-type: size; }
+.xp-desk-gallery { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.xp-desk-gallery .xp-gallery-track > * { aspect-ratio: 3 / 4; }
 .xp-desk-arrow { position: absolute; top: 50%; z-index: 2; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: #333; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); opacity: 0; transition: opacity 0.15s; }
 .xp-desk-arrow svg { width: 18px; height: 18px; }
 .xp-desk-arrow.is-prev { left: 12px; } .xp-desk-arrow.is-next { right: 12px; }
@@ -206,7 +208,7 @@
 .xp-desk-dots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2; display: flex; justify-content: center; gap: 5px; }
 .xp-desk-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 0.6); box-shadow: 0 0 2px rgb(0 0 0 / 0.3); }
 .xp-desk-dots i.on { background: var(--xp-red); }
-.xp-desk-side { flex: 0 0 min(460px, 52%); min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--xp-line); }
+.xp-desk-side { flex: 0 0 var(--side); min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--xp-line); }
 .xp-desk-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 22px 12px; }
 .xp-desk-head .xp-avatar { width: 38px; height: 38px; font-size: 14px; }
 .xp-desk-head .xp-nav-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
