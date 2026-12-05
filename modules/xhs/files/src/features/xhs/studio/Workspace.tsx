@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, Smartphone, LineChart, PenLine } from 'lucide-react'
+import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, Smartphone, LineChart, PenLine, MoreHorizontal } from 'lucide-react'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,7 +18,6 @@ import { ContentOverlays } from '../ContentOverlays'
 import { ScheduleDialog, PublishDialog } from '../dialogs'
 import { ChatPane } from './ChatPane'
 import { DraftEditor } from './DraftEditor'
-import { PreviewTab } from './PreviewTab'
 import { PreviewOverlay } from './PreviewOverlay'
 import { CoverTab } from './CoverTab'
 import { VersionsTab } from './VersionsTab'
@@ -43,7 +43,6 @@ export function Workspace({ id }: { id: string }) {
   const tabParam = params.get('tab')
   const paneParam = params.get('pane')
   const narrow = useNarrow()
-  const [full, setFull] = useState(false)
   const setTab = useCallback((value: Tab) => setParams(p => {
     const next = new URLSearchParams(p)
     next.set('tab', value)
@@ -163,25 +162,32 @@ export function Workspace({ id }: { id: string }) {
   const pane = defaultPane(paneParam, data.has_draft)
   // 有稿子时默认先看预览（2026-12-05 A梦）；地址写了 tab 照写，封面图片、版本属于稿件段
   const visibleTab = visibleTabOf(tabParam, pane)
-  const narrowTab = pane === 'chat' ? 'chat' : visibleTab
-  // 窄屏的预览是全屏遮罩，底下垫着稿件；宽屏在预览页签里点“全屏看”也是它
-  const overlay = data.has_draft && ((narrow && pane !== 'chat' && visibleTab === 'preview') || (full && visibleTab === 'preview'))
-  const bodyTab: Tab = narrow && visibleTab === 'preview' ? 'draft' : visibleTab
-  const closeOverlay = () => { setFull(false); if (narrow) setTab('draft') }
+  // 预览不是页签，是一个按钮：点了（或有稿子刚打开时）盖一层全屏预览，底下垫着稿件。宽屏左图右文，窄屏手机样子
+  const overlay = data.has_draft && visibleTab === 'preview' && !(narrow && pane === 'chat')
+  const bodyTab: Tab = visibleTab === 'preview' ? 'draft' : visibleTab
+  const shownTab = pane === 'chat' ? 'chat' : bodyTab
+  const closeOverlay = () => setTab('draft')
+  const previewBtn = data.has_draft && <Button className="xhs-preview-btn" variant="outline" size="sm" onClick={async () => { await ensureSaved().catch(() => undefined); setTab('preview') }} title="看读者看到的样子"><Eye />预览</Button>
   const bar = <DraftBar draft={draft} version={data.version} dirty={dirty} saving={saving} locked={locked} compact={narrow} onSave={() => { void ensureSaved().catch(() => undefined) }} onDiscard={discard} />
   return (
     <div ref={root} className="xhs-workspace" data-pane={pane}>
       <PageHeader eyebrow={`创作 · ${START_LABEL[p.start?.kind ?? ''] ?? (p.topic_date ? '从选题开始' : '记下的选题')}${p.pillar_name ? ` · ${p.pillar_name}` : ''}`} title={draft.title || p.title}
         actions={<>
-          {p.scheduled_date && p.status !== '已发布' && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="size-3.5" />{dateWithRel(p.scheduled_date)} {p.scheduled_time}</span>}
-          {p.status !== '已发布' && <Button variant="outline" size="sm" onClick={() => setDlg('schedule')}><CalendarClock />{p.scheduled_date ? '改排期' : '排期'}</Button>}
-          <Button className="xhs-act-sheet" variant="outline" size="sm" onClick={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</Button>
           <AccountPicker id={id} account={p.account} disabled={data.running || saving} />
           {writers.length > 0 && <span className="xhs-head-writer hidden items-center gap-1 text-xs text-muted-foreground" title="选题是谁存的、每一版是谁写的"><PenLine className="size-3" />{writers.join('、')}</span>}
           <span className="xhs-stage"><i />{p.status}</span>
           {['灵感池', '已选', '写稿中'].includes(p.status) && <Button className="xhs-solid" size="sm" disabled={!data.has_draft || locked} onClick={async () => { await ensureSaved(); setDlg('final') }}><CheckCheck />定稿 · 排期</Button>}
           {p.status === '待发布' && <Button size="sm" onClick={async () => { await ensureSaved(); setDlg('publish') }}><Send />标记已发布</Button>}
           {p.status === '已发布' && <Button size="sm" variant="outline" asChild><Link to={`/content/data?piece=${p.id}`}><LineChart />看数据</Link></Button>}
+          {/* 不常用的收进“更多”：排期、看单篇 */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button className="xhs-more" variant="ghost" size="icon-sm" aria-label="更多" title="更多"><MoreHorizontal /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              {p.scheduled_date && p.status !== '已发布' && <><DropdownMenuLabel className="text-xs font-normal text-muted-foreground">排在 {dateWithRel(p.scheduled_date)} {p.scheduled_time}</DropdownMenuLabel><DropdownMenuSeparator /></>}
+              {p.status !== '已发布' && <DropdownMenuItem onSelect={() => setDlg('schedule')}><CalendarClock />{p.scheduled_date ? '改排期' : '只排期，先不定稿'}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>}>
         {/* 属于哪个账号、谁写的（约定 11.14）：选题是谁存的，加上每一版的作者 */}
         {(p.account || writers.length > 0) && (
@@ -193,9 +199,10 @@ export function Workspace({ id }: { id: string }) {
       </PageHeader>
       <div className="xhs-pane-switch">
         <nav className="xhs-pane-tabs" aria-label="创作视图">
-          {([['draft', '稿件'], ['preview', '预览'], ['cover', '封面图片'], ['versions', `版本${data.versions.length ? ` ${data.versions.length}` : ''}`], ['chat', '对话']] as const).map(([value, label]) =>
-            <button key={value} type="button" aria-pressed={narrowTab === value} onClick={() => selectPane(value)}>{label}</button>)}
+          {([['draft', '稿件'], ['cover', '封面图片'], ['versions', `版本${data.versions.length ? ` ${data.versions.length}` : ''}`], ['chat', '对话']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={shownTab === value} onClick={() => selectPane(value)}>{label}</button>)}
         </nav>
+        {narrow && previewBtn}
         {narrow && pane !== 'chat' && bar}
       </div>
       <div ref={grid} style={chat.style} className="xhs-workspace-grid">
@@ -203,10 +210,11 @@ export function Workspace({ id }: { id: string }) {
         <PaneResizer container={grid} chat={chat} />
         <section ref={draftCard} className="xhs-draft-card flex min-h-[560px] min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-paper lg:min-h-0">
           <div className="xhs-draft-toolbar flex flex-wrap items-center gap-3 border-b px-5 py-3">
-            <ViewTabs className="xhs-draft-tabs" label="稿件区" value={visibleTab} onChange={setTab} items={[
-              { value: 'draft', label: '稿件', icon: FileText }, { value: 'preview', label: '预览', icon: Eye },
+            <ViewTabs className="xhs-draft-tabs" label="稿件区" value={bodyTab} onChange={setTab} items={[
+              { value: 'draft', label: '稿件', icon: FileText },
               { value: 'cover', label: '封面图片', icon: Images }, { value: 'versions', label: '版本', icon: History, count: data.versions.length },
             ]} />
+            {!narrow && previewBtn}
             {!narrow && bar}
           </div>
           <div className="xhs-draft-content relative min-h-0 flex-1 overflow-y-auto">
@@ -221,7 +229,6 @@ export function Workspace({ id }: { id: string }) {
             )}
             <XhsPreviewName.Provider value={p.account || ''}><div className={flash ? 'xhs-draft-flash' : undefined}>
               {bodyTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} ai={data.ai_check} dirty={dirty} />}
-              {bodyTab === 'preview' && <PreviewTab draft={draft} piece={p} ai={data.ai_check} dirty={dirty} onFull={() => setFull(true)} />}
               {bodyTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} />}
               {bodyTab === 'versions' && <VersionsTab id={p.id} account={p.account} versions={data.versions} current={data.version} dirty={dirty} readOnly={locked || saving} onRestored={() => setDirty(false)} />}
             </div></XhsPreviewName.Provider>
