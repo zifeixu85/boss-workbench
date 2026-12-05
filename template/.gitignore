@@ -24,3 +24,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 运行时和打包产物：日志、离线安装缓存、离线包输出
+日志/
+.offline-install/
+offline/
+# 开机自启用的启动文件（Windows，scripts/autostart.mjs 生成，带本机路径）
+启动工作台.bat
+启动工作台.vbs

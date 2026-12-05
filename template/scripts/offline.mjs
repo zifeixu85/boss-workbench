@@ -7,6 +7,12 @@ export const sha256 = file => createHash('sha256').update(readFileSync(file)).di
 export const platformKey = process.platform + '-' + process.arch
 
 // 只要网页的构建输入变了（例如已加 PA 模块），就在现场使用随包工具重新构建。
+/** 课程包收不收这个文件（相对仓库根目录）：测试（tests/ 文件夹、*.test.*）不进包，安装和升级都不用它们 */
+export function packagedFile(rel) {
+  const parts = rel.replace(/\\/g, '/').split('/')
+  return !parts.includes('tests') && !/\.test\.[^.\/]+$/.test(parts[parts.length - 1])
+}
+
 export function buildFingerprint(app) {
   const hash = createHash('sha256')
   function collect(rel) {

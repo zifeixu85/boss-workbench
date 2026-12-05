@@ -154,7 +154,7 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --da
 | `references/CloudBase接入与开通.md`、`上线前检查清单.md`、`只读版怎么做.md`、`上线-常见问题.md` | 上线用的参考：接入和开通、逐条检查、打码和口令锁、常见问题 |
 | `template/` | 工作台模板（React + shadcn + SQLite）单独发布，放进本文件夹后才能搭；没有就停下，告诉老板“工作台模板还没装好” |
 
-脚本只用 Node 自带功能，Mac 和 Windows 都能跑。测试在仓库根目录运行：`node --test scripts/tests/*.test.mjs scripts/deploy/tests/*.test.mjs`（安装 Skill 时不带 `tests/`）。
+脚本只用 Node 自带功能，Mac 和 Windows 都能跑。测试在仓库根目录运行：`node --test scripts/tests/*.test.mjs scripts/deploy/tests/*.test.mjs`（课程包和离线包都不带 `tests/` 文件夹和 `*.test.*` 文件，安装、升级用不到它们）。
 
 ## 搭好后的联动与配工具
 

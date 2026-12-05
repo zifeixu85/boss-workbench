@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, statSync, utimesSync, writeFileSync, rmSync } f
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { offlineBundle, buildFingerprint, restoreOffline } from './offline.mjs'
+import { offlineBundle, buildFingerprint, packagedFile, restoreOffline } from './offline.mjs'
 
 test('空安装包走在线流程；错误平台或不完整离线包停在本机', t => {
   const app = mkdtempSync(join(tmpdir(), '哆啦 工作台'))
@@ -59,4 +59,11 @@ test('平台错配、锁文件过期、包损坏均拒绝使用，源码按指�
   assert.equal(offlineBundle(app).prebuilt, true)
   writeFileSync(join(app, 'index.html'), '山野小铺')
   assert.equal(offlineBundle(app).prebuilt, false)
+})
+
+test('课程包不收测试文件：tests/ 文件夹和 *.test.* 都排除，程序文件照收', () => {
+  for (const rel of ['scripts/tests/kb-scan.test.mjs', 'modules/pa/tests/kb.test.ts', 'template/scripts/offline.test.mjs', 'template/server/services/findings-file.test.ts', 'scripts/tests/fixtures/status-map-cases.json'])
+    assert.equal(packagedFile(rel), false, rel)
+  for (const rel of ['SKILL.md', 'template/scripts/offline.mjs', 'template/server/index.ts', 'scripts/kb-rules.json', 'references/测试与验收.md', 'template/src/latest.ts'])
+    assert.equal(packagedFile(rel), true, rel)
 })

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 在目标平台从锁文件干净安装。只收 Git 登记的课程文件，排除运行时数据。
+// 在目标平台从锁文件干净安装。只收 Git 登记的课程文件，排除运行时数据和测试（tests/、*.test.*）。
 import { execFileSync } from 'node:child_process'
 import { readFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { buildFingerprint, platformKey, sha256 } from '../template/scripts/offline.mjs'
+import { buildFingerprint, packagedFile, platformKey, sha256 } from '../template/scripts/offline.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const { values } = parseArgs({ options: { out: { type: 'string' }, 'offline-npm': { type: 'boolean' } } })
@@ -23,7 +23,7 @@ try {
   const skill = join(temp, 'boss-workbench'), app = join(skill, 'template')
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
   // 允许总控提交前从本地工作区打候选包，只补本版明确新增的运行文件。
-  for (const rel of new Set([...files, 'scripts/pack-offline.mjs', 'template/scripts/offline.mjs', 'template/scripts/offline.test.mjs'])) {
+  for (const rel of new Set([...files, 'scripts/pack-offline.mjs', 'template/scripts/offline.mjs'].filter(packagedFile))) {
     const dest = join(skill, rel)
     mkdirSync(dirname(dest), { recursive: true })
     cpSync(join(root, rel), dest, { preserveTimestamps: true })
