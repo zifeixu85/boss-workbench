@@ -40,7 +40,8 @@ try {
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(meta, null, 2) + '\n')
   for (const name of ['node_modules', 'dist']) rmSync(join(app, name), { recursive: true })
   const zip = join(staging, 'course.zip')
-  execFileSync('tar', ['-acf', zip, 'boss-workbench'], { cwd: temp, env })
+  // 中文文件名要标 UTF-8，否则 Windows 自带解压会乱码
+  execFileSync('tar', ['--options', 'zip:hdrcharset=UTF-8', '-acf', zip, 'boss-workbench'], { cwd: temp, env })
   renameSync(zip, result)
   console.log(JSON.stringify({ result, dependenciesBytes: statSync(archive).size, fullBytes: statSync(result).size, ...meta }))
 } finally {
