@@ -1,7 +1,11 @@
-// 封面页签：3:4 大封面 + 换模板、换垫图、换底色、改大字；下面是这篇的全部图片。封面用模板实时画，不依赖生图。归属：小红书内容模块。 封面设置随稿件栏实际宽度排列。
+// 封面图片页签：3:4 大封面 + 换模板、换垫图、换底色、改大字；下面逐页改每张图上的字和垫图、加页删页（原来在稿件页签里，2026-12-05 A梦 要求并到这里）。封面用模板实时画，不依赖生图。归属：小红书内容模块。 封面设置随稿件栏实际宽度排列。
+import { Plus, Trash2 } from 'lucide-react'
 import { charCount } from '@shared/xhs-check'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/ui/button'
+import { Choice } from '@/components/form'
 import { CoverArt, PageArt, TEMPLATE_NAMES, TONE_NAMES } from '../phone/Cover'
 import { Pad, PAD_NAMES } from '../phone/pads'
 import type { Draft } from '../types'
@@ -18,8 +22,9 @@ function Opt({ on, onClick, children, label }: { on: boolean; onClick: () => voi
 
 export function CoverTab({ draft, onChange, readOnly }: { draft: Draft; onChange: (p: Partial<Draft>) => void; readOnly: boolean }) {
   const set = (k: 'template' | 'pad' | 'tone', v: string) => onChange({ cover: { ...draft.cover, [k]: v } })
+  const setPage = (i: number, patch: Partial<Draft['pages'][number]>) => onChange({ pages: draft.pages.map((p, k) => (k === i ? { ...p, ...patch } : p)) })
   return (
-    <fieldset disabled={readOnly} className="grid min-w-0 grid-cols-1 gap-6 px-5 py-5 disabled:opacity-70">
+    <fieldset disabled={readOnly} className="xhs-cover-tab grid min-w-0 grid-cols-1 gap-6 px-5 py-5 disabled:opacity-70">
       <div className="xhs-cover-layout grid gap-6">
         <div>
           <div className="overflow-hidden rounded-xl shadow-float"><CoverArt text={draft.cover_text} cover={draft.cover} pages={draft.pages} seed={draft.title} /></div>
@@ -70,13 +75,32 @@ export function CoverTab({ draft, onChange, readOnly }: { draft: Draft; onChange
         </div>
       </div>
       <div>
-        <div className="mb-2 flex items-baseline justify-between"><span className="text-[13px] font-semibold">这篇的 {draft.pages.length} 张图</span><span className="text-xs text-muted-foreground">内页的字在“稿件”里改</span></div>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-6">
-          <div className="overflow-hidden rounded-lg shadow-paper"><CoverArt text={draft.cover_text} cover={draft.cover} pages={draft.pages} seed={draft.title} /></div>
-          {draft.pages.slice(1).map((p, i) => <div key={i} className="overflow-hidden rounded-lg shadow-paper"><PageArt page={p} index={i + 1} total={draft.pages.length} cover={draft.cover} /></div>)}
-        </div>
+        <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-[13px] font-semibold">图片页 · {draft.pages.length} 张</span><span className="text-xs text-muted-foreground">第一行是大字，换行后是小字</span></div>
+        <ol className="grid gap-2">
+          {draft.pages.map((p, i) => (
+            <li key={i} className="xhs-page-row grid grid-cols-[52px_minmax(0,1fr)] items-start gap-2.5">
+              <div className="relative overflow-hidden rounded-md shadow-paper">
+                {i === 0 ? <CoverArt text={draft.cover_text} cover={draft.cover} pages={draft.pages} seed={draft.title} /> : <PageArt page={p} index={i} total={draft.pages.length} cover={draft.cover} />}
+                <span className={cn('num absolute top-0.5 left-0.5 grid size-4 place-items-center rounded text-[10px] font-semibold', i === 0 ? 'bg-primary text-primary-foreground' : 'bg-background/90 text-muted-foreground')}>{i === 0 ? '封' : i + 1}</span>
+              </div>
+              {i === 0 ? (
+                <p className="pt-1 text-xs leading-relaxed text-muted-foreground">封面的字就是上面的“封面大字”。</p>
+              ) : (
+                <div className="grid min-w-0 gap-1">
+                  <Textarea aria-label={`第 ${i + 1} 张图上的字`} rows={2} value={p.text} onChange={(e) => setPage(i, { text: e.target.value })} className={cn('min-h-0 text-[13px]', /【待补/.test(p.text) && 'border-warn bg-warn-soft/40')} />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Choice className="h-7 w-[104px] text-xs" value={p.pad ?? null} onChange={(v) => setPage(i, { pad: v })} allowEmpty emptyLabel="垫图自动挑"
+                      options={Object.entries(PAD_NAMES).map(([k, v]) => ({ value: k, label: v.split('：')[0].slice(0, 7) }))} />
+                    <Button type="button" size="icon-xs" variant="ghost" aria-label="删掉这页" title="删掉这页" onClick={() => onChange({ pages: draft.pages.filter((_, k) => k !== i) })}><Trash2 /></Button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+        <Button type="button" size="xs" variant="outline" className="mt-2 w-fit" onClick={() => onChange({ pages: [...draft.pages, { role: '内页', text: '' }] })}><Plus />加一页</Button>
       </div>
-      <p className="rounded-lg bg-muted/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">可以在对话里放入图片，再选作封面。AI 生成的图会标明来源；没放图的内页保留实拍占位，也能在“稿件”里逐页调整。</p>
+      <p className="rounded-lg bg-muted/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">可以在对话里放入图片，再选作封面。AI 生成的图会标明来源；没放图的内页保留实拍占位。</p>
     </fieldset>
   )
 }

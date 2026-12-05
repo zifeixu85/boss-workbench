@@ -1,7 +1,7 @@
 // 创作改版纯函数验收。2026-11-27 A梦要求改版。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accountState, chatBounds, defaultPane, chatWidth, draftText, exportFilename, versionRows } from '../files/src/features/xhs/studio/studio-utils.ts'
+import { accountState, chatBounds, defaultPane, chatWidth, draftText, exportFilename, versionRows, visibleTabOf } from '../files/src/features/xhs/studio/studio-utils.ts'
 
 test('分隔条：默认比例、上下限、异常值、缩窗后仍给稿件留位置', () => {
   assert.equal(chatWidth(null, 1000), 400)
@@ -40,10 +40,21 @@ test('文字导出保留正文、每页换行、话题与备用标题；文件�
   assert.equal(exportFilename(' ', 'txt'), '小红书稿件.txt')
 })
 
-test('窄屏默认页签：有稿子先看稿子，没稿子进对话，地址写明的照地址', () => {
-  assert.equal(defaultPane(null, true), 'draft')
+test('默认页签：有稿子先看预览（全屏手机），没稿子进对话，地址写明的照地址（2026-12-05 A梦）', () => {
+  assert.equal(defaultPane(null, true), 'preview')
   assert.equal(defaultPane(null, false), 'chat')
   assert.equal(defaultPane('chat', true), 'chat')
+  assert.equal(defaultPane('draft', true), 'draft')
   assert.equal(defaultPane('preview', false), 'preview')
-  assert.equal(defaultPane('乱写', true), 'draft')
+  assert.equal(defaultPane('乱写', true), 'preview')
+})
+
+test('右边显示哪个页签：地址写了 tab 就照写；没写时跟着默认面板走', () => {
+  assert.equal(visibleTabOf(null, 'preview'), 'preview')
+  assert.equal(visibleTabOf(null, 'draft'), 'draft')
+  assert.equal(visibleTabOf(null, 'chat'), 'draft')
+  assert.equal(visibleTabOf('cover', 'draft'), 'cover')
+  assert.equal(visibleTabOf('versions', 'preview'), 'preview')
+  assert.equal(visibleTabOf('preview', 'draft'), 'draft')
+  assert.equal(visibleTabOf('乱写', null), 'draft')
 })

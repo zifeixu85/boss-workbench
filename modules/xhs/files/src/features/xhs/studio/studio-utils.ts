@@ -30,8 +30,17 @@ export function exportFilename(title: string, ext: 'md' | 'txt') {
   return `${title.replace(/[\\/:*?"<>|\r\n]/g, ' ').trim().slice(0, 80) || '小红书稿件'}.${ext}`
 }
 
-/** 窄屏先看哪一段：地址写了就按地址；没写时有稿子先看稿子，没稿子先进对话。 */
+/** 先看哪一段：地址写了就按地址；没写时有稿子先看预览（全屏手机），没稿子先进对话。2026-12-05 A梦：默认先看预览。 */
 export function defaultPane(param: string | null, hasDraft: boolean): 'chat' | 'draft' | 'preview' {
   if (param === 'chat' || param === 'draft' || param === 'preview') return param
-  return hasDraft ? 'draft' : 'chat'
+  return hasDraft ? 'preview' : 'chat'
+}
+
+export type StudioTab = 'draft' | 'preview' | 'cover' | 'versions'
+const TABS: readonly string[] = ['draft', 'preview', 'cover', 'versions']
+/** 右边稿件区显示哪个页签：面板是预览就看预览；地址写了 tab 照写（但面板选了稿件时不显示预览）；都没写看稿件。 */
+export function visibleTabOf(tab: string | null, pane: 'chat' | 'draft' | 'preview' | null): StudioTab {
+  if (pane === 'preview') return 'preview'
+  const t = tab && TABS.includes(tab) ? tab as StudioTab : 'draft'
+  return t === 'preview' ? 'draft' : t
 }

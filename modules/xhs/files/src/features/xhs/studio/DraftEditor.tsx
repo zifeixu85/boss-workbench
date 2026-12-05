@@ -1,15 +1,13 @@
-// 稿件页签：形式、标题和备选、封面大字、图片页、正文、话题、Codex 自己核过的、发布前检查。直接能改，⌘+回车存一版。归属：小红书内容模块。 窄稿件栏的内页编辑器不挤压输入框。
+// 稿件页签：形式、标题和备选、正文、话题（封面和图片页在“封面图片”页签，2026-12-05 A梦）、Codex 自己核过的、发布前检查。直接能改，⌘+回车存一版。归属：小红书内容模块。 窄稿件栏的内页编辑器不挤压输入框。
 import { useState, type ReactNode } from 'react'
-import { ArrowLeftRight, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeftRight, X } from 'lucide-react'
 import { charCount } from '@shared/xhs-check'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { Choice } from '@/components/form'
 import { useChecks } from '../lib'
 import { ChecksPanel } from '../ChecksPanel'
-import { PAD_NAMES } from '../phone/pads'
 import type { AiCheck, Draft } from '../types'
 
 function Field({ label, count, max, hint, summary, children }: { label: string; count?: number; max?: number; hint?: ReactNode; summary?: ReactNode; children: ReactNode }) {
@@ -38,7 +36,6 @@ export function DraftEditor({ draft, onChange, readOnly, hasDraft, publishOn, ai
       </div>
     )
   }
-  const setPage = (i: number, patch: Partial<Draft['pages'][number]>) => onChange({ pages: draft.pages.map((p, k) => (k === i ? { ...p, ...patch } : p)) })
   const addTag = () => { const t = tag.trim().replace(/^#/, ''); if (t && !draft.tags.includes(t)) onChange({ tags: [...draft.tags, t] }); setTag('') }
   return (
     <fieldset disabled={readOnly} className="xhs-editor grid min-w-0 grid-cols-1 disabled:opacity-70">
@@ -47,6 +44,7 @@ export function DraftEditor({ draft, onChange, readOnly, hasDraft, publishOn, ai
         <div className="inline-flex rounded-lg border p-0.5">
           {(['图文', '视频'] as const).map((f) => <button key={f} type="button" onClick={() => onChange({ format: f })} className={cn('rounded-md px-2.5 py-0.5', draft.format === f ? 'bg-primary text-primary-foreground' : 'hover:text-foreground')}>{f}</button>)}
         </div>
+        <span className="xhs-draft-summary">封面和 {draft.pages.length} 张图在「封面图片」里改</span>
       </div>
 
       <Field label="标题" count={charCount(draft.title)} max={20} hint="先点麻烦再给结果（账号规律）；点一下备选可以换上去">
@@ -59,29 +57,6 @@ export function DraftEditor({ draft, onChange, readOnly, hasDraft, publishOn, ai
             ))}
           </div>
         )}
-      </Field>
-
-      <Field label="封面大字" summary={<span className="xhs-draft-summary">{draft.pages.length} 张图 · 正文 {charCount(draft.body)} 字 · {draft.tags.length} 个话题</span>} hint="用“｜”分成两行；封面按模板实时画，去“封面”页签换模板和垫图">
-        <Input aria-label="封面大字" value={draft.cover_text} onChange={(e) => onChange({ cover_text: e.target.value, pages: draft.pages.length ? [{ ...draft.pages[0], text: e.target.value.replace(/｜/g, '\n') }, ...draft.pages.slice(1)] : draft.pages })} />
-      </Field>
-
-      <Field label={`图片页 · ${draft.pages.length} 张`} hint="封面一句大字，内页一页一个要点；第一行是大字，换行后是小字">
-        <ol className="grid gap-2">
-          {draft.pages.map((p, i) => (
-            <li key={i} className="xhs-page-row grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2">
-              <span className={cn('num mt-2 grid size-6 place-items-center rounded text-[12px] font-semibold', i === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>{i === 0 ? '封' : i + 1}</span>
-              <Textarea aria-label={`第 ${i + 1} 张图上的字`} rows={2} value={p.text} onChange={(e) => setPage(i, { text: e.target.value })} className={cn('min-h-0 text-[13px]', /【待补/.test(p.text) && 'border-warn bg-warn-soft/40')} />
-              <div className="xhs-page-actions col-start-2 flex flex-wrap items-center gap-1">
-                {i > 0 && (
-                  <Choice className="h-8 w-[104px] text-xs" value={p.pad ?? null} onChange={(v) => setPage(i, { pad: v })} allowEmpty emptyLabel="垫图自动挑"
-                    options={Object.entries(PAD_NAMES).map(([k, v]) => ({ value: k, label: v.split('：')[0].slice(0, 7) }))} />
-                )}
-                {i > 0 && <Button type="button" size="icon-sm" variant="ghost" aria-label="删掉这页" onClick={() => onChange({ pages: draft.pages.filter((_, k) => k !== i) })}><Trash2 /></Button>}
-              </div>
-            </li>
-          ))}
-        </ol>
-        <Button type="button" size="xs" variant="outline" className="w-fit" onClick={() => onChange({ pages: [...draft.pages, { role: '内页', text: '' }] })}><Plus />加一页</Button>
       </Field>
 
       <Field label="正文" count={charCount(draft.body)} max={1000}>

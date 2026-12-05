@@ -1,8 +1,8 @@
 // 一篇的创作台：左对话、右稿件。手上的修改在发给 AI、采用候选之前先存成一版；AI 在写的时候右边锁住，写完换成新版本。归属：小红书内容模块。 创作台：一屏两栏、账号与离开前保存。
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, Smartphone, LineChart } from 'lucide-react'
+import { CalendarClock, CheckCheck, Eye, FileText, Images, History, Send, Smartphone, LineChart, PenLine } from 'lucide-react'
 import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,16 +18,21 @@ import { ScheduleDialog, PublishDialog } from '../dialogs'
 import { ChatPane } from './ChatPane'
 import { DraftEditor } from './DraftEditor'
 import { PreviewTab } from './PreviewTab'
+import { PreviewOverlay } from './PreviewOverlay'
 import { CoverTab } from './CoverTab'
 import { VersionsTab } from './VersionsTab'
 import { DraftBar } from './DraftBar'
 import { AccountPicker } from './AccountPicker'
 import { PaneResizer, useChatWidth } from './PaneResizer'
-import { defaultPane } from './studio-utils'
+import { defaultPane, visibleTabOf, type StudioTab } from './studio-utils'
 import './studio.css'
 import type { Draft } from '../types'
 
-type Tab = 'draft' | 'preview' | 'cover' | 'versions'
+type Tab = StudioTab
+/** 窄屏（手机、Codex 右侧）：和 studio.css 的 1023px 断点一致 */
+const NARROW = '(max-width: 1023px)'
+const subscribeNarrow = (cb: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
+const useNarrow = () => useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false)
 const START_LABEL: Record<string, string> = { 选题: '从选题开始', 旧笔记: '翻新一篇旧笔记', 一款茶: '从一款产品开始', 对标笔记: '借一篇对标笔记', 一句话: '一句话开写' }
 
 export function Workspace({ id }: { id: string }) {
@@ -35,8 +40,10 @@ export function Workspace({ id }: { id: string }) {
   const qc = useQueryClient()
   const sheet = usePieceParam()
   const [params, setParams] = useSearchParams()
-  const tab = (['draft', 'preview', 'cover', 'versions'].includes(params.get('tab') ?? '') ? params.get('tab') : 'draft') as Tab
+  const tabParam = params.get('tab')
   const paneParam = params.get('pane')
+  const narrow = useNarrow()
+  const [full, setFull] = useState(false)
   const setTab = useCallback((value: Tab) => setParams(p => {
     const next = new URLSearchParams(p)
     next.set('tab', value)
@@ -47,8 +54,6 @@ export function Workspace({ id }: { id: string }) {
     if (value !== 'chat') { setTab(value); return }
     setParams(p => { const next = new URLSearchParams(p); next.set('pane', 'chat'); return next }, { replace: true })
   }
-  // 窄屏由 pane 决定显示内容；封面、版本仍属于稿件段。地址里没写 pane 时按 tab 走。
-  const visibleTab = paneParam === 'preview' ? 'preview' : paneParam === 'draft' && tab === 'preview' ? 'draft' : tab
   const root = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const draftCard = useRef<HTMLElement>(null)
@@ -156,7 +161,14 @@ export function Workspace({ id }: { id: string }) {
   const locked = data.running || published || saving
   // 窄屏（手机、Codex 右侧）：有稿子就先看稿子，对话排在最后；还没稿子才先进对话
   const pane = defaultPane(paneParam, data.has_draft)
+  // 有稿子时默认先看预览（2026-12-05 A梦）；地址写了 tab 照写，封面图片、版本属于稿件段
+  const visibleTab = visibleTabOf(tabParam, pane)
   const narrowTab = pane === 'chat' ? 'chat' : visibleTab
+  // 窄屏的预览是全屏遮罩，底下垫着稿件；宽屏在预览页签里点“全屏看”也是它
+  const overlay = data.has_draft && ((narrow && pane !== 'chat' && visibleTab === 'preview') || (full && visibleTab === 'preview'))
+  const bodyTab: Tab = narrow && visibleTab === 'preview' ? 'draft' : visibleTab
+  const closeOverlay = () => { setFull(false); if (narrow) setTab('draft') }
+  const bar = <DraftBar draft={draft} version={data.version} dirty={dirty} saving={saving} locked={locked} compact={narrow} onSave={() => { void ensureSaved().catch(() => undefined) }} onDiscard={discard} />
   return (
     <div ref={root} className="xhs-workspace" data-pane={pane}>
       <PageHeader eyebrow={`创作 · ${START_LABEL[p.start?.kind ?? ''] ?? (p.topic_date ? '从选题开始' : '记下的选题')}${p.pillar_name ? ` · ${p.pillar_name}` : ''}`} title={draft.title || p.title}
@@ -165,6 +177,7 @@ export function Workspace({ id }: { id: string }) {
           {p.status !== '已发布' && <Button variant="outline" size="sm" onClick={() => setDlg('schedule')}><CalendarClock />{p.scheduled_date ? '改排期' : '排期'}</Button>}
           <Button className="xhs-act-sheet" variant="outline" size="sm" onClick={async () => { await ensureSaved(); sheet.open(p.id) }}><Smartphone />看单篇</Button>
           <AccountPicker id={id} account={p.account} disabled={data.running || saving} />
+          {writers.length > 0 && <span className="xhs-head-writer hidden items-center gap-1 text-xs text-muted-foreground" title="选题是谁存的、每一版是谁写的"><PenLine className="size-3" />{writers.join('、')}</span>}
           <span className="xhs-stage"><i />{p.status}</span>
           {['灵感池', '已选', '写稿中'].includes(p.status) && <Button className="xhs-solid" size="sm" disabled={!data.has_draft || locked} onClick={async () => { await ensureSaved(); setDlg('final') }}><CheckCheck />定稿 · 排期</Button>}
           {p.status === '待发布' && <Button size="sm" onClick={async () => { await ensureSaved(); setDlg('publish') }}><Send />标记已发布</Button>}
@@ -178,10 +191,13 @@ export function Workspace({ id }: { id: string }) {
           </div>
         )}
       </PageHeader>
-      <nav className="xhs-pane-switch" aria-label="创作视图">
-        {([['draft', '稿件'], ['preview', '预览'], ['cover', '封面'], ['versions', `版本 ${data.versions.length || ''}`], ['chat', '对话']] as const).map(([value, label]) =>
-          <button key={value} type="button" aria-pressed={narrowTab === value} onClick={() => selectPane(value)}>{label}</button>)}
-      </nav>
+      <div className="xhs-pane-switch">
+        <nav className="xhs-pane-tabs" aria-label="创作视图">
+          {([['draft', '稿件'], ['preview', '预览'], ['cover', '封面图片'], ['versions', `版本${data.versions.length ? ` ${data.versions.length}` : ''}`], ['chat', '对话']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={narrowTab === value} onClick={() => selectPane(value)}>{label}</button>)}
+        </nav>
+        {narrow && pane !== 'chat' && bar}
+      </div>
       <div ref={grid} style={chat.style} className="xhs-workspace-grid">
         <ChatPane className="xhs-chat-card" data={data} ensureSaved={ensureSaved} onShowDraft={showDraft} onCover={() => setTab('cover')} />
         <PaneResizer container={grid} chat={chat} />
@@ -189,9 +205,9 @@ export function Workspace({ id }: { id: string }) {
           <div className="xhs-draft-toolbar flex flex-wrap items-center gap-3 border-b px-5 py-3">
             <ViewTabs className="xhs-draft-tabs" label="稿件区" value={visibleTab} onChange={setTab} items={[
               { value: 'draft', label: '稿件', icon: FileText }, { value: 'preview', label: '预览', icon: Eye },
-              { value: 'cover', label: '封面', icon: Images }, { value: 'versions', label: '版本', icon: History, count: data.versions.length },
+              { value: 'cover', label: '封面图片', icon: Images }, { value: 'versions', label: '版本', icon: History, count: data.versions.length },
             ]} />
-            <DraftBar draft={draft} version={data.version} dirty={dirty} saving={saving} locked={locked} onSave={() => { void ensureSaved().catch(() => undefined) }} onDiscard={discard} />
+            {!narrow && bar}
           </div>
           <div className="xhs-draft-content relative min-h-0 flex-1 overflow-y-auto">
             {data.running && (
@@ -204,14 +220,15 @@ export function Workspace({ id }: { id: string }) {
               <div className="sticky top-0 z-20 border-b bg-surface-2/95 px-4 py-2 text-[13px] text-muted-foreground backdrop-blur">这篇已经发出去了，稿件只读。要再写，在单篇里点“从这篇翻新”。</div>
             )}
             <XhsPreviewName.Provider value={p.account || ''}><div className={flash ? 'xhs-draft-flash' : undefined}>
-              {visibleTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} ai={data.ai_check} dirty={dirty} />}
-              {visibleTab === 'preview' && <PreviewTab draft={draft} piece={p} ai={data.ai_check} dirty={dirty} />}
-              {visibleTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} />}
-              {visibleTab === 'versions' && <VersionsTab id={p.id} account={p.account} versions={data.versions} current={data.version} dirty={dirty} readOnly={locked || saving} onRestored={() => setDirty(false)} />}
+              {bodyTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} ai={data.ai_check} dirty={dirty} />}
+              {bodyTab === 'preview' && <PreviewTab draft={draft} piece={p} ai={data.ai_check} dirty={dirty} onFull={() => setFull(true)} />}
+              {bodyTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} />}
+              {bodyTab === 'versions' && <VersionsTab id={p.id} account={p.account} versions={data.versions} current={data.version} dirty={dirty} readOnly={locked || saving} onRestored={() => setDirty(false)} />}
             </div></XhsPreviewName.Provider>
           </div>
         </section>
       </div>
+      {overlay && <PreviewOverlay draft={draft} piece={p} ai={data.ai_check} dirty={dirty} onClose={closeOverlay} />}
       {dlg === 'schedule' && <ScheduleDialog piece={p} onClose={() => setDlg(null)} />}
       {dlg === 'final' && <ScheduleDialog piece={p} finalize onClose={() => setDlg(null)} />}
       {dlg === 'publish' && <PublishDialog piece={p} onClose={() => setDlg(null)} />}
