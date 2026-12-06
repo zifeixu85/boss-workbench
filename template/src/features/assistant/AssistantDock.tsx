@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, History, SquarePen, Sparkles } from 'lucide-react'
 import { api, useApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { currentNav, isModLetter, shortcutLabel } from '@/lib/platform'
 import { Button } from '@/components/ui/button'
 import type { Settings } from '@/lib/types'
 import { DOCK_WIDTH, canPin, clampDockWidth, dockLayout, dragDockWidth, hotkeyAction, nudgeDockWidth, type DockLayout } from './dock-layout'
@@ -45,7 +46,7 @@ function Dock() {
   const toggle = (next = !open) => { if (!next) giveBack.current = !!panel.current?.contains(document.activeElement); set.setOpen(next) }
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'j' || e.isComposing) return
+      if (!isModLetter(e, 'j')) return
       e.preventDefault()
       const action = hotkeyAction(open, !!panel.current?.contains(document.activeElement))
       if (action === 'open') toggle(true)
@@ -59,9 +60,9 @@ function Dock() {
   useEffect(() => { if (open) setTimeout(() => focusInput(panel.current), 30); else if (giveBack.current) { giveBack.current = false; launcher.current?.focus() } }, [open])
   if (!open) {
     return (
-      <button ref={launcher} onClick={() => toggle(true)} aria-label="打开 AI 对话（⌘J）" title="问 Codex（⌘J）"
+      <button ref={launcher} onClick={() => toggle(true)} aria-label={`打开 AI 对话（${shortcutLabel('J', currentNav())}）`} title={`问 Codex（${shortcutLabel('J', currentNav())}）`}
         className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-40 grid size-11 place-items-center rounded-full border bg-card shadow-lg transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:right-6 md:bottom-6 md:flex md:size-auto md:items-center md:gap-2 md:px-3.5 md:py-2.5 md:text-sm md:font-medium">
-        <Sparkles className="size-[18px] text-primary md:size-4" /><span className="hidden md:inline">问 Codex</span><kbd className="hidden rounded border px-1 font-mono text-xs text-muted-foreground md:inline">⌘J</kbd>
+        <Sparkles className="size-[18px] text-primary md:size-4" /><span className="hidden md:inline">问 Codex</span><kbd className="hidden rounded border px-1 font-mono text-xs text-muted-foreground md:inline">{shortcutLabel('J', currentNav())}</kbd>
       </button>
     )
   }

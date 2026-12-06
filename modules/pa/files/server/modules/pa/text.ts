@@ -67,6 +67,11 @@ export function sections(body: string): { title: string; text: string }[] {
   return out.map((s) => ({ title: s.title, text: s.text.trim() }))
 }
 
+/** 认标题用的写法（P1-5）：去掉空格、标点、粗体和全半角差别，“我会说的、和我绝不说的”“我会说的，和我绝不说的”算同一个 */
+export const headingKey = (s: string) => s.normalize('NFKC').replace(/[\p{P}\p{S}\p{Z}\s]/gu, '')
+/** 按认标题的写法找一节 */
+export const sectionOf = (body: string, title: string) => sections(body).find((x) => headingKey(x.title) === headingKey(title))
+
 /** “甲、乙，丙”拆开 */
 export const splitList = (s: string | undefined) => (s ?? '').split(/[、,，;；]/).map((x) => x.trim().replace(/^`|`$/g, '')).filter(Boolean)
 

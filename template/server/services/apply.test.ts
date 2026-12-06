@@ -137,3 +137,31 @@ test('外测 B9：同名同时间的日程不重复建，回原来那条；回�
   assert.match(eventRemindText(false), /提醒开着：开始前 15 分钟会弹一条提醒/)
   assert.match(eventRemindText(true), /全天的日程不单独弹/)
 })
+
+test('内测反馈：project 一步 next_step 和 step 两种写法都认（和命令行 project-set --step 对上）；两个都写又不一样就报错', () => {
+  projects.createProject({ name: '哆啦任意门二期', stage: '进行中' }, '网页')
+  applyPlan({ steps: [{ do: 'project', project: '哆啦任意门二期', step: '周五前和大雄对一遍门框尺寸' }] }, { yes: true, actor: 'Codex' })
+  assert.equal(projects.getProject('哆啦任意门二期').project.next_step, '周五前和大雄对一遍门框尺寸')
+  applyPlan({ steps: [{ do: 'project', project: '哆啦任意门二期', next_step: '等静香回门的颜色' }] }, { yes: true, actor: 'Codex' })
+  assert.equal(projects.getProject('哆啦任意门二期').project.next_step, '等静香回门的颜色')
+  assert.throws(() => applyPlan({ steps: [{ do: 'project', project: '哆啦任意门二期', step: '甲', next_step: '乙' }] }, { yes: false, actor: 'Codex' }),
+    /第 1 步（project）.*step 和 next_step 是同一个意思/)
+})
+
+test('内测反馈：清单里写了不认识的字段要报中文错（列出不认识的和认得的），预演也报，整张都不写', () => {
+  projects.createProject({ name: '哆啦竹蜻蜓', stage: '进行中' }, '网页')
+  const before = count('SELECT COUNT(*) AS n FROM todos')
+  const plan = { steps: [
+    { do: 'todo', title: '这条不该留下' },
+    { do: 'project', project: '哆啦竹蜻蜓', nextstep: '写错了字段名', owner: '大雄' },
+  ] }
+  for (const yes of [false, true]) {
+    assert.throws(() => applyPlan(plan, { yes, actor: 'Codex' }), (e: Error) =>
+      /第 2 步（project）没办成：不认识的字段 nextstep、owner/.test(e.message) && /认得的字段：.*next_step.*step/.test(e.message) && /整张清单都没写入/.test(e.message))
+  }
+  assert.equal(count('SELECT COUNT(*) AS n FROM todos'), before, '预演、正式写都没留下第 1 步的待办')
+  assert.equal(projects.getProject('哆啦竹蜻蜓').project.next_step, null)
+  // 别的步骤种类也查（日程写成 time 不认）
+  assert.throws(() => applyPlan({ steps: [{ do: 'event', title: '哆啦试飞竹蜻蜓', start: '2030-12-12', time: '10:00' }] }, { yes: false, actor: 'Codex' }),
+    /不认识的字段 time/)
+})

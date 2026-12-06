@@ -826,16 +826,20 @@ const PRIVATE_HINT = /日记|私人|个人|家庭|家人|孩子|健康|体检|�
 /**
  * 已有资料的目录概况（2026-10-15）：顶层每个文件夹里有几份 .md、几份 .csv，最近一次修改是哪天。
  * 只看目录和修改时间，不打开正文、不列文件名；名字像私人的标 private_hint。≥ 3 份 .md 时建议先梳理。
+ * 一共最多数 limit 个文件：数不完时每个文件夹标 scan（扫完 / 没扫完 / 没扫到），没扫到的份数写 null，不写假 0；note 一句话说明（2026-12-06 Windows 内测 P1-11）。
  */
-async function existingSummary(root, limit = 5000) {
-  const top = (await readdir(root, { withFileTypes: true }).catch(() => [])).filter((e) => !e.name.startsWith('.') && !SYSTEM_FILES.has(e.name) && !SKIP_DIRS.has(e.name))
+export async function existingSummary(root, limit = 5000) {
+  // 按名字排，哪台电脑上扫到哪儿为止都一样
+  const top = (await readdir(root, { withFileTypes: true }).catch(() => [])).filter((e) => !e.name.startsWith('.') && !SYSTEM_FILES.has(e.name) && !SKIP_DIRS.has(e.name)).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
   const folders = []
   let seen = 0
+  let cut = false // 到了上限，后面还有文件没数
   const count = async (dir, acc) => {
     let entries
     try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
     for (const e of entries) {
-      if (seen >= limit || e.name.startsWith('.')) continue
+      if (e.name.startsWith('.')) continue
+      if (seen >= limit) { if (e.isFile() || (e.isDirectory() && !SKIP_DIRS.has(e.name))) { cut = true; acc.cut = true } continue }
       const p = join(dir, e.name)
       if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) await count(p, acc) }
       else if (e.isFile()) {
@@ -852,16 +856,21 @@ async function existingSummary(root, limit = 5000) {
   const rootAcc = { md: 0, csv: 0, other: 0, mtime: 0 }
   for (const e of top) {
     if (e.isDirectory()) {
-      const acc = { md: 0, csv: 0, other: 0, mtime: 0 }
+      const private_hint = PRIVATE_HINT.test(e.name)
+      // 上限用完以后排在后面的文件夹：一份都没数，不写 0（会被当成空文件夹），标“没扫到”
+      if (seen >= limit) { cut = true; folders.push({ name: e.name, md: null, csv: null, other: null, updated: null, private_hint, scan: '没扫到' }); continue }
+      const acc = { md: 0, csv: 0, other: 0, mtime: 0, cut: false }
       await count(join(root, e.name), acc)
-      folders.push({ name: e.name, md: acc.md, csv: acc.csv, other: acc.other, updated: acc.mtime ? new Date(acc.mtime).toISOString().slice(0, 10) : null, private_hint: PRIVATE_HINT.test(e.name) })
+      folders.push({ name: e.name, md: acc.md, csv: acc.csv, other: acc.other, updated: acc.mtime ? new Date(acc.mtime).toISOString().slice(0, 10) : null, private_hint, scan: acc.cut ? '没扫完' : '扫完' })
     } else if (e.isFile()) {
       const low = e.name.toLowerCase()
       if (low.endsWith('.md')) rootAcc.md++; else if (low.endsWith('.csv')) rootAcc.csv++; else rootAcc.other++
     }
   }
-  const md = folders.reduce((a, f) => a + f.md, rootAcc.md)
-  return { md_files: md, csv_files: folders.reduce((a, f) => a + f.csv, rootAcc.csv), root_files: { md: rootAcc.md, csv: rootAcc.csv, other: rootAcc.other }, folders, truncated: seen >= limit, suggest: md >= 3 ? '梳理' : '空白起步' }
+  const md = folders.reduce((a, f) => a + (f.md ?? 0), rootAcc.md)
+  const partial = folders.filter((f) => f.scan !== '扫完').map((f) => `${f.name}（${f.scan}）`)
+  const note = cut ? `资料超过 ${limit} 个文件的上限，只数了前 ${limit} 个：${partial.join('、') || '有的文件夹'}的份数不全（“没扫完”的是至少这么多，“没扫到”的不知道有多少，不是 0）` : null
+  return { md_files: md, csv_files: folders.reduce((a, f) => a + (f.csv ?? 0), rootAcc.csv), root_files: { md: rootAcc.md, csv: rootAcc.csv, other: rootAcc.other }, folders, truncated: cut, note, suggest: md >= 3 ? '梳理' : '空白起步' }
 }
 
 // ───── 主流程 ─────

@@ -17,7 +17,7 @@ const { ensureRunning, probe, recordService, recordedPort, wantedPort } = await 
 const { APP_DIR, DB_PATH } = await import('../db.ts')
 type Nav = import('./capabilities.ts').NavLike
 type Probe = import('./launch.ts').Probe
-test.after(() => rmSync(dir, { recursive: true, force: true }))
+test.after(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败 */ } })
 
 // 网页那份菜单（纯数据，Node 能读）。路径是算出来的：服务端类型检查不跟进网页代码
 const { NAV } = (await import(pathToFileURL(join(APP_DIR, 'src', 'app', 'nav.ts')).href)) as { NAV: Nav[] }

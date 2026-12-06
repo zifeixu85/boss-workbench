@@ -15,15 +15,17 @@
 // 插件只是外壳：页面清单、能读能写的命令、地址都由工作台当场给（workbench_capabilities / workbench_open），
 // 所以工作台装了新模块不用重装插件。换了电脑上的 Node、挪了工作台文件夹、改了端口，才要重新 install。
 //
-// 只动 Codex 自己的配置（经 codex plugin 命令，位置由 CODEX_HOME 决定，默认 ~/.codex），不直接改它的配置文件。
+// 只动 Codex 自己的配置（经 codex plugin 命令，位置由 CODEX_HOME 决定，默认 ~/.codex），不直接改它的配置文件；
+// 例外：Windows 应用商店版 Codex 的命令外部运行不了，改成直接写 config.toml 的 [mcp_servers.boss-workbench] 和短技能（见下面“应用商店版”一节）。
 // 测试：WORKBENCH_CODEX_BIN 指向一个假的 codex、CODEX_HOME 指到临时文件夹，就不会碰真的 Codex（见 codex-plugin.test.mjs）。
 // 普通 JS：老版本 Node 也能跑起来，告诉你该升级什么。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { codexCandidates, rememberCodex } from './codex-check.mjs'
+import { codexCandidates, msixCodex, rememberCodex } from './codex-check.mjs'
+import os from 'node:os'
 import { isMain } from './is-main.mjs'
 
 export const MARKETPLACE = 'boss-workbench'
@@ -62,7 +64,7 @@ export function makeContext(o = {}) {
   const rawPort = o.port ?? env.PORT ?? prev.port ?? 4517
   const port = Number(rawPort)
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail(`端口要写 1 到 65535 之间的数字（现在是“${rawPort}”）`)
-  return { node: process.execPath, nodeVersion: process.versions.node, say: console.log, run: realRun, ...o, app, root, db, port, env }
+  return { node: process.execPath, nodeVersion: process.versions.node, say: console.log, run: realRun, platform: process.platform, ...o, app, root, db, port, env }
 }
 
 const realRun = (bin, args, env) => {
@@ -213,6 +215,115 @@ function pluginState(ctx, bin) {
   return { known: false, installed: false, enabled: false, version: null }
 }
 
+// ───────────────────────────── 应用商店版 Codex：直接写配置文件接进去
+// Windows 上 Codex 桌面版是应用商店（MSIX）装的，外部程序运行它的 codex 命令报“拒绝访问”，codex plugin 用不上（2026-12-06 Windows 10 内测）。
+// 这时只做靠写 Codex 自己的配置文件就能完成的部分：config.toml 里加 [mcp_servers.boss-workbench]（工作台工具），
+// 短技能放进 CODEX_HOME/skills/boss-workbench-codex。改之前把原 config.toml 备份一份。插件的显示名、图标这些只有插件安装才有，这里没有。
+
+export const CONFIG_SKILL_DIR = 'boss-workbench-codex'
+const codexHomeOf = (ctx) => ctx.env.CODEX_HOME || join(ctx.env.USERPROFILE || ctx.env.HOME || os.homedir(), '.codex')
+const configFile = (ctx) => join(codexHomeOf(ctx), 'config.toml')
+const tomlStr = (v) => JSON.stringify(String(v)) // JSON 的字符串写法就是合法的 TOML 基本字符串（反斜杠、引号都转义了）
+const OUR_HEADER = new RegExp(`^\\s*\\[\\s*mcp_servers\\s*\\.\\s*(?:${SERVER}|"${SERVER}")\\s*(?:\\]|\\.)`)
+const MARK = '# 老板工作台'
+
+/** 去掉 config.toml 里工作台那一段（[mcp_servers.boss-workbench] 和它的子小节，连同上面那行说明），别的原样留着 */
+export function stripWorkbenchBlock(text) {
+  const nl = text.includes('\r\n') ? '\r\n' : '\n'
+  const lines = text.split(/\r?\n/)
+  const out = []
+  let skipping = false
+  for (const line of lines) {
+    if (/^\s*\[/.test(line)) skipping = OUR_HEADER.test(line)
+    if (skipping) continue
+    out.push(line)
+  }
+  // 说明行（在我们那段上面）也拿掉；末尾多出来的空行收一收
+  const kept = out.filter((l) => !l.startsWith(`${MARK}（`))
+  while (kept.length > 1 && kept.at(-1) === '' && kept.at(-2) === '') kept.pop()
+  return kept.join(nl)
+}
+
+/** config.toml 里工作台那一段指向哪个 mcp.ts（没有返回 null） */
+export function configBlockTarget(text) {
+  let inside = false
+  for (const line of String(text).split(/\r?\n/)) {
+    if (/^\s*\[/.test(line)) inside = /^\s*\[\s*mcp_servers\s*\.\s*(?:boss-workbench|"boss-workbench")\s*\]/.test(line)
+    else if (inside) {
+      const m = line.match(/^\s*args\s*=\s*(\[.*\])\s*$/)
+      if (m) { try { return JSON.parse(m[1])[0] ?? null } catch { return null } }
+    }
+  }
+  return null
+}
+
+function configBlock(ctx, nl) {
+  const env = { WORKBENCH_ROOT: ctx.root, WORKBENCH_DB: ctx.db, PORT: String(ctx.port) }
+  return [
+    `${MARK}（由工作台程序的 scripts/codex-plugin.mjs 写入：这台电脑的 Codex 命令运行不了，没走插件安装；重新接、拿掉都用这个脚本）`,
+    `[mcp_servers.${SERVER}]`,
+    `command = ${tomlStr(ctx.node)}`,
+    `args = [${tomlStr(join(ctx.app, 'server', 'assistant', 'mcp.ts'))}]`,
+    `env = { ${Object.entries(env).map(([k, v]) => `${k} = ${tomlStr(v)}`).join(', ')} }`,
+    '',
+  ].join(nl)
+}
+
+const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-')
+
+/** 能不能改走写配置：Windows，认出了应用商店版，或者这台电脑在用 Codex（有 CODEX_HOME / ~/.codex） */
+function configFallback(ctx) {
+  if (ctx.platform !== 'win32') return null
+  const msix = ctx.msix === undefined ? msixCodex(ctx.env, ctx.platform) : ctx.msix
+  return msix || existsSync(codexHomeOf(ctx)) ? { msix } : null
+}
+
+function installViaConfig(ctx, built, why) {
+  const file = configFile(ctx)
+  mkdirSync(dirname(file), { recursive: true })
+  const had = existsSync(file)
+  const old = had ? readFileSync(file, 'utf8') : ''
+  const nl = old.includes('\r\n') ? '\r\n' : '\n'
+  const rest = stripWorkbenchBlock(old)
+  const next = `${rest}${rest && !rest.endsWith(nl) ? nl : ''}${rest.trim() ? nl : ''}${configBlock(ctx, nl)}`
+  let backup = null
+  if (had && next !== old) { backup = `${file}.bak-workbench-${stamp()}`; copyFileSync(file, backup) }
+  if (next !== old) writeFileSync(file, next, 'utf8')
+  const files = pluginFiles(ctx).files
+  const skillDir = join(codexHomeOf(ctx), 'skills', CONFIG_SKILL_DIR)
+  mkdirSync(join(skillDir, 'agents'), { recursive: true })
+  writeFileSync(join(skillDir, 'SKILL.md'), files[`plugins/${PLUGIN}/skills/workbench/SKILL.md`], 'utf8')
+  writeFileSync(join(skillDir, 'agents', 'openai.yaml'), files[`plugins/${PLUGIN}/skills/workbench/agents/openai.yaml`], 'utf8')
+  ctx.say(why.msix
+    ? `这台电脑的 Codex 是 Windows 应用商店方式装的（${why.msix.dir}），Windows 不让别的程序运行它里面的 codex 命令，所以没走插件安装，改成直接写 Codex 的配置文件。`
+    : '这台电脑的 Codex 命令运行不了，所以没走插件安装，改成直接写 Codex 的配置文件。')
+  ctx.say(`接好了：在 ${file} 里加了工作台工具“${SERVER}”${backup ? `（改之前的原文件备份在 ${backup}）` : ''}，短技能放在 ${skillDir}。`)
+  ctx.say('把 Codex 完全退出再打开（右下角托盘里也退出），新开一个对话，说一句“今天我先做哪件事？”试试；在 Codex 的设置 → MCP 里能看到 boss-workbench。以后要拿掉：node scripts/codex-plugin.mjs uninstall')
+  return { ...built, codex: null, mode: 'config', config: file, backup, replaced: null }
+}
+
+/** 拿掉写进配置的那一段和短技能；返回原来有没有 */
+function removeConfig(ctx) {
+  const file = configFile(ctx)
+  const skillDir = join(codexHomeOf(ctx), 'skills', CONFIG_SKILL_DIR)
+  let had = false
+  if (existsSync(file)) {
+    const old = readFileSync(file, 'utf8')
+    const next = stripWorkbenchBlock(old)
+    if (next !== old) { copyFileSync(file, `${file}.bak-workbench-${stamp()}`); writeFileSync(file, next, 'utf8'); had = true }
+  }
+  if (existsSync(join(skillDir, 'SKILL.md'))) { rmSync(skillDir, { recursive: true, force: true }); had = true }
+  return had
+}
+
+/** 写进配置的那一段在不在、是不是指向这个工作台 */
+function configState(ctx) {
+  try {
+    const target = configBlockTarget(readFileSync(configFile(ctx), 'utf8'))
+    return { present: !!target, here: !!target && real(target) === real(join(ctx.app, 'server', 'assistant', 'mcp.ts')), target }
+  } catch { return { present: false, here: false, target: null } }
+}
+
 // ───────────────────────────── 装、卸、看
 
 export function installPlugin(o = {}) {
@@ -220,7 +331,13 @@ export function installPlugin(o = {}) {
   const built = build(ctx)
   ctx.say(`插件目录：${built.dir}${built.changed.length ? `（更新了 ${built.changed.length} 个文件）` : '（已经是最新的）'}`)
   const found = findPluginCodex(ctx)
-  if (!found.bin) fail(noCodex(found))
+  if (!found.bin) {
+    const why = !found.tried.length && configFallback(ctx)
+    if (why) return installViaConfig(ctx, built, why)
+    fail(noCodex(found))
+  }
+  // 以前在命令运行不了时写过配置，现在能走插件了：拿掉那一段，免得工具出现两份
+  if (configState(ctx).present && removeConfig(ctx)) ctx.say('以前直接写进 Codex 配置的工作台工具拿掉了，改用插件（原配置留了备份）。')
   const before = marketplaceRoot(found.marketplaces)
   if (before && real(before) !== real(built.dir)) ctx.say(`Codex 里原来接的是另一个工作台（${before}），这次换成这一个。`)
   // 重新接一次：先拿掉旧的再加（没装过时这两步会失败，不要紧）
@@ -243,14 +360,19 @@ export function installPlugin(o = {}) {
 export function uninstallPlugin(o = {}) {
   const ctx = makeContext(o)
   const found = findPluginCodex(ctx)
-  if (!found.bin) fail(noCodex(found))
+  const fromConfig = removeConfig(ctx)
+  if (!found.bin) {
+    if (fromConfig) { ctx.say('已经从 Codex 的配置里拿掉老板工作台（原配置留了备份）。工作台和数据都没动；重开 Codex 后生效。以后再接：node scripts/codex-plugin.mjs install'); return { removed: true } }
+    if (configFallback(ctx)) { ctx.say('Codex 里本来就没接老板工作台，没有要拿掉的。'); return { removed: false } }
+    fail(noCodex(found))
+  }
   const had = !!marketplaceRoot(found.marketplaces) || pluginState(ctx, found.bin).installed
   ctx.run(found.bin, ['plugin', 'remove', SELECTOR], ctx.env)
   ctx.run(found.bin, ['plugin', 'marketplace', 'remove', MARKETPLACE], ctx.env)
   const left = !!marketplaceRoot(ctx.run(found.bin, ['plugin', 'marketplace', 'list'], ctx.env).out)
   if (left) fail('没能从 Codex 里拿掉老板工作台插件。打开 Codex 的插件设置手动移除，或者把 Codex 更新到最新再试')
-  ctx.say(had ? '已经从 Codex 里拿掉老板工作台插件。工作台和数据都没动；重开 Codex 后生效。以后再接：node scripts/codex-plugin.mjs install' : 'Codex 里本来就没接老板工作台插件，没有要拿掉的。')
-  return { removed: had }
+  ctx.say(had || fromConfig ? '已经从 Codex 里拿掉老板工作台插件。工作台和数据都没动；重开 Codex 后生效。以后再接：node scripts/codex-plugin.mjs install' : 'Codex 里本来就没接老板工作台插件，没有要拿掉的。')
+  return { removed: had || fromConfig }
 }
 
 async function workbenchUp(port) {
@@ -275,8 +397,19 @@ export async function pluginStatus(o = {}) {
   } else out.problems.push('还没生成插件目录：运行 node scripts/codex-plugin.mjs install')
   const found = findPluginCodex(ctx)
   out.codex = found.bin
-  if (!found.bin) out.problems.push(noCodex(found))
-  else {
+  const cfg = configState(ctx)
+  out.mode = 'plugin'
+  if (!found.bin && cfg.present) {
+    // 命令运行不了，以前直接写了配置：认这一段
+    out.mode = 'config'
+    out.installed = cfg.here
+    out.enabled = cfg.here
+    if (!cfg.here) out.problems.push(`Codex 配置里接的是另一个工作台（${cfg.target}）：要换成这一个，运行 node scripts/codex-plugin.mjs install`)
+    else out.problems = out.problems.filter((p) => !/插件目录/.test(p)) // 写配置的接法不用插件目录
+  } else if (!found.bin) {
+    const why = !found.tried.length && configFallback(ctx)
+    out.problems.push(why ? `${why.msix ? 'Codex 是 Windows 应用商店方式装的，外部运行不了它的 codex 命令' : 'Codex 命令运行不了'}，还没接：运行 node scripts/codex-plugin.mjs install，会直接写 Codex 的配置文件接进去` : noCodex(found))
+  } else {
     out.marketplace = marketplaceRoot(found.marketplaces)
     out.points_here = !!out.marketplace && real(out.marketplace) === real(dir)
     const state = pluginState(ctx, found.bin)
@@ -296,7 +429,7 @@ function statusText(s) {
   const yes = (b) => (b ? '✓' : '✗')
   return [
     `${yes(s.generated && s.fresh)} 插件目录：${s.generated ? `${s.dir}${s.fresh ? '' : '（旧的）'}` : '还没生成'}`,
-    `${yes(!!s.codex)} Codex：${s.codex ?? '没找到能装插件的 Codex'}`,
+    s.mode === 'config' ? `✓ Codex：命令运行不了，直接写在 Codex 配置里` : `${yes(!!s.codex)} Codex：${s.codex ?? '没找到能装插件的 Codex'}`,
     `${yes(s.installed && s.enabled)} 接进 Codex：${s.installed ? (s.enabled ? '接好了' : '装着但关掉了') : s.marketplace && !s.points_here ? `接的是另一个工作台（${s.marketplace}）` : '还没接'}`,
     `${s.running ? '✓' : '·'} 工作台：${s.running ? `在运行（http://127.0.0.1:${s.port}）` : `现在没在运行（端口 ${s.port}）；在 Codex 里要打开页面时会自己拉起来`}`,
     ...s.problems.map((p) => `  怎么办：${p}`),

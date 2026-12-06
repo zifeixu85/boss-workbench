@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { now, applyStoredDemoToday } from './clock.ts'
+import { kbDemoDate } from './services/demo-date.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const APP_DIR = resolve(HERE, '..')
@@ -32,9 +33,9 @@ export function open(): DatabaseSync {
   migrate(db)
   // 撤回用的临时触发器：这个连接的写入都记下“改之前的样子”，logChange 时挂到改动记录上（services/undo.ts）
   installUndoTriggers(db)
-  // 演示日期：环境变量 DEMO_TODAY 没写时，用 settings 里的 demo_today（见 clock.ts）
+  // 演示日期：环境变量 DEMO_TODAY 没写时，先看知识库里写的演示日期，再用 settings 里的 demo_today（见 clock.ts）
   const demo = db.prepare("SELECT value FROM settings WHERE key = 'demo_today'").get() as { value: string } | undefined
-  applyStoredDemoToday(demo?.value)
+  applyStoredDemoToday(demo?.value, () => kbDemoDate(ROOT))
   return db
 }
 

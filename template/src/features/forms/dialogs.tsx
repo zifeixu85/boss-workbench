@@ -3,11 +3,12 @@ import { useState } from 'react'
 import type { ZodType } from 'zod'
 import {
   todoInput, eventInput, clientInput, interactionInput, collectInput, ledgerInput, dealInput, projectInput,
-  TODO_PRIORITY, TODO_STATUS, EVENT_KINDS, CLIENT_STAGES, CHANNELS, LEDGER_CATEGORIES, DEAL_STAGES, PROJECT_STAGES,
+  TODO_PRIORITY, TODO_STATUS, CLIENT_STAGES, CHANNELS, LEDGER_CATEGORIES, DEAL_STAGES, PROJECT_STAGES,
 } from '@shared/schema'
 import { api, useApi, useWrite } from '@/lib/api'
 import type { Client, Receivable } from '@/lib/types'
 import { todayStr, wan } from '@/lib/format'
+import { eventKindChoices } from '@/lib/event-kinds'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -67,7 +68,7 @@ export function NewEventDialog({ onClose, forId, date, text }: Props) {
       <FormField label="标题" error={f.errors.title}><TextInput autoFocus value={f.v.title} onChange={(e) => f.set('title')(e.target.value)} placeholder="例如：栖木资本方案沟通" /></FormField>
       <FormField label="类型">
         <ToggleGroup type="single" variant="outline" value={f.v.kind} onValueChange={(x) => x && f.set('kind')(x)} className="flex-wrap justify-start">
-          {EVENT_KINDS.map((k) => <ToggleGroupItem key={k} value={k} className="px-3">{k}</ToggleGroupItem>)}
+          {eventKindChoices(f.v.kind).map((k) => <ToggleGroupItem key={k} value={k} className="px-3">{k}</ToggleGroupItem>)}
         </ToggleGroup>
       </FormField>
       <div className="flex items-center gap-2"><Switch id="allday" checked={f.v.all_day} onCheckedChange={(c) => { f.set('all_day')(c); f.set('start')(c ? f.v.start.slice(0, 10) : `${f.v.start.slice(0, 10)}T10:00`); f.set('end')(c ? null : `${f.v.start.slice(0, 10)}T11:00`) }} /><Label htmlFor="allday">全天</Label></div>

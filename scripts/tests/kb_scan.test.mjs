@@ -8,7 +8,7 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { scanKnowledgeBase } from '../kb_scan.mjs'
+import { scanKnowledgeBase, existingSummary } from '../kb_scan.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = join(HERE, '..', 'kb_scan.mjs')
@@ -654,6 +654,30 @@ test('不是知识库但有老板自己的资料：只列顶层文件夹和份�
   for (const w of ['甲公司', '乙公司', '新店开业', '2026-10-01', '13812345678', '今天很累']) assert.ok(!text.includes(w), `不该出现：${w}`)
   const few = kb(t, { '随手记.md': '# x\n' })
   assert.equal((await scanKnowledgeBase(few)).existing.suggest, '空白起步')
+})
+
+test('已有资料超过上限：排在后面没扫到的文件夹不显示假 0，标“没扫到”；扫了一半的标“没扫完”，份数是“至少”（Windows 内测 P1-11）', async (t) => {
+  const dir = kb(t, {
+    'A客户/1.md': 'x', 'A客户/2.md': 'x', 'A客户/3.md': 'x',
+    'B项目/1.md': 'x', 'B项目/2.md': 'x', 'B项目/3.md': 'x',
+    'C日记/1.md': 'x',
+  })
+  const r = await existingSummary(dir, 4)
+  assert.equal(r.truncated, true)
+  const by = Object.fromEntries(r.folders.map((f) => [f.name, f]))
+  assert.equal(by['A客户'].scan, '扫完')
+  assert.equal(by['A客户'].md, 3)
+  assert.equal(by['B项目'].scan, '没扫完')
+  assert.equal(by['B项目'].md, 1, '扫到的份数照实给，是“至少”')
+  assert.equal(by['C日记'].scan, '没扫到')
+  assert.equal(by['C日记'].md, null, '没扫到的不写 0')
+  assert.equal(by['C日记'].csv, null)
+  assert.match(r.note, /超过 4 个文件的上限/)
+  assert.match(r.note, /B项目.*C日记|C日记.*B项目/)
+  const all = await existingSummary(dir)
+  assert.equal(all.truncated, false)
+  assert.ok(all.folders.every((f) => f.scan === '扫完'))
+  assert.equal(all.note, null)
 })
 
 test('建库档案里的“工作台结构草案”原样带出来（梳理已有资料时写的），没写是空串', async (t) => {

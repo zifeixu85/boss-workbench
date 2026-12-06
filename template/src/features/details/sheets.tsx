@@ -2,7 +2,8 @@ import { ObjectDetail } from '@/features/objects/ObjectDetail'
 // 日程、待办、项目的详情抽屉。默认只读排版，点“编辑”后字段才变成输入框（失焦或选择即保存）
 import { useState } from 'react'
 import { FolderKanban, MapPin, CheckCircle2, CalendarSync } from 'lucide-react'
-import { EVENT_KINDS, SYNCED_EVENT_SOURCE, TODO_PRIORITY, TODO_STATUS } from '@shared/schema'
+import { SYNCED_EVENT_SOURCE, TODO_PRIORITY, TODO_STATUS } from '@shared/schema'
+import { eventKindChoices } from '@/lib/event-kinds'
 import { api, useApi, useWrite } from '@/lib/api'
 import type { CalEvent, Todo } from '@/lib/types'
 import { dueText, fullDate, relDay, shortDate, timeOf } from '@/lib/format'
@@ -55,7 +56,7 @@ export function EventSheet({ id }: { id: string }) {
       {e && editing && !synced && (
         <FieldGroup className="gap-4">
           <FormField label="标题"><InlineText value={e.title} onSave={(v) => patch.mutate({ title: v })} /></FormField>
-          <FormField label="类型"><Choice value={e.kind} onChange={(v) => v && patch.mutate({ kind: v })} options={EVENT_KINDS} /></FormField>
+          <FormField label="类型"><Choice value={e.kind} onChange={(v) => v && patch.mutate({ kind: v })} options={eventKindChoices(e.kind)} /></FormField>
           <FormField label="开始"><DateTimePicker value={e.start} allDay={!!e.all_day} onChange={(v) => v && patch.mutate({ start: v })} /></FormField>
           {!e.all_day && <FormField label="结束"><DateTimePicker value={e.end} onChange={(v) => patch.mutate({ end: v })} /></FormField>}
           <FormField label="地点"><InlineText value={e.location} onSave={(v) => patch.mutate({ location: v })} /></FormField>

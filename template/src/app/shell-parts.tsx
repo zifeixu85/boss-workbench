@@ -18,6 +18,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Kbd } from '@/components/ui/kbd'
 import { cn } from '@/lib/utils'
+import { currentNav, isModLetter, shortcutLabel } from '@/lib/platform'
 import { useIdentity } from '@/lib/identity'
 
 export function useShellData() {
@@ -92,13 +93,13 @@ export function QuickCreate({ compact, wide }: { compact?: boolean; wide?: boole
   )
 }
 
-/** 全局快捷键：⌘K 搜索；不在输入框时按 T/E/L/C/N 新建 */
+/** 全局快捷键：⌘K（Windows / Linux 是 Ctrl+K）搜索；不在输入框时按 T/E/L/C/N 新建 */
 export function useHotkeys(openSearch: () => void) {
   const ov = useOverlay()
   const { list } = useModules()
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return }
+      if (isModLetter(e, 'k')) { e.preventDefault(); openSearch(); return }
       const el = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input,textarea,[contenteditable],[role=dialog],[role=menu]')) return
       const hit = QUICK.find((i) => i.key.toLowerCase() === e.key.toLowerCase() && list.includes(i.module))
@@ -115,7 +116,7 @@ export function SearchButton({ onClick, wide }: { onClick: () => void; wide?: bo
   return (
     // 对话栏钉在右边时页面变窄：字放不下就省略，不折成几行（2026-11-26）
     <button onClick={onClick} aria-label="搜索" className="flex h-8 w-full max-w-[320px] min-w-9 items-center gap-2 overflow-hidden rounded-lg border bg-card px-3 text-sm whitespace-nowrap text-muted-foreground hover:border-primary/40">
-      <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left">搜客户、项目、待办、{kb}…</span><Kbd className="shrink-0">⌘K</Kbd>
+      <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left">搜客户、项目、待办、{kb}…</span><Kbd className="shrink-0">{shortcutLabel('K', currentNav())}</Kbd>
     </button>
   )
 }

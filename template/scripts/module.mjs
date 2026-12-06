@@ -17,6 +17,7 @@
 //
 // 规矩：只往 src/、server/、shared/、public/ 里放文件；已经有、又不是这个模块装的文件一律不碰（列出来停下）；
 // 数据库的表由模块自己的迁移建（文件名 m-<编号>-*.sql），拿掉模块时表和数据都留着。
+import { extractZip } from './unzip.mjs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
@@ -89,13 +90,11 @@ export function catalog(app = APP) {
   return out
 }
 
-/** 压缩包解到旁边同名的文件夹里（已经解过就不再解）。Mac / Linux 用 unzip，Windows 用系统自带的 tar */
+/** 压缩包解到旁边同名的文件夹里（已经解过就不再解）。用 Node 自己解（scripts/unzip.mjs）：Windows 自带的 tar 遇到没标 UTF-8 的中文名会乱码（2026-12-06 内测），Mac、Windows 一套 */
 function unzip(zip) {
   const to = zip.replace(/\.zip$/i, '')
   if (existsSync(to)) return to
-  mkdirSync(to, { recursive: true })
-  const r = process.platform === 'win32' ? spawnSync('tar', ['-xf', zip, '-C', to], { encoding: 'utf8' }) : spawnSync('unzip', ['-q', '-o', zip, '-d', to], { encoding: 'utf8' })
-  if (r.status !== 0) { rmSync(to, { recursive: true, force: true }); fail(`${zip} 解不开：${`${r.stderr ?? ''}${r.error?.message ?? ''}`.trim() || '不是 zip 压缩包？'}。手动解压后，用 --from 指解出来的文件夹`) }
+  try { extractZip(zip, to) } catch (err) { rmSync(to, { recursive: true, force: true }); fail(`${zip} 解不开：${err.message}。手动解压后，用 --from 指解出来的文件夹`) }
   return to
 }
 

@@ -7,7 +7,15 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { delimiter, join, relative } from 'node:path'
 import { ROOT } from '../../db.ts'
-import { findCodexBin, NOT_FOUND } from '../../../scripts/codex-check.mjs'
+import * as codexCheck from '../../../scripts/codex-check.mjs'
+
+// 0.9.4 起核心带 spawnCodex（Windows 上 npm 装的 codex.cmd 要经 cmd 跑）和 notFoundText（认出应用商店版但运行不了时说清楚）；
+// 核心还是旧版时退回原来的写法，模块单独升级也能用
+const core = codexCheck as Partial<typeof codexCheck> & Pick<typeof codexCheck, 'findCodexBin' | 'NOT_FOUND'>
+const { findCodexBin } = core
+const notFound = (): string => core.notFoundText?.() ?? core.NOT_FOUND
+const spawnC = core.spawnCodex ?? ((bin: string, args: string[], o: Parameters<typeof spawn>[2]) => spawn(bin, args, o))
+const spawnCSync = core.spawnCodexSync ?? ((bin: string, args: string[], o: Parameters<typeof spawnSync>[2]) => spawnSync(bin, args, o))
 
 const DISABLED = ['apps', 'plugins', 'hooks', 'multi_agent', 'multi_agent_v2', 'browser_use', 'browser_use_external', 'computer_use', 'in_app_browser',
   'view_image', 'memories', 'image_generation', 'goals', 'sleep_tool', 'shell_snapshot', 'skill_mcp_dependency_install', 'workspace_dependencies', 'tool_suggest']
@@ -28,11 +36,11 @@ export function codexStatus(): CodexStatus {
   const bin = findCodex()
   const timeout_s = Math.round(TIMEOUT_MS / 1000), slow_s = Math.round(SLOW_MS / 1000)
   let value: CodexStatus
-  if (!bin) value = { available: false, detail: NOT_FOUND, version: null, timeout_s, slow_s }
+  if (!bin) value = { available: false, detail: notFound(), version: null, timeout_s, slow_s }
   else {
-    const ver = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 8000 })
-    const login = spawnSync(bin, ['login', 'status'], { encoding: 'utf8', timeout: 8000 })
-    const version = (ver.stdout || '').trim().replace(/^codex-cli\s*/, '') || null
+    const ver = spawnCSync(bin, ['--version'], { encoding: 'utf8', timeout: 8000, windowsHide: true })
+    const login = spawnCSync(bin, ['login', 'status'], { encoding: 'utf8', timeout: 8000, windowsHide: true })
+    const version = String(ver.stdout || '').trim().replace(/^codex-cli\s*/, '') || null
     const logged = /Logged in/i.test(`${login.stdout}${login.stderr}`)
     value = logged
       ? { available: true, detail: '本机 Codex · 只能看、不能改、不能联网', version, timeout_s, slow_s }
@@ -79,10 +87,10 @@ export function runCodex(prompt: string, onUpdate: (u: RunUpdate) => void, opts:
   const bin = findCodex()
   let stop = () => {}
   const done = new Promise<RunResult>((resolve) => {
-    if (!bin) { resolve({ ok: false, reason: '不可用', error: NOT_FOUND, text: '', files: [], ms: 0 }); return }
+    if (!bin) { resolve({ ok: false, reason: '不可用', error: notFound(), text: '', files: [], ms: 0 }); return }
     let child: ChildProcess
     try {
-      child = spawn(bin, codexArgs(cwd), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1' } })
+      child = spawnC(bin, codexArgs(cwd), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1' } })
     } catch (err) {
       resolve({ ok: false, reason: '不可用', error: `Codex 启动不了：${(err as Error).message}`, text: '', files: [], ms: 0 })
       return

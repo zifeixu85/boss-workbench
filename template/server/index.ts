@@ -12,6 +12,7 @@ import { demoDate } from './clock.ts'
 import { startReminders, type PushPayload } from './reminders/service.ts'
 import { markInterrupted } from './assistant/service.ts'
 import { errorResponse } from './module-kit.ts'
+import { writeRejection } from './services/api-guard.ts'
 import { moduleApi, refreshModules } from './modules-live.ts'
 import { isOn as moduleOn } from './services/modules.ts'
 import { loadHooks } from './module-hooks.ts'
@@ -37,11 +38,9 @@ app.use('/api/*', async (c, next) => {
   if (c.req.method !== 'GET') dropPending(open())
   const host = c.req.header('host') ?? ''
   if (!isLocal(host)) return c.json({ ok: false, error: '只允许本机访问' }, 403)
-  if (c.req.method !== 'GET') {
-    const origin = c.req.header('origin')
-    if (origin && !isLocal(origin.replace(/^https?:\/\//, ''))) return c.json({ ok: false, error: '来源不被允许' }, 403)
-    if (!(c.req.header('content-type') ?? '').includes('application/json')) return c.json({ ok: false, error: '请用 JSON 提交' }, 415)
-  }
+  // 跨站来源 403、不是 JSON 415；没有请求体的 DELETE 不要求 JSON 头（services/api-guard.ts）
+  const no = writeRejection(c.req.method, (k) => c.req.header(k), isLocal)
+  if (no) return c.json({ ok: false, error: no.error }, no.status)
   await next()
   if (c.req.method !== 'GET' && c.res.status < 300) broadcast({ reason: 'web', path: c.req.path })
 })

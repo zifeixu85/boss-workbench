@@ -118,7 +118,7 @@ function clientItems(d: ClientProfile, owner: string): Item[] {
   ]
 }
 
-/** 伙伴（做礼盒、送货、拍图、供茶的）：不套客户的那几块，只写是谁、合作什么、最近在办的事 */
+/** 伙伴（一起干活的外包、供应商、渠道）：不套客户的那几块，只写是谁、合作什么、最近在办的事 */
 function partnerItems(d: ClientProfile): Item[] {
   const c = d.client
   const todos = d.todos.filter((t) => ['待办', '进行中', '等别人'].includes(t.status))

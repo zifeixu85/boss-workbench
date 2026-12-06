@@ -7,16 +7,18 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from '../../db.ts'
 import { canReadKbPath, readKbTextFile } from '../../services/kb.ts'
-import { front, sections, str, type MetaValue } from './text.ts'
+import { front, str, type MetaValue } from './text.ts'
 import { places } from './places.ts'
-import { CARD_MAX_LINES, MEMORY_MAX_LINES, cardLines, memoryStats } from './role-parse.ts'
+import { checkRoleFile, missingSections } from './role-parse.ts'
 
 // 约定 11.11 起都叫助理、不分种类：文件夹名“职责-名字”（小红书助理-小叶），旧的四种前缀照样认；kind 是文件夹名前半段
 export const ROLE_KINDS = ['总助', '内容', '分身', '合伙人'] as const
 export type RoleKind = string
 export type RoleFileName = 'IDENTITY' | 'SOUL' | 'MEMORY' | '底稿' | '角色' | '规矩' | '记忆'
 /** lines：正文里不空的行（SOUL、旧的角色.md）。记忆另有条数、没带日期的条数、最早和最近一条的日期。optional：不算在“三份”里（底稿） */
-export type RoleFile = { name: RoleFileName; path: string; exists: boolean; optional?: boolean; updated: string; confirm: string; lines?: number; entries?: number; undated?: number; first?: string; last?: string; problems: string[] }
+export type RoleFile = { name: RoleFileName; path: string; exists: boolean; optional?: boolean; updated: string; confirm: string; lines?: number; entries?: number; undated?: number; first?: string; last?: string; problems: string[]
+  /** 只是提醒：标准里写了、但不必需的（P1-5），不算进“N 处要改” */
+  hints: string[] }
 export type Role = { kind: RoleKind; name: string; display: string; folder: string; files: RoleFile[]; complete: boolean; updated: string; legacy: boolean; problems: string[] }
 export type UserFile = { path: string; exists: boolean; updated: string; confirm: string; problems: string[] }
 export type Roles = { base: string; exists: boolean; roles: Role[]; problems: string[]; user: UserFile }
@@ -24,54 +26,18 @@ export type Roles = { base: string; exists: boolean; roles: Role[]; problems: st
 // 放哪按档案的“位置”（约定 9.2，助理、你是谁这一页由建助理的引导工具登记），没登记用默认 01-关于我/助理、01-关于我/USER.md
 const base = () => places()['助理']
 const userPath = () => places()['你是谁这一页']
-const IDENTITY_SECTIONS = ['我是谁', '我怎么称呼你', '我管什么，不管什么']
-const SOUL_SECTIONS = ['我怎么想', '我怎么说话', '我会说的，和我绝不说的', '什么时候我会反对你', '每次开始先读什么', '我能自己做的', '要先问你的', '我不做的', '定期要做的']
-const PARTNER_SECTIONS = ['专业或思路来源', '边界']
 const USER_SECTIONS = ['我是谁，做什么生意', '现在最看重的两三件事', '我的边界：不做什么、哪些不要碰', '我的说话习惯', '详细资料在哪']
-// v0.4 的中文三份
-const OLD_CARD = ['我是谁', '我管什么，不管什么', '我怎么想', '我怎么说话', '我会说的，和我绝不说的', '什么时候我会反对你']
-const OLD_RULES = ['每次开始先读什么', '我能自己做的', '要先问你的', '我不做的', '定期要做的']
-/** 开头“角色”这一项的写法：内容助理写“内容助理”“内容”都认 */
-const KIND_WORDS: Record<string, string[]> = { 总助: ['总助'], 内容: ['内容', '内容助理'], 分身: ['分身'], 合伙人: ['合伙人'] }
 
 const readable = (rel: string) => { const abs = join(ROOT, rel); return existsSync(abs) && canReadKbPath(abs) && statSync(abs).isFile() }
 const readRel = (rel: string) => readKbTextFile(join(ROOT, rel))
-const missingOf = (body: string, want: string[]) => { const have = sections(body).map((x) => x.title); return want.filter((t) => !have.includes(t)) }
 const updatedOf = (meta: Record<string, MetaValue>, path: string) => str(meta['更新']) || statSync(join(ROOT, path)).mtime.toISOString().slice(0, 10)
-
-function checkFile(kind: RoleKind, name: RoleFileName, body: string, meta: Record<string, MetaValue>): Partial<RoleFile> & { problems: string[] } {
-  const problems: string[] = []
-  const needAgainst = kind === '分身' || kind === '合伙人'
-  const against = () => (sections(body).find((x) => x.title === '什么时候我会反对你')?.text ?? '').trim()
-  const lacking = (want: string[]) => { const m = missingOf(body, want); if (m.length) problems.push(`缺小节：${m.join('、')}`) }
-  if (name === 'IDENTITY' || name === '角色') {
-    if (str(meta['类型']) !== '角色') problems.push('开头的“类型”要写“角色”')
-    const said = str(meta['角色'])
-    if (said && KIND_WORDS[kind] && !KIND_WORDS[kind].includes(said)) problems.push(`开头的“角色”写的是“${said}”，文件夹是${kind === '内容' ? '内容助理' : kind}`)
-  }
-  if (name === 'IDENTITY') { lacking(IDENTITY_SECTIONS); return { problems } }
-  if (name === 'SOUL' || name === '角色') {
-    const n = cardLines(body)
-    const max = CARD_MAX_LINES
-    if (name === '角色' && n > max) problems.push(`太长了（正文 ${n} 行，约定不超过 ${max} 行），后面的它可能读不到`)
-    lacking([...(name === 'SOUL' ? SOUL_SECTIONS : OLD_CARD), ...(kind === '合伙人' ? PARTNER_SECTIONS : [])])
-    if (needAgainst && sections(body).some((x) => x.title === '什么时候我会反对你') && !against()) problems.push('“什么时候我会反对你”分身和合伙人要写')
-    return { lines: n, problems }
-  }
-  if (name === '规矩') { lacking(OLD_RULES); return { problems } }
-  if (name === '底稿') return { lines: cardLines(body), problems }
-  const m = memoryStats(body)
-  if (m.undated) problems.push(`${m.undated} 条没带日期（要写成“- 2026-11-24｜规矩；原因”）`)
-  if (m.lines > MEMORY_MAX_LINES) problems.push(`已经 ${m.lines} 行，超过 ${MEMORY_MAX_LINES} 行了，该让总助提议归并`)
-  return { ...m, problems }
-}
 
 function roleFile(kind: RoleKind, folder: string, name: RoleFileName, optional = false): RoleFile {
   const path = `${folder}/${name}.md`
   const base = { name, path, ...(optional ? { optional } : {}) }
-  if (!readable(path)) return { ...base, exists: false, updated: '', confirm: '', problems: [] }
+  if (!readable(path)) return { ...base, exists: false, updated: '', confirm: '', problems: [], hints: [] }
   const { meta, body } = front(readRel(path))
-  return { ...base, exists: true, updated: updatedOf(meta, path), confirm: str(meta['确认']), ...checkFile(kind, name, body, meta) }
+  return { ...base, exists: true, updated: updatedOf(meta, path), confirm: str(meta['确认']), ...checkRoleFile(kind, name, body, meta) }
 }
 
 const NEW_FILES = ['IDENTITY', 'SOUL', 'MEMORY'] as const
@@ -113,7 +79,7 @@ function userFile(): UserFile {
   const USER_PATH = userPath()
   if (!readable(USER_PATH)) return { path: USER_PATH, exists: false, updated: '', confirm: '', problems: [] }
   const { meta, body } = front(readRel(USER_PATH))
-  const missing = missingOf(body, USER_SECTIONS)
+  const missing = missingSections(body, USER_SECTIONS)
   return { path: USER_PATH, exists: true, updated: updatedOf(meta, USER_PATH), confirm: str(meta['确认']), problems: missing.length ? [`缺小节：${missing.join('、')}`] : [] }
 }
 

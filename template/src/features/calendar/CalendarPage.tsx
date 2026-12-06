@@ -17,6 +17,7 @@ import { now } from '@/lib/clock'
 import { useOverlay } from '@/app/overlay'
 import { PageHeader, PageBody } from '@/components/page'
 import { EVENT_COLORS } from '@/components/status'
+import { legendKinds } from '@/lib/event-kinds'
 import { Button } from '@/components/ui/button'
 import { ViewTabs } from '@/components/view-tabs'
 import { Switch } from '@/components/ui/switch'
@@ -78,7 +79,7 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader eyebrow="驾驶舱" title="日程" desc="见客户、送货、内部会这些安排都在这里。点空白处新建，拖动可以改时间；勾选“显示待办”能看到每天到期的事。从你自己的日历同步来的日程标着“日历”，要改到日历里改。"
+      <PageHeader eyebrow="驾驶舱" title="日程" desc="见客户、内部会、自己的安排都在这里。点空白处新建，拖动可以改时间；勾选“显示待办”能看到每天到期的事。从你自己的日历同步来的日程标着“日历”，要改到日历里改。"
         actions={<Button onClick={() => ov.openNew('event')}><CalendarPlus />新建日程</Button>} />
       <PageBody>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -141,7 +142,8 @@ export default function CalendarPage() {
               />
             </div>
             <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
-              {Object.entries(EVENT_COLORS).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border-l-[3px]" style={{ background: c.bg, borderColor: c.border }} />{k}</span>)}
+              {/* 只列通用的几种和这段时间真用到的类型：旧示例的“品鉴”“送货”没有日程时不显示 */}
+              {legendKinds(Object.keys(EVENT_COLORS), events.map((e) => e.kind)).map((k) => { const c = EVENT_COLORS[k]; return <span key={k} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border-l-[3px]" style={{ background: c.bg, borderColor: c.border }} />{k}</span> })}
               <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border" />待办（到期日）</span>
             </div>
           </div>

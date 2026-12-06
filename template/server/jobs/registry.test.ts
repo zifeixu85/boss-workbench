@@ -11,7 +11,7 @@ process.env.DEMO_TODAY = 'off'
 const { open, all } = await import('../db.ts'); open()
 const { registerAutomation, recordAutomation, automationList } = await import('./registry.ts')
 const { allJobs } = await import('./service.ts')
-after(() => rmSync(dir, { recursive: true, force: true }))
+after(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 const rule = { id: 'demo.wechat', name: '微信聊天读取', runner: 'Codex 自动化', source: '本机微信', schedule: '每天 09:00 Asia/Shanghai', scope: { people: ['芳芳'], groups: ['山野小铺运营'], folders: [] }, stale_hours: 24 }
 const report = (key: string, status: string, at: string) => ({ run_key: key, status, started_at: at, finished_at: at, rows_count: 5, session_ids: ['codex:demo'], next_run_at: '2030-03-06T01:00:00Z' })
 test('登记、改规则只影响展示，不进入执行器；没跑过不会显示成功', async () => {

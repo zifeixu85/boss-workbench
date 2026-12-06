@@ -112,9 +112,28 @@ async function checkRecommendations(dir) {
   if (!rec.schedule.view) fail('recommendations.json 的 schedule 里要有 view（开了提醒以后几点看汇总）')
   if (!String(rec.boss.call || '').trim()) fail('recommendations.json 的 boss.call（怎么称呼老板）还空着：按知识库填上再启动')
   if (!Array.isArray(rec.profile) || !rec.profile.length) fail('recommendations.json 的 profile（六块复述）还空着：按 references/复述规则.md 写好再启动')
+  checkWants(rec)
   const theme = rec.theme == null ? null : String(rec.theme)
   if (theme && !THEME_IDS.includes(theme) && !Object.hasOwn(THEMES.legacy, theme)) fail(`recommendations.json 的 theme 写的“${theme}”不是现有配色。能用的：${THEME_IDS.join('、')}`)
   return recPath
+}
+
+// “早上最想先看到”的选项：每项是 { id, label, selected?, module? }。写成字符串（照回执 result.json 的写法）页面会出空白胶囊（2026-12-06 Windows 内测）
+const WANT_EXAMPLE = '{ "id": "sales", "label": "昨天各平台卖得怎么样", "selected": true, "module": "biz" }'
+function checkWants(rec) {
+  if (rec.wants == null) return
+  if (!Array.isArray(rec.wants)) fail(`recommendations.json 的 wants 要是一个列表，每项写成 ${WANT_EXAMPLE}；不要这一行就整个删掉`)
+  const seen = new Set()
+  const moduleIds = new Set((Array.isArray(rec.modules) ? rec.modules : []).map((m) => m?.id))
+  rec.wants.forEach((w, i) => {
+    const n = i + 1
+    if (!w || typeof w !== 'object' || Array.isArray(w)) fail(`recommendations.json 的 wants 第 ${n} 项要写成 ${WANT_EXAMPLE}（现在是 ${JSON.stringify(w)}）。格式见 references/确认页数据格式.md`)
+    if (!String(w.id ?? '').trim()) fail(`recommendations.json 的 wants 第 ${n} 项缺 id（英文编号，比如 "sales"）`)
+    if (!String(w.label ?? '').trim()) fail(`recommendations.json 的 wants 第 ${n} 项缺 label（老板看到的那句话）`)
+    if (seen.has(w.id)) fail(`recommendations.json 的 wants 里的编号“${w.id}”重复了，每项换一个`)
+    seen.add(w.id)
+    if (w.module != null && !moduleIds.has(w.module)) fail(`recommendations.json 的 wants 第 ${n} 项的 module “${w.module}”不是 modules 里的模块；不对应模块就删掉 module`)
+  })
 }
 
 function sendJson(res, status, body) {

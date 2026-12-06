@@ -1,11 +1,11 @@
 // 调本机的 Codex（codex exec）：只读、工作目录是知识库根目录、不读用户配置、要它按 JSON 格式回答。归属：大客户模块。
 // 找 Codex 用 scripts/codex-check.mjs 的 findCodexBin（环境变量、PATH、桌面版、常见位置、记下的位置）。都没有就如实说“不可用”，但不断言没装。
 // 超时就停掉进程，如实说“超时”；不拿预置内容冒充 AI 结果。
-import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findCodexBin, NOT_FOUND } from '../../../scripts/codex-check.mjs'
+import { findCodexBin, notFoundText, spawnCodex } from '../../../scripts/codex-check.mjs'
 
 /** 找本机 codex：和搭建、接进 Codex 用同一份（桌面版装在哪都认、找到过的位置记下来） */
 export const findCodex = (): string | null => findCodexBin()
@@ -51,7 +51,7 @@ function progressWatcher(cwd: string, onProgress: (text: string) => void) {
 export function runCodex(opts: { prompt: string; schema: object; cwd: string; timeoutMs?: number; onProgress?: (text: string) => void }): Promise<CodexResult> {
   const bin = findCodex()
   const t0 = Date.now()
-  if (!bin) return Promise.resolve({ status: '不可用', error: NOT_FOUND, model: null, ms: 0 })
+  if (!bin) return Promise.resolve({ status: '不可用', error: notFoundText(), model: null, ms: 0 })
   const dir = mkdtempSync(join(tmpdir(), 'crm-codex-'))
   const schemaFile = join(dir, 'schema.json')
   const outFile = join(dir, 'out.json')
@@ -66,9 +66,9 @@ export function runCodex(opts: { prompt: string; schema: object; cwd: string; ti
     let timer: NodeJS.Timeout | undefined
     const finish = (r: CodexResult) => { if (done) return; done = true; if (timer) clearTimeout(timer); rmSync(dir, { recursive: true, force: true }); resolve(r) }
     const model = () => log.match(/^model:\s*(\S+)/m)?.[1] ?? null
-    let child: ReturnType<typeof spawn>
+    let child: ChildProcess
     try {
-      child = spawn(bin, args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1' } })
+      child = spawnCodex(bin, args, { cwd: opts.cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1' } })
     } catch (err) {
       return finish({ status: '不可用', error: `Codex 启动不了：${(err as Error).message}`, model: null, ms: Date.now() - t0 })
     }

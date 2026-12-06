@@ -250,7 +250,7 @@ test('数据库约束：类型“日历”能写，乱写的类型照样拒绝�
 })
 
 // ── Mac 助手：经 open 启动、轮询输出文件（open 换成假的脚本，不启动任何 App） ──
-test('Mac 助手：参数对（后台加 -g -j、前台不加、带 --request）、读到输出文件、超时说清', async () => {
+test('Mac 助手：参数对（后台加 -g -j、前台不加、带 --request）、读到输出文件、超时说清', { skip: process.platform === 'win32' && '假的 open 是 sh 脚本，Windows 上不跑' }, async () => {
   const fakeDir = mkdtempSync(join(os.tmpdir(), 'wb-cal-open-'))
   const app = join(fakeDir, '工作台日历.app')
   mkdirSync(app)

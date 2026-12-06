@@ -2,7 +2,7 @@
 // 用几个小文件装作“加了市场 / 装了插件”），CODEX_HOME 也指到临时文件夹。不碰这台电脑真的 Codex。运行：npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
@@ -235,4 +235,71 @@ test('从命令行跑一遍：WORKBENCH_CODEX_BIN 指向假的 codex，CODEX_HOM
   const bad = run('install', '--port', '99999')
   assert.equal(bad.status, 1)
   assert.match(bad.stderr, /没办成：端口要写/)
+})
+
+// ───────────── Windows 应用商店版 Codex（2026-12-06 Windows 10 内测）：codex 命令外部运行不了，codex plugin 用不上。
+// 只靠写 Codex 自己的配置文件就能接上的：在 CODEX_HOME/config.toml 写 [mcp_servers.boss-workbench]，短技能放进 CODEX_HOME/skills。
+// 用注入的平台、应用商店位置模拟，Mac 上也能跑。
+const MSIX = { dir: 'C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.928.3736.0_x64__2p2nqsd0c76g0', exe: 'C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.928.3736.0_x64__2p2nqsd0c76g0\\app\\resources\\codex.exe' }
+const winCtx = (a, home, extra = {}) => {
+  const said = []
+  return { said, o: { app: a.app, env: { PATH: '', USERPROFILE: home, CODEX_HOME: join(home, '.codex') }, candidates: [], platform: 'win32', msix: MSIX, say: (x) => said.push(x), ...extra } }
+}
+
+test('应用商店版 Codex 运行不了：直接写 Codex 配置接进去（MCP 工具 + 短技能），原配置留备份；再接一次不重复；状态认得；卸载拿掉', async () => {
+  const a = makeApp('msix')
+  const home = join(tmp, 'msix-home')
+  const codexHome = join(home, '.codex')
+  const before = '# 我自己的设置\nmodel = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n\n[mcp_servers.boss-workbench]\ncommand = "旧的"\nargs = ["旧的"]\n\n[mcp_servers.boss-workbench.env]\nA = "1"\n\n[projects."D:\\\\x"]\ntrust_level = "trusted"\n'
+  put(join(codexHome, 'config.toml'), before)
+  const { o, said } = winCtx(a, home)
+
+  const r = installPlugin(o)
+  assert.equal(r.mode, 'config')
+  assert.equal(r.codex, null)
+  const text = readFileSync(join(codexHome, 'config.toml'), 'utf8')
+  assert.match(text, /# 我自己的设置\nmodel = "gpt-5"/)
+  assert.match(text, /\[mcp_servers\.other\]\ncommand = "x"/)
+  assert.match(text, /\[projects\."D:\\\\x"\]\ntrust_level = "trusted"/, '别人的设置原样留着')
+  assert.doesNotMatch(text, /旧的|A = "1"/, '旧的工作台那一段换掉，连带它的 env 小节')
+  assert.equal(text.match(/\[mcp_servers\.boss-workbench\]/g).length, 1)
+  assert.ok(text.includes(`args = [${JSON.stringify(join(a.app, 'server', 'assistant', 'mcp.ts'))}]`), text)
+  assert.ok(text.includes(`WORKBENCH_ROOT = ${JSON.stringify(a.root)}`), text)
+  assert.ok(text.includes(`command = ${JSON.stringify(process.execPath)}`))
+  const backups = readdirSync(codexHome).filter((n) => n.startsWith('config.toml.bak-workbench-'))
+  assert.equal(backups.length, 1)
+  assert.equal(readFileSync(join(codexHome, backups[0]), 'utf8'), before, '改之前的原文件留了一份')
+  const skill = readFileSync(join(codexHome, 'skills', 'boss-workbench-codex', 'SKILL.md'), 'utf8')
+  assert.match(skill, /^---\nname: workbench/)
+  const msg = said.join('\n')
+  assert.match(msg, /应用商店/)
+  assert.match(msg, /直接写 Codex 的配置文件/)
+  assert.match(msg, /config\.toml/)
+  assert.match(msg, /重开|退出/)
+
+  installPlugin(winCtx(a, home).o) // 再接一次
+  assert.equal(readFileSync(join(codexHome, 'config.toml'), 'utf8').match(/\[mcp_servers\.boss-workbench\]/g).length, 1)
+
+  const st = await pluginStatus(winCtx(a, home).o)
+  assert.deepEqual([st.mode, st.installed, st.enabled, st.problems], ['config', true, true, []])
+
+  assert.deepEqual(uninstallPlugin(winCtx(a, home).o), { removed: true })
+  const after = readFileSync(join(codexHome, 'config.toml'), 'utf8')
+  assert.doesNotMatch(after, /boss-workbench/)
+  assert.match(after, /\[mcp_servers\.other\]/)
+  assert.ok(!existsSync(join(codexHome, 'skills', 'boss-workbench-codex')))
+  assert.equal((await pluginStatus(winCtx(a, home).o)).installed, false)
+})
+
+test('Windows 上没有 config.toml 也能接（新建）；Mac 上找不到 Codex 照旧报错，不乱写配置', () => {
+  const a = makeApp('msix-new')
+  const home = join(tmp, 'msix-new-home')
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  installPlugin(winCtx(a, home).o)
+  assert.match(readFileSync(join(home, '.codex', 'config.toml'), 'utf8'), /^# 老板工作台/m)
+  const mac = makeApp('mac-none')
+  const macHome = join(tmp, 'mac-none-home')
+  mkdirSync(join(macHome, '.codex'), { recursive: true })
+  assert.throws(() => installPlugin({ ...winCtx(mac, macHome).o, platform: 'darwin', msix: null }), /没认出这台电脑上的 Codex/)
+  assert.ok(!existsSync(join(macHome, '.codex', 'config.toml')))
 })

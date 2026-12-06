@@ -1,12 +1,11 @@
 // “让 Codex 看看”：把表头和前 5 行交给本机的 Codex（只读、工作目录是知识库根目录，能读《数据口径》），让它给每一列一个对照建议。
 // 90 秒没回话就算了；没装、没登录都如实告诉老板。Codex 的建议只是建议：网页上和“自动对上的”分开显示，老板点“采用”才算数。
 // 归属：数据源与导入模块。
-import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ROOT } from '../../db.ts'
-import { findCodexBin, NOT_FOUND } from '../../../scripts/codex-check.mjs'
+import { findCodexBin, notFoundText, spawnCodex } from '../../../scripts/codex-check.mjs'
 import { FIELDS, type FieldKey } from './fields.ts'
 import { draftForCodex, saveCodexAdvice } from './importer.ts'
 import { stamp } from './time.ts'
@@ -72,7 +71,7 @@ function runCodex(bin: string, input: string, dir: string): Promise<{ code: numb
   return new Promise((resolve) => {
     const args = ['exec', ...(MODEL ? ['-m', MODEL] : []), '-s', 'read-only', '--skip-git-repo-check', '--ignore-user-config', '--ephemeral',
       '-C', ROOT, '-c', 'model_reasoning_effort="low"', '--output-schema', join(dir, 'schema.json'), '-o', join(dir, 'out.json'), '-']
-    const child = spawn(bin, args, { cwd: ROOT, stdio: ['pipe', 'ignore', 'pipe'] })
+    const child = spawnCodex(bin, args, { cwd: ROOT, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] })
     let stderr = ''
     let timedOut = false
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 2000) }, TIMEOUT_MS)
@@ -93,7 +92,7 @@ export async function codexSuggest(draftId: string): Promise<CodexAdvice> {
     return advice
   }
   const bin = codexBin()
-  if (!bin) return fail(`${NOT_FOUND}。现在先按自动对的和你自己选的来`)
+  if (!bin) return fail(`${notFoundText()}。现在先按自动对的和你自己选的来`)
   const dir = mkdtempSync(join(tmpdir(), 'wb-codex-'))
   try {
     writeFileSync(join(dir, 'schema.json'), JSON.stringify(schema()))

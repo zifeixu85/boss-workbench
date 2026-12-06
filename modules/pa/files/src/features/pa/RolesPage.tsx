@@ -13,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { kbLink, SessionBadge, when } from './parts'
 import { Avatar } from './assistant-parts'
+import { assistantBadge } from './assistant-badge'
 import type { AssistantCard, AssistantList } from './types'
 
 export default function RolesPage() {
@@ -57,6 +58,7 @@ export default function RolesPage() {
 }
 
 function Card({ a }: { a: AssistantCard }) {
+  const badge = assistantBadge(a)
   return (
     <Link to={`/roles/${encodeURIComponent(a.key)}`}
       className={`group relative flex min-h-0 min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] gap-3 rounded-xl border bg-card p-4 shadow-paper transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${a.chief ? 'border-primary/30 sm:col-span-2 xl:col-span-1' : ''}`}>
@@ -69,7 +71,7 @@ function Card({ a }: { a: AssistantCard }) {
           </div>
           <div className="mt-0.5 text-[13px] text-muted-foreground"><KbInline links={false} text={a.duty || '还没写职责'} basePath={`${a.folder}/IDENTITY.md`} /></div>
         </div>
-        {(a.legacy || a.file_problems > 0) && <StatusBadge value={a.legacy ? '待补齐' : `${a.file_problems} 处要改`} tone="warn" />}
+        {badge && <StatusBadge value={badge.label} tone={badge.tone} />}
       </div>
       {a.skills.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="方法">

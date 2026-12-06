@@ -39,6 +39,8 @@ export type AssistantCard = Assistant & {
   folder: string; thread: string; mismatch: string[]
   recent: { id: string; title: string; status: string; last_at: string } | null
   sessions: number; usage: Usage; token_usage: TokenUsage; file_problems: number
+  /** 只是提醒的条数（P1-5），不算进 file_problems */
+  file_hints: number
 }
 export type SessionLink = { key: string; name: string; avatar: string; by: MatchBy }
 
@@ -59,13 +61,13 @@ function loadAssistants(): { list: (Assistant & { folder: string; thread: string
     const folder = role.folder.split('/').pop()!
     const idFile = role.files.find((f) => f.exists && (f.name === 'IDENTITY' || f.name === '角色'))
     const a = assistantProps(folder, idFile ? read(idFile.path) : '')
-    if (!role.files.length) Object.assign(a, {name:folder, legacy:false, missing:[]})
+    if (!role.files.length) Object.assign(a, {name:folder, legacy:false, missing:[], hints:[]})
     const row = rowOf(colleagues, folder, a.name)
     const mismatch: string[] = []
     // 缺的用清单补；都写了又不一样的，以 IDENTITY 为准，说一句
     const fill = <K extends 'avatar' | 'duty' | 'owns' | 'notOwns' | 'call'>(k: K, label: string, from: string | undefined) => {
       if (!from) return a[k]
-      if (!a[k] || (a.legacy && a.missing.includes(label))) return from
+      if (!a[k] || a.missing.includes(label) || a.hints.includes(label)) return from
       // 管什么、不管什么在花名册里常写成缩短的一句，不算对不上；头像、职责、怎么叫要一样
       if (a[k] !== from && SHORT.includes(label)) mismatch.push(`${label}：IDENTITY 写“${a[k]}”，花名册写“${from}”`)
       return a[k]
@@ -136,6 +138,7 @@ function usageOf(ids: string[]): Usage {
 }
 
 const fileProblems = (r: Role | undefined) => (r ? r.problems.length + r.files.reduce((k, f) => k + f.problems.length, 0) : 0)
+const fileHints = (r: Role | undefined) => (r ? r.files.reduce((k, f) => k + f.hints.length, 0) : 0)
 
 /** 助理清单：每个助理一张卡 */
 export function assistantList() {
@@ -148,7 +151,7 @@ export function assistantList() {
   const cards: AssistantCard[] = loaded.list.filter((a) => !a.retired).map(({ role, retired: _r, stopped: _s, ...a }) => {
     const mine = sessions.filter((s) => links.get(s.id)?.key === a.key)
     const r = mine[0]
-    return { ...a, recent: r ? { id: r.id, title: shown(r, dock), status: r.status, last_at: r.last_at } : null, sessions: mine.length, usage: usageOf(mine.map((s) => s.id)), token_usage: consumption.assistants.find((x) => x.key === a.key)!.usage, file_problems: fileProblems(role), works: worksFor(works, a.name).length }
+    return { ...a, recent: r ? { id: r.id, title: shown(r, dock), status: r.status, last_at: r.last_at } : null, sessions: mine.length, usage: usageOf(mine.map((s) => s.id)), token_usage: consumption.assistants.find((x) => x.key === a.key)!.usage, file_problems: fileProblems(role), file_hints: fileHints(role), works: worksFor(works, a.name).length }
   })
   const unmatched = sessions.filter((s) => !links.has(s.id)).length
   const chiefs = cards.filter((c) => c.chief).length
@@ -181,7 +184,7 @@ export function assistantDetail(key: string) {
   const rank = (n: string) => { const i = FILE_ORDER.indexOf(n); return i < 0 ? 99 : i }
   const files = (a.role?.files.length ? archiveFiles(ROOT, a.folder, readable) : []).sort((x, y) => rank(x.name) - rank(y.name) || x.path.localeCompare(y.path, 'zh')).map((f) => {
     const check = a.role?.files.find((r) => r.path === f.path)
-    return { ...f, call: FILE_CALL[f.name] ?? '', problems: check?.problems ?? [] }
+    return { ...f, call: FILE_CALL[f.name] ?? '', problems: check?.problems ?? [], hints: check?.hints ?? [] }
   })
   const resident = a.thread ? sessions.find((s) => threadMatches(a.thread, s)) : undefined
   const { role, ...rest } = a

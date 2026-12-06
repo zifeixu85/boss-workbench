@@ -1,12 +1,12 @@
 {
-  "ref": "9bd9964832071e97ed5027954ea6b0c306f2cb44",
+  "ref": "b2e1ff554043638fa49def98697efa2d522f731a",
   "files": [
     {
       "source": "scripts/mapping.mjs",
       "targets": [
         "template/scripts/kb-mapping.mjs"
       ],
-      "sha256": "f5462d8e01d8c4af503eadb43fcaa59cfd61dc75b0d46726f01a213fcd8803b4"
+      "sha256": "34f2cc718be1f54dd093357050b40db7ed1ea8ef5dd934d4c382733f157d1e53"
     },
     {
       "source": "scripts/object-log.mjs",

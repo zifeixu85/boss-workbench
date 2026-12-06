@@ -35,7 +35,7 @@ function itemCls(active: boolean) {
 /** 顶栏的分区页签：点进去落在分区的第一页；角标是分区里要你处理的数 */
 function SectionTabs({ sections, current, overview }: { sections: NavSection[]; current?: NavSection; overview?: Overview }) {
   return (
-    <nav className="hidden h-full min-w-0 items-stretch md:flex" aria-label="分区">
+    <nav className="hidden h-full min-w-0 items-stretch md:flex @min-[77.5rem]/top:shrink-0" aria-label="分区">
       {sections.map((s) => {
         const on = current?.key === s.key
         const count = sectionCount(s.items, overview)
@@ -43,7 +43,7 @@ function SectionTabs({ sections, current, overview }: { sections: NavSection[]; 
           <Link key={s.key} to={s.to} aria-current={on ? 'true' : undefined}
             className={cn('relative inline-flex items-center gap-1.5 px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset lg:px-3.5',
               on ? 'font-semibold text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary' : 'text-muted-foreground hover:text-foreground')}>
-            <s.icon className={cn('hidden size-4 xl:block', on ? 'text-primary' : 'opacity-70')} />{s.label}
+            <s.icon className={cn('hidden size-4 @min-[77.5rem]/top:block', on ? 'text-primary' : 'opacity-70')} />{s.label}
             {count > 0 && <span className="num rounded-full bg-warn px-1.5 text-[12px] leading-4 font-medium text-white" aria-label={`${count} 项要处理`}>{count}</span>}
           </Link>
         )
@@ -161,15 +161,18 @@ export function DualShell({ live }: { live: LiveState }) {
     // 整页滚动（2026-12-01）：以前是 h-dvh + main 自己滚，鼠标停在顶栏、左栏上滚轮页面不动；
     // 现在窗口本身滚，顶栏、左栏吸顶，页面里要吸顶的东西用 --sticky-top 让出顶栏的高度
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-card/90 px-4 backdrop-blur-md md:gap-3 md:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-card/90 px-4 backdrop-blur-md @container/top md:gap-3 md:px-5">
         {settings?.mobile_nav === 'drawer' && <MobileMenuButton overview={overview} business={business} />}
-        <Link to="/" aria-label="回到今日" className="mr-1 shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:mr-2"><span className="hidden xl:block"><Brand name={business} /></span><span className="xl:hidden"><Brand name={business} compact /></span></Link>
+        <Link to="/" aria-label="回到今日" className="mr-1 shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:mr-2"><span className="hidden @min-[77.5rem]/top:block"><Brand name={business} /></span><span className="@min-[77.5rem]/top:hidden"><Brand name={business} compact /></span></Link>
         <SectionTabs sections={top} current={section} overview={overview} />
-        <div className="ml-auto flex items-center gap-1.5 md:gap-2">
-          <span className="hidden xl:flex"><SearchButton wide onClick={() => setSearchOpen(true)} /></span>
-          <span className="xl:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
-          <span className="hidden 2xl:inline-flex"><LiveDot state={live} /></span>
-          <span className="2xl:hidden"><LiveDot state={live} compact /></span>
+        {/* 1280 宽时分区页签（到“资料”）和搜索框贴在一起（Windows 10 内测反馈）：宽的时候页签不缩，让搜索框缩（字省略），
+            右边这组至少离页签 12px（gap）+ 16px（pl-4）。“宽不宽”按顶栏自己的宽度算（容器查询 top，77.5rem = 1280 屏宽减去左右各 20px），
+            不按屏幕：AI 对话栏钉在右边时页面变窄，顶栏退回图标搜索、页签可缩，不会把右边按钮挤出去 */}
+        <div className="ml-auto flex items-center gap-1.5 md:gap-2 @min-[77.5rem]/top:min-w-0 @min-[77.5rem]/top:pl-4">
+          <span className="hidden min-w-0 @min-[77.5rem]/top:flex @min-[77.5rem]/top:w-[320px]"><SearchButton wide onClick={() => setSearchOpen(true)} /></span>
+          <span className="@min-[77.5rem]/top:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
+          <span className="hidden @min-[93.5rem]/top:inline-flex"><LiveDot state={live} /></span>
+          <span className="@min-[93.5rem]/top:hidden"><LiveDot state={live} compact /></span>
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" asChild><Link to="/todos" aria-label="今天要做"><Bell />{todayCount > 0 && <span className="num absolute -mt-4 ml-4 rounded-full bg-warn px-1 text-[12px] leading-4 text-white">{todayCount}</span>}</Link></Button></TooltipTrigger><TooltipContent>今天要做 {todayCount} 件</TooltipContent></Tooltip>
           <RecentChangesButton changes={overview?.changes} /><span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
           <span className="hidden md:inline-flex"><SettingsButton /></span>

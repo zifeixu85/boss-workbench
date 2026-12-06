@@ -10,9 +10,9 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { DatabaseSync } from 'node:sqlite'
 import { all, get, run, tx } from '../../db.ts'
 import { codexIndexLine, codexParser } from './codex.ts'
+import { readCodexState, type CodexState } from './codex-state.ts'
 import { claudeParser } from './claude.ts'
 import { fileKind } from './text.ts'
 import type { SessionMeta, Tool } from './types.ts'
@@ -178,22 +178,9 @@ function applyCodexTitles() {
   })
 }
 
-/** Codex 桌面版自己记的看没看、归档没有：在 ~/.codex/state_5.sqlite 的 threads、thread_read_receipts 两张表里。
- *  只读打开，只取这两个标记；不是公开接口，表变了就当不知道（seen 留空，状态退回推断） */
-export function codexReadState(ids: string[]): Map<string, { seen: boolean | null; archived: boolean }> {
-  const out = new Map<string, { seen: boolean | null; archived: boolean }>()
-  const file = join(codexHome(), 'state_5.sqlite')
-  if (!ids.length || !existsSync(file)) return out
-  const db = new DatabaseSync(file, { readOnly: true })
-  try {
-    const q = db.prepare(`SELECT t.id AS id, t.archived AS archived, r.thread_id AS rid, r.first_unread_turn AS unread
-      FROM threads t LEFT JOIN thread_read_receipts r ON r.thread_id = t.id WHERE t.id = ?`)
-    for (const id of ids) {
-      const r = q.get(id) as { archived: number; rid: string | null; unread: string | null } | undefined
-      if (r) out.set(id, { seen: r.rid ? r.unread === null : null, archived: !!r.archived })
-    }
-  } finally { db.close() }
-  return out
+/** Codex 桌面版自己记的看没看、归档没有（state_5.sqlite）。表或列不在的那部分当不知道，不报错，见 codex-state.ts */
+export function codexReadState(ids: string[]): Map<string, CodexState> {
+  return readCodexState(join(codexHome(), 'state_5.sqlite'), ids)
 }
 
 function applyCodexState() {

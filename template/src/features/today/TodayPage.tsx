@@ -17,6 +17,7 @@ import { KeyClients } from './KeyClients'
 import { HomeStats } from './HomeStats'
 import { MODULE_HOME_CARDS } from '@/app/modules.routes.gen'
 import { AlertsPanel } from './AlertsPanel'
+import { showAlertsPanel } from '@/lib/today-alerts'
 import { ScheduleAndTodos, SideColumn } from './DayColumns'
 import { NotifyBanner } from './NotifyBanner'
 import { InboxBrief, ProjectsBrief } from './BaseBriefs'
@@ -67,7 +68,7 @@ export default function TodayPage() {
   } as Record<string, React.ReactNode>)[id] ?? moduleCard(id)
   return (
     <>
-      <PageHeader eyebrow={fullDate(o.date)} title={`${greet()}，${s?.owner ?? '老板'}`} desc={digest(o)}
+      <PageHeader eyebrow={o.today_note ? `${fullDate(o.date)} · ${o.today_note}` : fullDate(o.date)} title={`${greet()}，${s?.owner ?? '老板'}`} desc={digest(o)}
         actions={<>{has('tasks') && <Button variant="outline" onClick={() => ov.openNew('event')}><CalendarPlus />日程</Button>}{has('clients') && <Button onClick={() => ov.openNew('log')}><MessageSquarePlus />写一条跟进</Button>}</>} />
       <PageBody><HomeCards>
         {o.module_errors.length > 0 && (
@@ -106,7 +107,8 @@ export default function TodayPage() {
           </div>
         )}
 
-        {(has('biz') || has('data')) && <AlertsPanel alerts={o.alerts} hasBiz={!!o.sales?.channels.some((c) => c.gmv !== null)} sources={o.source_count ?? 0} />}
+        {/* 只开着数据模块、又没有提醒时不占位（关了经营，空状态讲的退款、推广、库存用不上） */}
+        {showAlertsPanel({ biz: has('biz'), data: has('data') }, o.alerts.length) && <AlertsPanel alerts={o.alerts} hasBiz={!!o.sales?.channels.some((c) => c.gmv !== null)} sources={o.source_count ?? 0} />}
 
         <div className={has('tasks') ? 'grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'grid gap-5'}>
           {has('tasks') && <ScheduleAndTodos o={o} />}

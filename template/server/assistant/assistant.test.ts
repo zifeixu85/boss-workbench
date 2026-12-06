@@ -14,7 +14,7 @@ process.env.PORT = '4599'
 process.env.DEMO_TODAY = 'off'
 const { handle, TOOL_NAMES, WRITE_COMMANDS, planFingerprint, runCli } = await import('./mcp.ts')
 const { codexArguments, featureArguments, buildPrompt } = await import('./runner.ts')
-test.after(() => rmSync(dir, { recursive: true, force: true }))
+test.after(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 
 type Called = { result: { isError?: boolean; content: { text: string }[] } }
 const call = (name: string, args: object) => handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }) as Promise<Called>

@@ -58,11 +58,12 @@ export function updateEvent(id: string, input: unknown, actor: Actor) {
 }
 
 export function deleteEvent(id: string, actor: Actor) {
-  const before = getEvent(id) as { title: string; source: string }
+  const before = getEvent(id) as { title: string; start: string; source: string }
   assertEditable(before)
   run('DELETE FROM events WHERE id = :id', { id })
   logChange(actor, 'event', id, '删除', `删除日程「${before.title}」`)
-  return { id }
+  // 命令行 event-del 的回执要说删的是哪条（网页只用 id）
+  return { id, title: before.title, start: before.start }
 }
 
 const TODO_SQL = `SELECT t.*, c.name AS client_name, p.name AS project_name FROM todos t

@@ -104,7 +104,7 @@ export default function ClientsPage() {
         <div className="flex min-w-0 items-center gap-2">
           {scope === 'active'
             ? <div className="-ml-4 min-w-0 flex-1 overflow-x-auto pl-4 sm:ml-0 sm:pl-0"><ViewTabs label="按状态" value={status} onChange={(v) => setParam('status', v, 'all')} items={tabs} /></div>
-            : <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{scope === 'parked' ? '暂停、流失的客户：不在“在跟”的数里，想重新联系就打开改阶段。' : '合作伙伴：做礼盒、送货、拍图、供茶的，不是客户。'}<button className="ml-2 text-primary hover:underline" onClick={() => setParam('scope', 'active', 'active')}>回到在跟的客户</button></p>}
+            : <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{scope === 'parked' ? '暂停、流失的客户：不在“在跟”的数里，想重新联系就打开改阶段。' : '合作伙伴：一起干活的外包、供应商、渠道，不是客户。'}<button className="ml-2 text-primary hover:underline" onClick={() => setParam('scope', 'active', 'active')}>回到在跟的客户</button></p>}
           {!mobile && viewToggle}
         </div>
         {mobile ? (

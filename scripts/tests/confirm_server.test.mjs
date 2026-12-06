@@ -144,6 +144,28 @@ test('推荐里不写 themes 也能开；theme 写错、称呼或复述空着：
     } finally { run(dir, '--shutdown'); rmSync(dir, { recursive: true, force: true }) }
   }
 })
+// ── 2026-12-06 Windows 内测：wants 传成字符串数组（照回执的写法），第二步顶上出 3 个空白胶囊 → 启动时就说清
+test('wants 写成字符串、缺 id 或 label、编号重复、module 不是推荐里的模块：启动时报中文错，说清该怎么写', () => {
+  const bad = [
+    [(r) => { r.wants = ['昨天各平台卖得怎么样', '今天先做什么', '客户谁该跟'] }, /wants 第 1 项要写成 \{ "id"[\s\S]*"label"/],
+    [(r) => { r.wants = 'x' }, /wants 要是一个列表/],
+    [(r) => { r.wants = [{ id: 'a', label: '' }] }, /wants 第 1 项缺 label/],
+    [(r) => { r.wants = [{ id: 'a', label: '甲' }, { id: 'a', label: '乙' }] }, /wants 里的编号“a”重复了/],
+    [(r) => { r.wants = [{ id: 'a', label: '甲', module: '没有这个模块' }] }, /wants 第 1 项的 module “没有这个模块”不是 modules 里的模块/],
+  ]
+  for (const [change, msg] of bad) {
+    const dir = workDir()
+    try {
+      const r = JSON.parse(readFileSync(join(dir, 'recommendations.json'), 'utf8'))
+      change(r)
+      writeFileSync(join(dir, 'recommendations.json'), JSON.stringify(r))
+      const out = run(dir, '--daemon', '--no-open', '--port', '47741')
+      assert.equal(out.status, 1, out.stdout)
+      assert.match(out.stderr, msg)
+    } finally { run(dir, '--shutdown'); rmSync(dir, { recursive: true, force: true }) }
+  }
+})
+
 test('交上来的配色：现有编号、旧编号能收；认不出的拒收；收下后告诉页面存在哪', async () => withPage(async (dir, url) => {
   assert.equal((await post(url, { ...manual(), theme: '随便写的' })).status, 400)
   assert.equal(existsSync(join(dir, 'result.json')), false)

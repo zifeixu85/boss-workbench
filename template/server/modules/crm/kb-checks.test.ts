@@ -17,7 +17,7 @@ const { buildPrompt } = await import('./extract.ts')
 const { careRules } = await import('./care.ts')
 const { storeClosure } = await import('./closure.ts')
 const projects = await import('../../services/projects.ts')
-after(() => rmSync(area, { recursive: true, force: true }))
+after(() => { try { rmSync(area, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 
 const put = (rel: string, body: string) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), body) }
 const promise = [{ text: '每份做到 150', quote: '我：那就每份做到 150' }]

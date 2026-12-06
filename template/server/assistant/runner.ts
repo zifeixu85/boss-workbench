@@ -5,12 +5,11 @@
 // 只挂工作台自己的工具（./mcp.ts），只开白名单里的那几个。写入走工作台命令（和网页同一套规则），写完网页自动刷新。
 // 现在的模型只能在“代码模式”里调工具，所以 code_mode_host 要打开（A梦 2026-10-12 用 codex 0.159.3 实测）；
 // 这台 Codex 没有的功能开关不传（版本不同，开关名单不一样），见 featureArguments。
-import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { APP_DIR, DB_PATH, ROOT } from '../db.ts'
 import { TOOL_NAMES } from './mcp.ts'
-import { findCodex, small } from '../../scripts/codex-check.mjs'
+import { findCodex, small, spawnCodex } from '../../scripts/codex-check.mjs'
 
 export type Step = { tool: string; label: string; state: 'running' | 'ok' | 'failed'; detail?: string }
 export type PageContext = { title?: string; path?: string; text?: string }
@@ -106,7 +105,7 @@ export function runAssistant(prompt: string, onProgress: (p: Progress) => void, 
     const workDir = join(dirname(DB_PATH), 'ai-助手')
     mkdirSync(workDir, { recursive: true })
     await new Promise<void>((resolve) => {
-      const child = spawn(c.bin, codexArguments(workDir, c.features, opts.images ?? []), { cwd: workDir, shell: false, env: codexEnv(), detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] })
+      const child = spawnCodex(c.bin, codexArguments(workDir, c.features, opts.images ?? []), { cwd: workDir, windowsHide: true, env: codexEnv(), detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] })
       const steps: Step[] = []
       const index = new Map<string, number>()
       let buffer = '', last = '', stderr = '', settled = false

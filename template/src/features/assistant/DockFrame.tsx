@@ -5,6 +5,7 @@ import { PanelRightClose, Pin, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { DockLayout } from './dock-layout'
+import { currentNav, shortcutLabel } from '@/lib/platform'
 
 export interface DockFrame { layout: DockLayout; pinned: boolean; pinnable: boolean; togglePin: () => void; close: () => void }
 export const DockFrameContext = createContext<DockFrame | null>(null)
@@ -25,7 +26,7 @@ export function DockHeader({ title, sub, left, actions }: { title: string; sub?:
         </Tip>
       )}
       {frame && (
-        <Tip label={`收起（⌘J${frame.layout === 'pinned' ? '' : '，或 Esc'}）`}>
+        <Tip label={`收起（${shortcutLabel('J', currentNav())}${frame.layout === 'pinned' ? '' : '，或 Esc'}）`}>
           <Button variant="ghost" size="icon-sm" onClick={frame.close} aria-label="收起对话栏">{frame.layout === 'full' ? <X /> : <PanelRightClose />}</Button>
         </Tip>
       )}

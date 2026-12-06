@@ -79,7 +79,7 @@ export type PeriodData = {
 
 export type RoleKind = '总助' | '内容' | '分身' | '合伙人'
 export type RoleFileName = 'IDENTITY' | 'SOUL' | 'MEMORY' | '底稿' | '角色' | '规矩' | '记忆'
-export type RoleFile = { name: RoleFileName; path: string; exists: boolean; optional?: boolean; updated: string; confirm: string; lines?: number; entries?: number; undated?: number; first?: string; last?: string; problems: string[] }
+export type RoleFile = { name: RoleFileName; path: string; exists: boolean; optional?: boolean; updated: string; confirm: string; lines?: number; entries?: number; undated?: number; first?: string; last?: string; problems: string[]; hints?: string[] }
 export type Role = { kind: RoleKind; name: string; display: string; folder: string; files: RoleFile[]; complete: boolean; updated: string; legacy: boolean; problems: string[] }
 export type UserFile = { path: string; exists: boolean; updated: string; confirm: string; problems: string[] }
 export type Roles = { base: string; exists: boolean; roles: Role[]; problems: string[]; user: UserFile }
@@ -113,13 +113,16 @@ export type AssistantBase = {
   key: string; name: string; avatar: string; duty: string; owns: string; notOwns: string; call: string; can: string[]; chief: boolean
   /** 信条（IDENTITY 开头写了才有） */
   motto: string
-  legacy: boolean; missing: string[]; folder: string; thread: string; mismatch: string[]
+  legacy: boolean; missing: string[]
+  /** IDENTITY 开头没写、只提醒的几项（P1-5） */
+  hints: string[]
+  folder: string; thread: string; mismatch: string[]
   /** 看家本领的名字（约定 11.12），按文件里的顺序 */
   skills: string[]
 }
 export type AssistantUsage = { today: number; d7: number; d30: number }
 export type AssistantWork = { id: string; kind: string; title: string; status: string; by: string[]; at: string; to: string }
-export type AssistantCard = AssistantBase & { token_usage: TokenUsage; works: number; recent: { id: string; title: string; status: SessionStatus; last_at: string } | null; sessions: number; usage: AssistantUsage; file_problems: number }
+export type AssistantCard = AssistantBase & { token_usage: TokenUsage; works: number; recent: { id: string; title: string; status: SessionStatus; last_at: string } | null; sessions: number; usage: AssistantUsage; file_problems: number; file_hints: number }
 export type AssistantList = {
   unclassified_usage: TokenUsage; base: string; exists: boolean; assistants: AssistantCard[]; unmatched: number; colleagues: boolean; problems: string[]; note: string
   /** 花名册：哪份文件（旧名同事清单也认）、有几位 */
@@ -130,7 +133,7 @@ export type Dispatch = { basePath?: string; day: string; what: string; to: strin
 export type AssistantDetail = { artifacts?: import("@shared/object-detail").ArtifactLink[] } & AssistantBase & {
   token_usage: TokenUsage
   retired: boolean; stopped: { name: string; day: string; why: string } | null
-  files: { name: string; path: string; call: string; problems: string[] }[]; folder_problems: string[]
+  files: { name: string; path: string; call: string; problems: string[]; hints?: string[] }[]; folder_problems: string[]
   sessions: { id: string; tool_name: string; title: string; status: SessionStatus; why: string; last_at: string; started_at: string; link: string | null; by: string; outputs: number; object: Session['object'] }[]
   dispatch: Dispatch[]; usage: AssistantUsage
   /** 它存下的产出（小红书的选题和稿子……），按时间倒序 */

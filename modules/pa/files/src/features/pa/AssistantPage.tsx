@@ -68,7 +68,8 @@ export default function AssistantPage() {
                 <Field label="唤起方式">{a.call}</Field>
                 <Field label="权限">{a.can.length ? <span className="flex flex-wrap gap-1.5">{a.can.map((c) => <span key={c} className="rounded-md border bg-muted/40 px-1.5 py-0.5 text-xs">{c}</span>)}</span> : ''}</Field>
               </dl>
-              {a.legacy && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">它的 IDENTITY 开头还没写：{a.missing.join('、')}。跟总助说“把助理的头像、职责补齐”就行。</p>}
+              {a.legacy && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">它的 IDENTITY 开头还没写：{a.missing.join('、')}。跟总助说“把{a.name}的{a.missing.join('、')}补齐”就行。</p>}
+              {a.hints.length > 0 && <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">提醒（不影响使用）：IDENTITY 开头还没写{a.hints.join('、')}。</p>}
               {a.mismatch.length > 0 && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">和花名册对不上（以 IDENTITY 为准）：{a.mismatch.join('；')}</p>}
             </Panel>
             <Panel title="用量"><TokenUsageView usage={a.token_usage} /></Panel>
@@ -172,6 +173,7 @@ function Files({ a }: { a: AssistantDetail }) {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 md:px-7">
           {a.files.find((x) => x.name === f.name)?.problems.length ? <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">{a.files.find((x) => x.name === f.name)!.problems.join('；')}</p> : null}
+          {a.files.find((x) => x.name === f.name)?.hints?.length ? <p className="mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">提醒（不影响使用）：{a.files.find((x) => x.name === f.name)!.hints!.join('；')}</p> : null}
           {isLoading || !data ? <div className="grid gap-2"><Skeleton className="h-6 w-1/3" /><Skeleton className="h-4" /><Skeleton className="h-4 w-4/5" /></div>
             : <article className="max-w-3xl min-w-0 break-words"><Markdown source={data.body} basePath={data.path} /></article>}
         </div>

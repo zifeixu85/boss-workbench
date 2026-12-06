@@ -92,3 +92,19 @@ test('服务端词表：所有分组的客户和档案别名都进名单；账�
     assert.equal(checkDraft(d(body + '用 AI 写的。'), '2026-12-06', '静香的烘焙').items.find((i) => i.key === 'backend').level, 'ok')
   `])
 })
+
+test('X3 演示稿“小公司接 AI，别一上来买年费工具”：默认（账号没配内部用词）AI、知识库、Skill、工作台、Codex 都不阻断，只提醒；文件路径、出处编号照样拦（Windows 内测 P1-3）', () => {
+  const rules = [{ word: '大雄', category: CLIENT_CATEGORY, level: 'block' }]
+  const d = { ...draft(`${BODY}小公司接 AI，别一上来买年费工具：先把客户和报价记进知识库，用一个 Skill 让 Codex 每天在工作台里把待办排好。`), title: '小公司接 AI，别一上来买年费工具' }
+  const r = runChecks(d, rules, [], '2026-12-06', '哆啦的口袋')
+  const back = r.items.find((i) => i.key === 'backend')
+  assert.equal(back.level, 'warn')
+  assert.equal(r.blocks, 0, verdictText(r))
+  assert.deepEqual([...new Set(back.hits.map((h) => h.word))].sort(), ['Codex', 'Skill', '工作台'].sort())
+  assert.match(back.detail, /提醒|看一眼/)
+  // 账号配了就拦
+  const own = [...rules, { word: '工作台', category: INTERNAL_CATEGORY, level: 'block', account: '哆啦的口袋' }]
+  assert.equal(runChecks(d, own, [], '2026-12-06', '哆啦的口袋').items.find((i) => i.key === 'backend').level, 'block')
+  // 文件路径、出处编号是真的漏了后台的东西：照样拦
+  assert.equal(runChecks(draft(`${BODY}见 客户/大雄.md [K-12]`), rules, [], '2026-12-06').items.find((i) => i.key === 'backend').level, 'block')
+})

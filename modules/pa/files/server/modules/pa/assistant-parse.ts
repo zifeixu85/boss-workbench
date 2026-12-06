@@ -4,7 +4,7 @@
 // - 一个对话归哪个助理，按下面的顺序认，前面的优先；认不出的不硬归（页面上放“没归到助理的”）：
 //   常驻对话（标题和花名册里登记的一样）→ 标题以“<头像> <名字>”开头（新格式带“｜职责”，旧的没有；没头像的认“<名字>｜”）
 //   → 第一句是“叫<名字>” → 工作台对话栏里选了叫哪位的 → 总助派单记录里交出去的那个对话 → 在工作台对话栏里开的（没说叫谁，默认总协调）。
-import { front, sections, str } from './text.ts'
+import { front, sectionOf, str } from './text.ts'
 
 export type Assistant = {
   /** 助理文件夹名（页面地址用它） */
@@ -12,17 +12,28 @@ export type Assistant = {
   name: string; avatar: string; duty: string; owns: string; notOwns: string; call: string; can: string[]; chief: boolean
   /** 信条（IDENTITY 开头可选的一项，写了才显示） */
   motto: string
-  /** 开头没写这几项新字段（11.11 以前建的） */
+  /** 缺了必需的几项：页面标“待补齐” */
   legacy: boolean
-  /** 缺的固定项 */
+  /** 缺的必需项（REQUIRED；总协调写了别的记成“总协调（只写“是”或“否”）”） */
   missing: string[]
+  /** 开头没写、只提醒的几项（更新、确认、隐私） */
+  hints: string[]
 }
 export type AssistantKey = { key: string; name: string; avatar: string; thread: string; chief: boolean }
 export type Colleague = { avatar: string; name: string; path: string; duty: string; owns: string; notOwns: string; call: string; thread: string }
 export type Dispatch = { assistant?: string; thread?: string; project?: string; basePath?: string; day: string; what: string; to: string; done: string; stage: string; note: string; open: boolean }
 export type MatchBy = '常驻对话' | '标题' | '第一句' | '派单记录' | '工作台对话栏'
 
-const FIELDS = ['头像', '职责', '管什么', '不管什么', '怎么叫', '能做什么', '总协调'] as const
+// P1-5（2026-12-06，按“老板助理团”0.15.5 定版）：以《角色文件写法.md》“IDENTITY.md（它是谁）”的“这几项固定”和 scripts/check-assistant.mjs 为准。
+// - 必需（缺了、还是占位〈…〉、或写法不对，标“待补齐”）：名称、名字、信条、头像、职责、管什么、不管什么、怎么叫、能做什么（列表）、总协调（只写“是”或“否”）。
+//   名称和名字写同一个；信条只认开头那一项（正文“我的信条：……”照样拿来显示，但不顶开头的缺）。
+// - 只提醒：更新、确认、隐私（“类型”在 role-parse 的文件检查里提醒）。
+// 开头缺的项页面照样从文件夹名、正文“我管……”、花名册、“叫<名字>”、总助文件夹读出来显示，只是仍算缺。
+const REQUIRED = ['名称', '名字', '信条', '头像', '职责', '管什么', '不管什么', '怎么叫', '能做什么', '总协调'] as const
+const HINTED = ['更新', '确认', '隐私'] as const
+/** 和老板助理团验收脚本一样：〈…〉、<…> 是没填的占位；名字、信条、头像写“待定/待起/待选”也算没填 */
+const PLACEHOLDER = /[〈<][^>〉\n]+[〉>]/
+const UNDECIDED = /待定|待起|待选/
 const OLD_KINDS: Record<string, string> = { 总助: '总助', 内容: '内容助理', 内容助理: '内容助理', 分身: '分身', 合伙人: '合伙人' }
 /** 派单记录里这几档算交出去还没回、没核对 */
 const CLOSED = ['我核对过', '用户验收了', '已叫停']
@@ -35,12 +46,13 @@ function folderParts(folder: string): { duty: string; name: string } {
   return m ? { duty: m[1].trim(), name: m[2].trim() } : { duty: folder, name: '' }
 }
 
-/** 旧写法“管：……。不管：……。”从“我管什么，不管什么”那一节拆出来；一行一条写了好几行“管：”的，接起来 */
+/** 旧写法“管：……。不管：……。”从“我管什么，不管什么”那一节拆出来；一行一条写了好几行“管：”的，接起来。
+ *  “- 我管：……”“- 我不管：……”也认；标题的标点、空格不同也认 */
 function ownsFromBody(body: string): { owns: string; notOwns: string } {
-  const t = sections(body).find((x) => x.title.replace(/\s/g, '') === '我管什么，不管什么')?.text ?? ''
+  const t = sectionOf(body, '我管什么，不管什么')?.text ?? ''
   const owns: string[] = []
   const notOwns: string[] = []
-  for (const m of t.matchAll(/(?<=^|[\n。；;\s])(不管|管)[:：]\s*([\s\S]*?)(?=(?<=[\n。；;\s])(?:不管|管)[:：]|$)/g)) {
+  for (const m of t.matchAll(/(?<=^|[\n。；;\s])我?(不管|管)[:：]\s*([\s\S]*?)(?=(?<=[\n。；;\s])(?:[-*]\s+)?我?(?:不管|管)[:：]|$)/g)) {
     const v = m[2].replace(/\s+/g, ' ').trim()
     if (v) (m[1] === '管' ? owns : notOwns).push(v)
   }
@@ -57,11 +69,19 @@ function mottoFromBody(body: string): string {
 export function assistantProps(folder: string, identity: string): Assistant {
   const { meta, body } = front(identity)
   const f = folderParts(folder)
-  const has = (k: string) => meta[k] !== undefined && (Array.isArray(meta[k]) ? meta[k].length > 0 : str(meta[k]) !== '')
+  const filled = (k: string) => {
+    const v = meta[k]
+    const xs = (Array.isArray(v) ? v : [str(v)]).map((x) => x.trim()).filter(Boolean)
+    if (!xs.length || xs.some((x) => PLACEHOLDER.test(x))) return false
+    if (k === '总协调') return /^[是否]$/.test(xs[0])
+    return !(['名字', '信条', '头像'].includes(k) && UNDECIDED.test(xs[0]))
+  }
   const oldKind = OLD_KINDS[str(meta['角色'])] ?? OLD_KINDS[f.duty] ?? ''
   const name = str(meta['名字']) || str(meta['名称']) || f.name || f.duty
   const fallback = ownsFromBody(body)
-  const missing = FIELDS.filter((k) => !has(k))
+  const motto = str(meta['信条']) || mottoFromBody(body)
+  const missing = REQUIRED.filter((k) => !filled(k)).map((k) => (k === '总协调' && meta[k] !== undefined && str(meta[k]) ? '总协调（只写“是”或“否”）' : k))
+  const hints = HINTED.filter((k) => !filled(k))
   return {
     key: folder, name,
     avatar: str(meta['头像']),
@@ -70,10 +90,11 @@ export function assistantProps(folder: string, identity: string): Assistant {
     notOwns: str(meta['不管什么']) || fallback.notOwns,
     call: str(meta['怎么叫']) || `叫${name}`,
     can: list(meta['能做什么']),
-    chief: has('总协调') ? str(meta['总协调']) === '是' : oldKind === '总助',
-    motto: str(meta['信条']) || mottoFromBody(body),
+    chief: filled('总协调') ? str(meta['总协调']) === '是' : oldKind === '总助',
+    motto,
     legacy: missing.length > 0,
     missing,
+    hints,
   }
 }
 

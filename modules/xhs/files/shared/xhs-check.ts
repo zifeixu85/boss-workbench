@@ -37,10 +37,13 @@ const AI_TONE: [RegExp, string][] = [
   [/值得一提的是/, '值得一提的是'], [/在这个快节奏的(时代|生活)/, '在这个快节奏的时代'], [/不仅[^。！？\n]{1,20}更/, '不仅……更……'],
   [/让我们一起/, '让我们一起'], [/(首先|第一)[，,][\s\S]{2,40}(其次|第二)[，,][\s\S]{2,40}(最后|第三)[，,]/, '首先……其次……最后'],
 ]
+// 文件路径、出处编号是把后台的东西漏出去了：一直拦
 const BACKEND: [RegExp, string][] = [
-  [/[\w一-龥-]+\/[\w一-龥-]+\.md|\.md\b/, '文件路径'], [/skill/i, 'Skill'], [/工作台/, '工作台'],
-  [/codex/i, 'Codex'], [/\[K-\d+\]|参考了[:：]/, '出处编号'],
+  [/[\w一-龥-]+\/[\w一-龥-]+\.md|\.md\b/, '文件路径'], [/\[K-\d+\]|参考了[:：]/, '出处编号'],
 ]
+// Skill、工作台、Codex：讲 AI 落地的账号会正常提到（X3 演示稿“小公司接 AI，别一上来买年费工具”，2026-12-06 Windows 内测 P1-3），
+// 默认只提醒看一眼；账号文件“内部用词”里配了才拦
+const BACKEND_SOFT: [RegExp, string][] = [[/(?<![A-Za-z])skills?(?![A-Za-z])/i, 'Skill'], [/工作台/, '工作台'], [/(?<![A-Za-z])codex(?![A-Za-z])/i, 'Codex']]
 // “AI”“知识库”这类词要不要拦因账号而异（讲 AI 的账号天天说），不写死：在账号文件开头“内部用词”里配，服务端读成 INTERNAL_CATEGORY 的词；没配不拦
 
 /** 按词找：英文词前后不接字母（“AI”不算“PAID”里的），中文照原样找 */
@@ -143,8 +146,12 @@ export function runChecks(d: CheckDraft, rules: CheckRule[], sources: CheckSourc
   for (const p of ps) for (const [re, word] of BACKEND) if (re.test(p.text)) back.push({ word, where: p.where, category: INTERNAL_CATEGORY })
   const own = rules.filter((r) => r.category === INTERNAL_CATEGORY)
   for (const p of ps) for (const r of own) if (wordRe(r.word).test(p.text)) back.push({ word: r.word, where: p.where, category: INTERNAL_CATEGORY, suggest: r.suggest })
+  const ownWords = new Set(own.map((r) => r.word.toLowerCase()))
+  const soft: CheckHit[] = []
+  for (const p of ps) for (const [re, word] of BACKEND_SOFT) if (!ownWords.has(word.toLowerCase()) && re.test(p.text)) soft.push({ word, where: p.where, category: INTERNAL_CATEGORY, suggest: '读者不认识这个词就换个说法；这个账号就是讲这些的，可以不管' })
   const todo = ps.filter((p) => /【待补/.test(p.text)).map((p) => ({ word: '【待补】', where: p.where, category: '还没补完' }))
-  items.push({ key: 'backend', label: '内部用词', level: back.length ? 'block' : todo.length ? 'warn' : 'ok', detail: back.length ? `${[...new Set(back.map((h) => h.word))].join('、')}：发出去的稿子里不出现这些` : todo.length ? `还有 ${todo.length} 处【待补】没填` : own.length ? `没有文件路径、编号，也没有账号设的${own.map((r) => `“${r.word}”`).join('')}` : '没有文件路径、编号、“工作台”这类内部用词', hits: [...back, ...todo] })
+  const softText = soft.length ? `提到了${[...new Set(soft.map((h) => `“${h.word}”`))].join('')}：看一眼读者认不认识，不拦（要拦就在账号文件“内部用词”里加上）` : ''
+  items.push({ key: 'backend', label: '内部用词', level: back.length ? 'block' : todo.length || soft.length ? 'warn' : 'ok', detail: back.length ? `${[...new Set(back.map((h) => h.word))].join('、')}：发出去的稿子里不出现这些` : todo.length ? `还有 ${todo.length} 处【待补】没填${softText ? `；${softText}` : ''}` : soft.length ? softText : own.length ? `没有文件路径、编号，也没有账号设的${own.map((r) => `“${r.word}”`).join('')}` : '没有文件路径、编号这类内部用词', hits: [...back, ...soft, ...todo] })
 
   return { items, blocks: items.filter((i) => i.level === 'block').length, warns: items.filter((i) => i.level === 'warn').length, unverified: items.filter((i) => i.unverified).length, sources, on }
 }

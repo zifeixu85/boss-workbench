@@ -7,6 +7,7 @@ import { FormField, issuesToErrors } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { currentNav, modKeyLabel } from '@/lib/platform'
 
 const LIMITS = { owner: 20, business: 40 } as const
 
@@ -81,7 +82,7 @@ export function DataLocations() {
 }
 
 const KEYS: { keys: string[]; label: string }[] = [
-  { keys: ['⌘', 'K'], label: '搜索' },
+  { keys: [modKeyLabel(currentNav()), 'K'], label: '搜索' },
   { keys: ['T'], label: '新建待办' },
   { keys: ['E'], label: '新建日程' },
   { keys: ['L'], label: '写一条跟进' },
@@ -100,7 +101,7 @@ export function Shortcuts() {
           </li>
         ))}
       </ul>
-      <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Windows 电脑上把 ⌘ 换成 Ctrl。光标在输入框里时，单个字母的快捷键不生效。</p>
+      <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Mac 上按 ⌘，Windows 电脑上按 Ctrl。光标在输入框里时，单个字母的快捷键不生效。</p>
     </div>
   )
 }

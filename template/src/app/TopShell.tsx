@@ -33,11 +33,11 @@ export function TopShell({ live }: { live: LiveState }) {
   const hoverClose = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpenKey(null), 150) }
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur-md @container/top">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-2 px-4 md:px-6">
           {settings?.mobile_nav === 'drawer' && <MobileMenuButton overview={overview} business={business} />}
           <Link to="/" aria-label="回到今日" className="mr-4 shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50"><span className="hidden lg:block"><Brand name={business} /></span><span className="lg:hidden"><Brand name={business} compact /></span></Link>
-          <nav className="hidden min-w-0 items-center md:flex" aria-label="分区">
+          <nav className="hidden min-w-0 items-center md:flex @7xl/top:shrink-0" aria-label="分区">
             {top.map((s) => {
               const on = current?.key === s.key
               if (s.pages.length === 1) return <Link key={s.key} to={s.to} aria-current={on ? 'true' : undefined} className={itemCls(on)}>{s.label}</Link>
@@ -75,9 +75,11 @@ export function TopShell({ live }: { live: LiveState }) {
               )
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="hidden xl:flex"><SearchButton wide onClick={() => setSearchOpen(true)} /></span>
-            <span className="xl:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
+          {/* 和双栏一样：顶栏够宽（容器查询 top，80rem）时页签不缩、搜索框缩，右边这组至少离页签 8px + 16px；
+              AI 对话栏钉在右边、页面变窄时退回图标搜索 */}
+          <div className="ml-auto flex items-center gap-2 @7xl/top:min-w-0 @7xl/top:pl-4">
+            <span className="hidden min-w-0 @7xl/top:flex @7xl/top:w-[320px]"><SearchButton wide onClick={() => setSearchOpen(true)} /></span>
+            <span className="@7xl/top:hidden"><SearchButton onClick={() => setSearchOpen(true)} /></span>
             <LiveDot state={live} compact />
             <RecentChangesButton changes={overview?.changes} /><span className="hidden sm:inline-flex"><QuickCreate /></span><span className="sm:hidden"><QuickCreate compact /></span>
             <span className="hidden md:inline-flex"><SettingsButton /></span>

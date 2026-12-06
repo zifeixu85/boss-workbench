@@ -8,7 +8,7 @@ process.env.WORKBENCH_ROOT = area
 process.env.WORKBENCH_DB = join(area, 'data.db')
 const { run } = await import('../db.ts')
 const { inventory } = await import('../modules/biz/service.ts')
-after(() => rmSync(area, { recursive: true, force: true }))
+after(() => { try { rmSync(area, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 run("INSERT INTO warehouses(id,name) VALUES ('w','测试仓')")
 run("INSERT INTO channels(id,name,kind,warehouse_id) VALUES ('c','测试店','线上','w')")
 run("INSERT INTO skus(id,name,category,price) VALUES ('s','测试商品','白茶',100)")

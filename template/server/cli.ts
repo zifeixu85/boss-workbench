@@ -43,7 +43,7 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
   clients                            客户列表
   client <客户>                      某个客户的全部信息（客户可写公司名，也可写联系人的名字）
   todos                              未完成的待办
-  events [--from 日期] [--to 日期]    日程（默认今天起 7 天）
+  events [--from 日期] [--to 日期]    日程（默认今天起 7 天；每条前面 [ ] 里是日程 ID）
   projects                           项目和风险
   receivables                        应收款
 写入（进内容先拆再问：材料里的待办问清谁做、哪天前，答应的事、进展、里程碑都拆开写；一张清单确认后可以用 apply 一次写入）
@@ -58,12 +58,15 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
                                      --time 到期时间：到期前 1 小时提醒；--in 5 = 今天、5 分钟后到期（试提醒用）
   todo-set <待办ID> [--status 待办|进行中|等别人|完成|取消] [--due 日期] [--time 15:30|none] [--owner 谁做|none]
   event-add <标题> --start 2026-10-08T15:00 [--end ...] [--kind 会面] [--client 客户] [--location 地点]
+                                     同名、同一开始时间的已经有了就不重复建
+  event-del <日程ID>                  删一条日程（和网页删除一样记进“最近改动”，那里可以撤回；从你自己日历同步来的不删）
   collect <应收ID> <金额(万)> [--date 日期]
   inbox <内容> [--kind 随手记|材料|后台] [--why AI 的判断] [--suggest 建议去向] [--client 客户] [--project 项目] [--from 原件路径]
                                      AI 放进来的一律写 --why 和 --suggest：这是什么、建议怎么办，不只放原文
   inbox-done <收件箱ID> --result "处理成什么了"
   promise-add <客户> <答应了什么> [--to 给谁] [--due 哪天前]      记一件答应的事（谁答应的默认是你）
   project-set <项目> [--stage 进行中|收尾|暂停…] [--step 下一步] [--waiting 在等谁|none] [--due 截止]
+                                     --step 也可写成 --next-step（和清单里的 next_step 一个意思）
   milestone-add <项目> "2026-12-20 年会"                    加一个里程碑（关键日期）
   apply <清单.json> [--yes]          一张清单一次写入：不加 --yes 是预演（照样检查，什么都不留）；加 --yes 才写。中间哪步不行，整张都不写
     清单是一个 JSON：{ "material": "从哪份材料来（可不写）", "steps": [ … ] }，每一步写一个 do；客户、项目写名字或 id，带 ? 的可不写
@@ -73,10 +76,11 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
       { "do": "promise", "client", "text", "to"?, "due"? }                              答应客户的事
       { "do": "stage", "client", "stage", "reason" }                                    改客户阶段
       { "do": "follow", "client", "date"?, "step"?, "reason"? }                         下次跟进（不写 date = 取消）
-      { "do": "project", "project", "stage"?, "next_step"?, "waiting_on"?, "due"?, "risk"?, "goal"? }   更新项目进展
+      { "do": "project", "project", "stage"?, "next_step"?, "waiting_on"?, "due"?, "risk"?, "goal"? }   更新项目进展（next_step 也可写成 step）
       { "do": "milestone", "project", "date", "title" }                                 项目里程碑
       { "do": "event", "title", "start", "end"?, "kind"?, "location"?, "client"?, "project"? }   日程（start 写 2026-11-04 或 2026-11-04T10:00）
       { "do": "inbox-done", "id", "result" }                                            收件箱某条处理完了
+    每一步只写上面列的字段：写了不认识的字段（比如把 next_step 写成 nextstep）会报错，预演也报，整张都不写
   settings-set [--owner 称呼] [--business 店名或工作台名称] [--theme 配色编号（jade、wood、default、modern-minimal、amber-minimal……全表见设置页）] [--appearance light|dark|system 浅色、深色、跟随系统] [--nav simple|complex|dual|top]
                [--kb-name 资料]                 “知识库”这一页在菜单和页面上叫什么；--kb-name "" 改回“知识库”
                [--modules clients,biz|all] [--home projects,inbox,clients] [--set 设置项=值 …] [--edit content|open]
@@ -194,6 +198,7 @@ function parseCli() {
         project: { type: 'string' }, business: { type: 'string' }, theme: { type: 'string' }, appearance: { type: 'string' }, nav: { type: 'string' }, set: { type: 'string', multiple: true }, 'kb-name': { type: 'string' }, edit: { type: 'string' },
         time: { type: 'string' }, in: { type: 'string' }, modules: { type: 'string' }, on: { type: 'string' }, off: { type: 'string' },
         why: { type: 'string' }, suggest: { type: 'string' }, result: { type: 'string' }, waiting: { type: 'string' }, yes: { type: 'boolean' },
+        'next-step': { type: 'string' },
       },
     })
   } catch (err) {
@@ -244,7 +249,8 @@ function main() {
       // 没打开的模块不列（模块开关，见 shared/modules.ts）
       const has = (id: string) => v.modules.includes(id)
       const part = (id: string | string[], lines: string[]) => ([id].flat().some(has) ? lines : [])
-      return print(v, [`# ${v.date} 今日`, `最该做的一件事：${v.headline?.title ?? '（无）'}`,
+      // 演示日期（示例库）先标一句，免得把演示里的“今天”当成真的
+      return print(v, [...(v.today_note ? [`（${v.today_note}）`] : []), `# ${v.date} 今日`, `最该做的一件事：${v.headline?.title ?? '（无）'}`,
         ...part('biz', [sales ? `\n## 各平台昨天（${sales.date}）：合计 ${yuan(sales.total.gmv)}${delta(sales.total.vs_prev)}` : '\n## 各平台昨天：没有数据',
           sales ? line(sales.channels as R[], (c) => `${c.name} ${yuan(c.gmv as number | null)}${delta(c.vs_prev as number | null)}，退款率 ${c.refund_rate ?? '—'}%，ROI ${c.roi == null ? '—' : Number(c.roi).toFixed(1)}`) : '']),
         ...part(['biz', 'data'], ['\n## 数据异常', line(v.alerts as R[], (a) => `[${a.level}] ${a.title}：${a.detail}${a.cause ? `；${a.cause}` : ''}`)]),
@@ -299,7 +305,7 @@ function main() {
       if (!okDay(from) || (o.to && !okDay(o.to))) throw new Error('日期写成 2026-10-27 或 2026-10-27T09:00（要是真有的日子）')
       // 按本地日期往后数 7 天（原来用 toISOString 取日期，凌晨会差一天，底座审查 #6）
       const xs = schedule.listEvents(from, o.to ?? `${addDays(dayOf(from), 7)}T23:59`) as R[]
-      return print(xs, line(xs, (e) => `${String(e.start).replace('T', ' ')} ${e.title}（${e.kind}${e.client_name ? `·${e.client_name}` : ''}）`))
+      return print(xs, line(xs, (e) => `[${e.id}] ${String(e.start).replace('T', ' ')} ${e.title}（${e.kind}${e.client_name ? `·${e.client_name}` : ''}）`))
     }
     case 'projects': {
       const xs = projects.listProjects() as R[]
@@ -347,6 +353,12 @@ function main() {
       const remind = eventRemindText(!!e.all_day)
       return print({ ...e, remind }, `${e.existed ? '这条日程已经有了，没有重复建' : '已新增日程'} ${String(e.start).replace('T', ' ')} ${e.title}（${String(e.id)}）\n${remind}`)
     }
+    case 'event-del': {
+      // 内测反馈：命令行只能加不能删。和网页删除走同一处（schedule.deleteEvent）：记进“最近改动”，能撤回；同步来的只读
+      if (!a1) throw new Error('要写日程 ID：event-del <日程ID>（ID 用 events 看，每条前面 [ ] 里的就是）')
+      const e = schedule.deleteEvent(a1, ACTOR)
+      return print(e, `已删除日程 ${String(e.start).replace('T', ' ')} ${e.title}（${e.id}）。删错了可以在“最近改动”里撤回`)
+    }
     case 'collect': {
       const r = money.collect({ receivable_id: a1, amount: Number(a2), date: o.date ?? today() }, ACTOR)
       return print(r, `已登记回款 ${a2} 万`)
@@ -365,7 +377,9 @@ function main() {
       return print(r, `已记下答应的事：${String(r.text)}${r.due ? `，${String(r.due)} 前` : ''}`)
     }
     case 'project-set': {
-      const patch = Object.fromEntries(Object.entries({ stage: o.stage, next_step: o.step, waiting_on: o.waiting === 'none' ? null : o.waiting, due: o.due }).filter(([, v]) => v !== undefined))
+      if (o.step !== undefined && o['next-step'] !== undefined && o.step !== o['next-step']) throw new Error('--step 和 --next-step 是同一个意思（下一步），只写一个')
+      const step = o.step ?? o['next-step']
+      const patch = Object.fromEntries(Object.entries({ stage: o.stage, next_step: step, waiting_on: o.waiting === 'none' ? null : o.waiting, due: o.due }).filter(([, v]) => v !== undefined))
       const r = projects.updateProject(a1, patch, ACTOR)
       return print(r, `已更新项目「${r.project.name}」：阶段 ${r.project.stage}${r.project.next_step ? `，下一步 ${r.project.next_step}` : ''}${r.project.waiting_on ? `，在等 ${r.project.waiting_on}` : ''}`)
     }

@@ -16,3 +16,12 @@ test('仓库里不再写“记一笔”（界面按钮是“写一条跟进”�
   const hits = files.filter((f) => { try { return readFileSync(join(ROOT, f), 'utf8').includes('记一笔') } catch { return false } })
   assert.deepEqual(hits, [])
 })
+
+// 2026-12-06 Windows 10 内测反馈：小红书创作台的快捷词还写着旧示例的“加一个办公室小技巧”，和哆啦（AI 落地）的示例对不上。
+// 只扫网页代码（template/src、modules/*/files/src），历史记录类文档不管。
+test('网页代码里不再有旧示例的快捷词“办公室小技巧”', () => {
+  const web = /^(template\/src\/|modules\/[^/]+\/files\/src\/)/
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter((f) => f && web.test(f) && TEXT.test(f))
+  const hits = files.filter((f) => { try { return readFileSync(join(ROOT, f), 'utf8').includes('办公室小技巧') } catch { return false } })
+  assert.deepEqual(hits, [])
+})

@@ -1,7 +1,7 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,mkdirSync,writeFileSync,readFileSync,symlinkSync,existsSync,rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { tmpdir } from 'node:os'
 const area=mkdtempSync(join(process.env.BOSS_KB_TEST_ROOT||tmpdir(),'kb-realpath-'))
 const root=join(area,'root'),outside=join(area,'outside'),prefix=join(area,'root-neighbor')
@@ -26,7 +26,7 @@ test('根内合法文件链接可读取、备份和写入',()=>{
  assert.ok(backup)
  writeKb('资料/inside-link.md','# CHANGED')
  assert.equal(readKb('资料/inside.md').body,'# CHANGED')
- const backupAbs=backup!.startsWith('/')?backup!:join(root,backup!)
+ const backupAbs=isAbsolute(backup!)?backup!:join(root,backup!)
  assert.equal(readFileSync(backupAbs,'utf8'),'# INSIDE')
 })
 test('根内合法目录链接允许读取和新增文件',()=>{

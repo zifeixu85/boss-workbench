@@ -74,6 +74,9 @@ export type FollowUps = {
 }
 
 export type Overview = {
+  /** 演示日期（示例库知识库里写了 demo_date，或设了 DEMO_TODAY）；真实日期时是 null。today_note 是现成的一句 */
+  demo_date?: string | null
+  today_note?: string | null
   date: string
   /** 打开着的模块（服务端已按它算好；这里给页面决定显示哪些卡片） */
   modules?: string[]

@@ -11,7 +11,7 @@
 //     { "do": "promise", "client": "云杉物流", "text": "10/30 前发两套方案", "to": "王总", "due": "2026-10-30" },   ← 自动挂到同一批里这位客户的往来上；说的日期用那次往来的日期（也可写 "said": "2026-10-28"）
 //     { "do": "stage", "client": "云杉物流", "stage": "方案中", "reason": "王总要两套方案" },
 //     { "do": "follow", "client": "云杉物流", "date": "2026-11-04", "step": "问预算定了没" },
-//     { "do": "project", "project": "年底企业团购", "next_step": "等云杉定预算", "waiting_on": "云杉财务" },
+//     { "do": "project", "project": "年底企业团购", "next_step": "等云杉定预算", "waiting_on": "云杉财务" },   ← next_step 也可写成 step（和 project-set --step 一样）
 //     { "do": "milestone", "project": "年底企业团购", "date": "2026-12-20", "title": "云杉年会" },
 //     { "do": "event", "title": "云杉王总电话", "start": "2026-11-04T10:00", "client": "云杉物流" },
 //     { "do": "inbox-done", "id": "n_xxx", "result": "已拆进云杉物流的往来、待办" }
@@ -31,6 +31,27 @@ type Batch = { talks: Map<string, { id: string; date: string }> }
 export type ApplyResult = { done: boolean; steps: { n: number; do: string; text: string }[] }
 
 const STEP_KINDS = ['log', 'todo', 'todo-set', 'promise', 'stage', 'follow', 'project', 'milestone', 'event', 'inbox-done'] as const
+/** 每种步骤认得的字段（内测反馈：写错的字段原来静默忽略，老板以为写了其实没写）。改 runStep 用到的字段时这里一起改 */
+const STEP_FIELDS: Record<(typeof STEP_KINDS)[number], readonly string[]> = {
+  log: ['client', 'text', 'date', 'channel', 'step', 'next'],
+  todo: ['title', 'owner', 'due', 'time', 'priority', 'status', 'note', 'client', 'project', 'source'],
+  'todo-set': ['id', 'status', 'due', 'owner'],
+  promise: ['client', 'text', 'to', 'due', 'who', 'interaction', 'said'],
+  stage: ['client', 'stage', 'reason'],
+  follow: ['client', 'date', 'step', 'reason'],
+  // step 是 next_step 的另一种写法（和命令行 project-set --step 一致）
+  project: ['project', 'stage', 'next_step', 'step', 'waiting_on', 'due', 'risk', 'goal'],
+  milestone: ['project', 'date', 'title', 'status'],
+  event: ['title', 'start', 'end', 'kind', 'location', 'client', 'project'],
+  'inbox-done': ['id', 'result'],
+}
+/** 不认识的字段直接报错，说清哪些不认识、认得哪些（预演也报） */
+function checkFields(s: Step) {
+  const known = STEP_FIELDS[s.do as keyof typeof STEP_FIELDS]
+  if (!known) return // 不认识的步骤种类交给 runStep 报
+  const unknown = Object.keys(s).filter((k) => k !== 'do' && !known.includes(k))
+  if (unknown.length) throw new BadRequest(`不认识的字段 ${unknown.join('、')}（这一步认得的字段：do、${known.join('、')}）`)
+}
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const clientOf = (s: Step) => {
   const q = str(s.client)
@@ -47,6 +68,7 @@ const need = <T>(v: T | undefined, what: string): T => {
 
 /** 做一步，返回一句人话 */
 function runStep(s: Step, material: string | undefined, actor: Actor, batch: Batch = { talks: new Map() }): string {
+  checkFields(s)
   switch (s.do) {
     case 'log': {
       const c = need(clientOf(s), '客户（client）')
@@ -84,7 +106,9 @@ function runStep(s: Step, material: string | undefined, actor: Actor, batch: Bat
     }
     case 'project': {
       const p = need(projectOf(s), '项目（project）')
-      const patch = Object.fromEntries(['stage', 'next_step', 'waiting_on', 'due', 'risk', 'goal'].filter((k) => s[k] !== undefined).map((k) => [k, s[k]]))
+      if (s.step !== undefined && s.next_step !== undefined && s.step !== s.next_step) throw new BadRequest('step 和 next_step 是同一个意思（下一步），只写一个')
+      const given: Step = { ...s, next_step: s.next_step ?? s.step }
+      const patch = Object.fromEntries(['stage', 'next_step', 'waiting_on', 'due', 'risk', 'goal'].filter((k) => given[k] !== undefined).map((k) => [k, given[k]]))
       updateProject(p.id, patch, actor)
       return `项目「${p.name}」：${Object.entries(patch).map(([k, v]) => `${k}=${String(v)}`).join('，')}`
     }

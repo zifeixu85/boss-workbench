@@ -3,7 +3,7 @@
 // 装进来的模块通过接入点（server/module-hooks.ts）给今日页重点卡的数和今日概况里的一段，这里不写模块的名字。
 // 每块单独兜底：某个模块出错，今日页其他部分照常显示，出错的写进 module_errors。
 import { all, get, run, uid, nowIso, logChange, params } from '../db.ts'
-import { demoDate } from '../clock.ts'
+import { demoDate, demoInfo } from '../clock.ts'
 import { inboxInput, settingsInput } from '../../shared/schema.ts'
 import { legacyAppearance, normalizeAppearance, normalizeTheme } from '../../shared/theme-presets.ts'
 import { type Actor, NotFound, today, addDays, daysBetween, dayOf } from './common.ts'
@@ -115,6 +115,8 @@ export function overview() {
   ] : []
   return {
     date: t,
+    // 演示日期（示例库）：页面在日期旁标“演示日期，按知识库里的 demo_date”用；真实日期时都是 null
+    ...demoInfo(),
     sales, alerts, key_clients: keyClients, key_clients_count: allKeyClients.length, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges, module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
     // 待办与日程收起来时（2026-12-01 起可选）不放“现在最该处理的一件事”：它是一条待办，点开要去待办页
     headline: top && on.has('tasks') ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
@@ -181,7 +183,7 @@ export function getSettings() {
     module_settings: moduleSettings(s),
     // “知识库”这一页叫什么（kb 是算好的名字；kb_name 是设置里存的原值，空着就是没设）
     kb: id.kb, kb_name: s.kb_name ?? '',
-    today: today(), demo: demoDate() !== null,
+    today: today(), demo: demoDate() !== null, ...demoInfo(),
     reminders: readRemindSettings(),
     // 打开着的模块（shared/modules.ts）；没设过 = 全部
     modules: enabledModules(),

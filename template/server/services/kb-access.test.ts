@@ -15,7 +15,7 @@ writeFileSync(profile, rules)
 for (const f of ['资料/不读/原件.md', '资料/不读二/正常.md', '只读/旧记录.md']) writeFileSync(join(root, f), f)
 symlinkSync(join(root, '资料/不读/原件.md'), join(root, '可用/链接.md'))
 symlinkSync(join(root, '只读'), join(root, '可用/目录链接'))
-after(() => rmSync(area, { recursive: true, force: true }))
+after(() => { try { rmSync(area, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 test('不读目录不会出现在浏览、搜索来源中，直接读取与链接也拒绝', () => {
   const tree = JSON.stringify(kbTree())
   assert.ok(!tree.includes('原件'))

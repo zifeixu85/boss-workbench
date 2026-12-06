@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import os from 'node:os'
 import { writeMacLauncher, writeWinLauncher, writeLauncher } from './launcher.mjs'
 
-test('Mac 启动文件：放在工作台文件夹里，指到这个工作台的程序、数据库和端口；已经有了不覆盖', () => {
+// Windows 上临时文件夹的路径带反斜杠，Mac 启动脚本按规矩不写（反斜杠在 zsh 里不安全）：Mac 的断言只在 Mac / Linux 上跑
+const onWin = process.platform === 'win32' && 'Mac 启动脚本的断言只在 Mac / Linux 上跑（Windows 路径带反斜杠，按规矩不写）'
+
+test('Mac 启动文件：放在工作台文件夹里，指到这个工作台的程序、数据库和端口；已经有了不覆盖', { skip: onWin }, () => {
   const root = mkdtempSync(join(os.tmpdir(), 'wb-launch-'))
   const ctx = { app: join(root, '程序'), root, db: join(root, '数据', 'workbench.db'), port: 4527 }
   const file = writeMacLauncher(ctx)
@@ -51,7 +54,7 @@ test('按平台写：Mac 写 .command、Windows 写 .bat，同一个位置；别
   const root = mkdtempSync(join(os.tmpdir(), 'wb-launch-plat-'))
   const ctx = { app: join(root, '程序'), root, db: join(root, 'db'), port: 4517, node: 'node' }
   assert.equal(writeLauncher(ctx, 'linux'), null)
-  assert.equal(writeLauncher(ctx, 'darwin'), join(root, '启动工作台.command'))
+  if (!onWin) assert.equal(writeLauncher(ctx, 'darwin'), join(root, '启动工作台.command'))
   assert.equal(writeLauncher(ctx, 'win32'), join(root, '启动工作台.bat'))
   const bad = mkdtempSync(join(os.tmpdir(), 'wb-launch-%x-'))
   assert.equal(writeLauncher({ ...ctx, root: bad, app: join(bad, '程序') }, 'win32'), null)

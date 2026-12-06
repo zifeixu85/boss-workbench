@@ -247,3 +247,15 @@ test('没登记的位置不写默认路径（实际会建在哪由升级检查�
   assert.match(page(reg, 'reports').need, /全局\/报告/)
   assert.match(page(reg, 'roles').need, /全局\/助理/)
 })
+
+test('知识库档案“位置”表里登记了“小红书稿件”（小红书模块存稿用）：不算出错，读得出这一行；不认识的行只提醒（boss-kb 3.4.5）', async () => {
+  const { readMapping } = await import('./kb-mapping.mjs')
+  const profile = `${PROFILE}\n## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 报告 | 90-日志与报告 |\n| 小红书稿件 | 内容/小红书稿件 |\n| 随手记 | 随手 |\n`
+  const root = kb({ '知识库档案.md': profile, 'AGENTS.md': profile, '02-项目/春节茶礼.md': 'x', '10-客户/云杉.md': 'x' })
+  const m = readMapping(root)
+  assert.deepEqual(m.problems, [])
+  assert.deepEqual(m.extraPositions['小红书稿件'], { path: '内容/小红书稿件', from: '登记' })
+  assert.match(m.warnings.join('\n'), /“随手记”本 Skill 不认识/)
+  const r = checkKb(root)
+  assert.ok(!/小红书稿件/.test(checkText(r)), checkText(r))
+})

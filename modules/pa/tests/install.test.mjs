@@ -218,11 +218,11 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   assert.ok(roles[0].files.every((f) => f.problems.length === 0), JSON.stringify(roles[0].files.map((f) => f.problems)))
   // 深版分身多一份底稿：列出来，不算在“三份”里；SOUL 缺了照样数出来
   assert.deepEqual(roles[3].files.map((f) => [f.name, f.exists, !!f.optional]), [['IDENTITY', true, false], ['SOUL', false, false], ['MEMORY', true, false], ['底稿', true, true]])
-  // 主档不限行数；记忆没日期或过长仍提示
+  // 主档不限行数；记忆没日期或过长仍提示（P1-5 起这几条是提醒 hints，不算进“要改”）
   assert.ok(!roles[4].files[1].problems.some((p) => /太长/.test(p)), 'SOUL 不再因超过 60 行报警')
-  assert.ok(roles[4].files[2].problems.some((p) => /2 条没带日期/.test(p)), '没带日期的条目数出来')
-  assert.ok(roles[3].files[2].problems.some((p) => /61 行，超过 60 行/.test(p)), '记忆超过 60 行提示归并')
-  assert.ok(roles[5].files[1].problems.some((p) => /专业或思路来源/.test(p)), '合伙人的 SOUL 多两节')
+  assert.ok(roles[4].files[2].hints.some((p) => /2 条没带日期/.test(p)) && !roles[4].files[2].problems.length, '没带日期的条目数出来')
+  assert.ok(roles[3].files[2].hints.some((p) => /61 行，超过 60 行/.test(p)), '记忆超过 60 行提示归并')
+  assert.ok(![...roles[5].files[1].problems, ...roles[5].files[1].hints].some((p) => /专业或思路来源|边界/.test(p)), '合伙人的“专业或思路来源”“边界”可有可无，不报（老板助理团 0.15.5）')
   // 旧格式：中文名的三份照样认，标“旧格式”，说清怎么改
   assert.deepEqual(roles[6].files.map((f) => [f.name, f.exists]), [['角色', true], ['规矩', true], ['记忆', true]])
   assert.ok(roles[6].problems.some((p) => /IDENTITY\.md、SOUL\.md、MEMORY\.md/.test(p)))

@@ -14,7 +14,7 @@ process.env.DEMO_TODAY = 'off'
 const { methodFiles, methodTable, cellsOf } = await import('./kb-methods.ts')
 const { searchKb, isPrivateNote } = await import('./kb.ts')
 const { search } = await import('./today.ts')
-after(() => rmSync(area, { recursive: true, force: true }))
+after(() => { try { rmSync(area, { recursive: true, force: true }) } catch { /* Windows 上数据库文件还开着，临时文件夹删不掉（EPERM）：不算测试失败，留给系统清理 */ } })
 
 const put = (rel: string, body: string) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), body) }
 const head = (type: string, privacy = '内部') => `---\n类型: ${type}\n更新: 2026-10-25\n确认: 待确认\n隐私: ${privacy}\n来源: 99-原始材料/采访记录/2026-10-20-建库采访.md\n---\n\n`
