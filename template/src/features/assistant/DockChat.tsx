@@ -194,12 +194,18 @@ function pageNow(path: string) {
   return { title, path, text: `${sheet ? `${sheet}\n` : ''}${main?.innerText ?? ''}`.slice(0, 6000) }
 }
 
-export function Composer({ running, usable, statusText, statusTone, onSend, onStop, sendRef, picker }: {
-  running: boolean; usable: boolean; statusText: string; statusTone: 'ok' | 'warn' | 'danger'
+// 输入区（2026-12-08 A梦 定）：上沿一行放上下文标签（本页、截图和附件、选中的字，都能去掉）；框里只有文字；
+// 底下一行左边是附件和叫哪位助理，右边是（可选的）模型和发送。正常时不显示连接状态，连不上、用不了才提示。
+export function Composer({ running, usable, statusText, statusTone = 'warn', onSend, onStop, sendRef, picker, model }: {
+  running: boolean; usable: boolean
+  /** 只在不正常时给（检查中、用不了）；正常不占位置 */
+  statusText?: string; statusTone?: 'warn' | 'danger'
   onSend: (text: string, page: { title: string; path: string; text: string; selection: string } | null, attachments: Attached[]) => Promise<boolean>
   onStop: () => void; sendRef?: React.MutableRefObject<((t: string) => void) | null>
-  /** 输入框下面左边多放的东西（叫哪位助理） */
+  /** 底下一行左边：叫哪位助理 */
   picker?: React.ReactNode
+  /** 底下一行右边、发送前面：用哪个模型 */
+  model?: React.ReactNode
 }) {
   const loc = useLocation()
   const [text, setText] = useState('')
@@ -220,48 +226,55 @@ export function Composer({ running, usable, statusText, statusTone, onSend, onSt
     finally { setBusy(false) }
   }
   useEffect(() => { if (sendRef) sendRef.current = (v: string) => void send(v) })
+  const hasContext = !!page?.title || !!sel || tray.items.length > 0 || tray.uploading
+  const drop = (x: React.ReactNode, label: string, onClick: () => void) => (
+    <button type="button" onClick={onClick} aria-label={label} className="grid size-4 shrink-0 place-items-center rounded hover:bg-muted hover:text-foreground">{x}</button>
+  )
   return (
     <div className="px-3 pt-2 pb-3">
       <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); tray.setOver(true) } }} onDragLeave={() => tray.setOver(false)}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); tray.setOver(false); void tray.add(e.dataTransfer.files) } }}
         className={cn('rounded-2xl border bg-background transition-colors focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-ring/25', tray.over && 'border-primary bg-primary/5')}>
-        {(tray.items.length > 0 || tray.uploading) && (
-          <div className="flex flex-wrap gap-1 px-2.5 pt-2.5">
+        {hasContext && (
+          <div className="flex min-w-0 flex-wrap gap-1 px-2.5 pt-2.5" aria-label="这句会带上的">
+            {page?.title && (
+              <span className={cn(CHIP, 'max-w-[16rem] pr-0.5')} title={`发这句时带上本页：${page.title}`}>
+                <FileText className="size-3 shrink-0" /><span className="shrink-0">本页</span><span className="truncate">{page.title}</span>
+                {drop(<X className="size-3" />, '这句不带本页', () => setWithPage(false))}
+              </span>
+            )}
             {tray.items.map((a) => (
               <span key={a.id} className={cn(CHIP, 'pr-0.5')} title={a.name}>
                 {a.kind === 'image' ? <ImagePlus className="size-3 shrink-0" /> : <Paperclip className="size-3 shrink-0" />}<span className="max-w-40 truncate">{a.name}</span>
-                <button type="button" onClick={() => tray.remove(a.id)} aria-label={`不发 ${a.name}`} className="grid size-4 shrink-0 place-items-center rounded hover:bg-muted hover:text-foreground"><X className="size-3" /></button>
+                {drop(<X className="size-3" />, `不发 ${a.name}`, () => tray.remove(a.id))}
               </span>
             ))}
             {tray.uploading && <span className={CHIP}><Loader2 className="size-3 animate-spin" />在传…</span>}
-          </div>
-        )}
-        {sel && (
-          <div className="flex min-w-0 items-center gap-1 px-2.5 pt-2.5">
-            <span className={cn(CHIP, 'flex-1')} title={sel}><TextQuote className="size-3 shrink-0" /><span className="shrink-0">选中</span><span className="truncate">{sel}</span></span>
-            <button type="button" onClick={clearSel} aria-label="不带选中的文字" className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-3" /></button>
+            {sel && (
+              <span className={cn(CHIP, 'max-w-[16rem] pr-0.5')} title={sel}>
+                <TextQuote className="size-3 shrink-0" /><span className="shrink-0">选中</span><span className="truncate">{sel}</span>
+                {drop(<X className="size-3" />, '不带选中的文字', clearSel)}
+              </span>
+            )}
           </div>
         )}
         <textarea ref={ta} value={text} onChange={(e) => setText(e.target.value)} rows={1}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); void tray.add(files) } }} aria-label="对 AI 说" data-assistant-input disabled={!usable}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); void send() } }}
-          placeholder={!usable ? '现在用不了' : running ? '等这一句答完，或先停止…' : '想让我做什么？我看得到你在看的这一页；截图能直接粘贴'}
+          placeholder={!usable ? (statusText === '检查中' ? '正在连 Codex…' : '现在用不了') : running ? '等这一句答完…' : '想让我做什么？'}
           className="block max-h-[200px] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[14px] leading-6 outline-none placeholder:text-muted-foreground" />
         <div className="flex min-w-0 items-center gap-1 px-1.5 pb-1.5">
-          <div className="flex min-w-0 flex-1 items-center overflow-hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
             <input ref={tray.input} type="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx" onChange={(e) => { if (e.target.files?.length) void tray.add(e.target.files); e.target.value = '' }} />
             <Tip label="加图片或文件（也能粘贴截图、拖进来）"><button type="button" onClick={() => tray.input.current?.click()} disabled={!usable} aria-label="加附件" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"><Paperclip className="size-4" /></button></Tip>
             {picker}
-            {page?.title && (
-              <span className={cn(CHIP, 'ml-1 pr-0.5')} title={`发这句时带上本页：${page.title}`}>
-                <FileText className="size-3 shrink-0" /><span className="shrink-0">本页</span><span className="truncate">{page.title}</span>
-                <button type="button" onClick={() => setWithPage(false)} aria-label="这句不带本页" className="grid size-4 shrink-0 place-items-center rounded hover:bg-muted hover:text-foreground"><X className="size-3" /></button>
-              </span>
-            )}
           </div>
-          <span className={cn('inline-flex h-7 max-w-[40%] shrink-0 items-center gap-1 rounded-md px-1 text-xs whitespace-nowrap', statusTone === 'danger' ? 'text-danger' : statusTone === 'warn' ? 'text-warn' : 'text-muted-foreground')} title={statusText}>
-            <span className={cn('size-1.5 shrink-0 rounded-full', statusTone === 'ok' ? 'bg-ok' : statusTone === 'warn' ? 'bg-warn' : 'bg-danger')} aria-hidden /><span className="min-w-0 truncate">{statusText}</span>
-          </span>
+          {statusText && (
+            <span className={cn('inline-flex h-7 max-w-[40%] shrink-0 items-center gap-1 rounded-md px-1 text-xs whitespace-nowrap', statusTone === 'danger' ? 'text-danger' : 'text-warn')} title={statusText} role="status">
+              <span className={cn('size-1.5 shrink-0 rounded-full', statusTone === 'danger' ? 'bg-danger' : 'bg-warn')} aria-hidden /><span className="min-w-0 truncate">{statusText}</span>
+            </span>
+          )}
+          {model}
           {running
             ? <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={onStop} aria-label="停止这一轮"><Square />停止</Button>
             : <Tip label="发送（回车）· Shift+回车换行"><Button type="button" size="icon-sm" className="shrink-0 rounded-full" onClick={() => void send()} disabled={(!text.trim() && !tray.items.length) || busy || !usable || tray.uploading} aria-label="发送">{busy ? <Loader2 className="animate-spin" /> : <ArrowUp />}</Button></Tip>}

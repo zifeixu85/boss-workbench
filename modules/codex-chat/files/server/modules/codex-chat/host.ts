@@ -183,7 +183,17 @@ export class CodexHost {
   }
 
   /** 开一轮：没有对话就新开（在他的 Codex 历史里），有就接着（工作台重启过的先接上） */
-  async startTurn(threadId: string | null, text: string, onProgress: (p: TurnProgress) => void, images: string[] = []): Promise<{ threadId: string; done: Promise<TurnProgress>; cancel: () => void }> {
+  /** 能用的模型（model/list，不列隐藏的）和他现在的默认（config/read，读他的 config.toml，不改）。2026-12-08 用 0.166 实测 */
+  async models(): Promise<{ list: { id: string; name: string; isDefault: boolean }[]; current: string | null }> {
+    await this.ensure()
+    const r = await this.request('model/list', {}, 20000)
+    const list = (Array.isArray(r?.data) ? r.data : []).filter((m: any) => m && !m.hidden && m.id).map((m: any) => ({ id: String(m.id), name: String(m.displayName || m.id), isDefault: !!m.isDefault }))
+    let current: string | null = null
+    try { const c = await this.request('config/read', { cwd: this.o.cwd }, 20000); current = c?.config?.model ? String(c.config.model) : null } catch { /* 读不到设置就用目录里标的默认 */ }
+    return { list, current: current ?? list.find((m: { isDefault: boolean }) => m.isDefault)?.id ?? null }
+  }
+
+  async startTurn(threadId: string | null, text: string, onProgress: (p: TurnProgress) => void, images: string[] = [], opts: { model?: string } = {}): Promise<{ threadId: string; done: Promise<TurnProgress>; cancel: () => void }> {
     await this.ensure()
     let id = threadId
     if (id && !this.loaded.has(id)) {
@@ -205,7 +215,8 @@ export class CodexHost {
     timer = setTimeout(() => { void this.interrupt(tid); turn.finish({ status: 'failed', error: '超过 15 分钟没答完，已停止' }) }, this.o.timeoutMs ?? 15 * 60000)
     try {
       // 他带的图片作为图片输入（localImage）跟着这一句发；别的附件在文字里写了位置
-      const r = await this.request('turn/start', { threadId: tid, input: [{ type: 'text', text }, ...images.map((path) => ({ type: 'localImage', path }))] })
+      // 选了模型：turn/start 带 model（Codex 记在这个对话上，之后几轮沿用；不写他的 config.toml）
+      const r = await this.request('turn/start', { threadId: tid, input: [{ type: 'text', text }, ...images.map((path) => ({ type: 'localImage', path }))], ...(opts.model ? { model: opts.model } : {}) })
       turn.turnId = String(r?.turn?.id ?? turn.turnId ?? '')
     } catch (e) { turn.finish({ status: 'failed', error: (e as Error).message }); throw e }
     return { threadId: tid, done, cancel: () => { void this.interrupt(tid) } }

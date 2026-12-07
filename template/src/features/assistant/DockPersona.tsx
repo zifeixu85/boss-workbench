@@ -24,8 +24,20 @@ export function usePersona(thread: string | null, threadPersona: string | null |
   return { list: list ?? [], persona, set: setPicked }
 }
 
+// 菜单要盖在对话栏上面：对话栏是 z-60 的侧栏，菜单默认 z-50 会被它挡住、看着像“点不了”（2026-12-08 修）
+export const DOCK_MENU_Z = 'z-[70]'
+
 export function PersonaPicker({ list, persona, onPick, disabled }: { list: Persona[]; persona: Persona | null; onPick: (key: string | null) => void; disabled?: boolean }) {
   if (!list.length) return null
+  // 只有一位：没得选，只显示是谁，不做成按钮
+  if (list.length === 1) {
+    const only = list[0]
+    return (
+      <span title={`这句交给${only.name}`} className="inline-flex h-7 max-w-36 shrink-0 items-center gap-1 px-1.5 text-xs text-muted-foreground">
+        <span aria-hidden className="text-sm leading-none">{only.avatar || only.name.slice(0, 1)}</span><span className="truncate">{only.name}</span>
+      </span>
+    )
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled}>
@@ -36,7 +48,7 @@ export function PersonaPicker({ list, persona, onPick, disabled }: { list: Perso
           <ChevronDown className="size-3 shrink-0 opacity-60" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-60">
+      <DropdownMenuContent align="start" side="top" className={cn('w-60', DOCK_MENU_Z)}>
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">这句交给哪位助理</DropdownMenuLabel>
         {list.map((p) => (
           <DropdownMenuItem key={p.key} onSelect={() => onPick(p.key)} className="gap-2">

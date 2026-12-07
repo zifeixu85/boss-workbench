@@ -158,9 +158,9 @@ export function Workspace({ id }: { id: string }) {
   const locked = data.running || published || saving
   // 窄屏（手机、Codex 右侧）：有稿子就先看稿子，对话排在最后；还没稿子才先进对话
   const pane = defaultPane(paneParam, data.has_draft)
-  // 有稿子时默认先看预览（2026-12-05 A梦）；地址写了 tab 照写，封面图片、版本属于稿件段
+  // 有稿子时默认看稿件，预览点了才出（2026-12-08 A梦）；地址写了 tab 照写，封面图片、版本属于稿件段
   const visibleTab = visibleTabOf(tabParam, pane)
-  // 预览不是页签，是一个按钮：点了（或有稿子刚打开时）盖一层全屏预览，底下垫着稿件。宽屏左图右文，窄屏手机样子
+  // 预览不是页签，是一个按钮：点了才盖一层全屏预览，底下垫着稿件。宽屏左图右文，窄屏手机样子
   const overlay = data.has_draft && visibleTab === 'preview' && !(narrow && pane === 'chat')
   const bodyTab: Tab = visibleTab === 'preview' ? 'draft' : visibleTab
   const shownTab = pane === 'chat' ? 'chat' : bodyTab

@@ -39,7 +39,7 @@ export function SourcesEmpty() {
             <ul className="mt-2 grid gap-2.5 text-[13px] leading-relaxed">
               <li className="flex gap-2.5">
                 <FileUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0">在平台后台导出一份表，拖到<Link to="/imports" className="text-primary underline underline-offset-2">导入文件</Link>页。第一次要对一遍字段，你点头后存成规则。</span>
+                <span className="min-w-0">在平台后台导出一份表，拖到<Link to="/imports" className="text-primary underline underline-offset-2">导入文件</Link>页（在“经营 › 数据”下面）。第一次要对一遍字段，你点头后存成规则。</span>
               </li>
               <li className="flex gap-2.5">
                 <MessageSquareText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

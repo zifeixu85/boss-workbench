@@ -18,6 +18,7 @@ import { useDockMark, useDockPrefs, useViewportWidth } from './use-dock'
 import { DockFrameContext, DockHeader, Tip, type DockFrame } from './DockFrame'
 import { HistoryView, type Thread } from './DockHistory'
 import { PersonaPicker, usePersona } from './DockPersona'
+import { ModelPicker, useDockModel } from './DockModel'
 import { Composer, MessageList, approve, type Msg, type Attached } from './DockChat'
 import './dock.css'
 
@@ -121,6 +122,7 @@ function DockBody() {
   const threads = useQuery<Thread[]>({ queryKey: ['assistant-threads', false], queryFn: () => api.get<Thread[]>('/assistant/threads') })
   const current = threads.data?.find((t) => t.id === thread)
   const who = usePersona(thread, current?.persona)
+  const mdl = useDockModel(thread)
   // 记着的对话不在了（归档了、换了数据库）：当新对话
   useEffect(() => { if (thread && threads.data && !threads.isFetching && !current && !fresh.current.has(thread)) setThread(null) }, [thread, threads.data, threads.isFetching, current]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: msgs } = useQuery<Msg[]>({
@@ -141,8 +143,8 @@ function DockBody() {
   const send = async (text: string, page: { title: string; path: string; text: string; selection: string } | null, attachments: Attached[] = []) => {
     setError(null)
     try {
-      const r = await api.post<{ id: string; thread: string }>('/assistant/ask', { text, page, ...(who.list.length ? { persona: who.persona?.key ?? '' } : {}), ...(attachments.length ? { attachments: attachments.map((a) => ({ id: a.id, name: a.name })) } : {}), ...(thread ? { thread } : {}) })
-      if (r.thread !== thread) { fresh.current.add(r.thread); setThread(r.thread) }
+      const r = await api.post<{ id: string; thread: string }>('/assistant/ask', { text, page, ...(who.list.length ? { persona: who.persona?.key ?? '' } : {}), ...(mdl.send ? { model: mdl.send } : {}), ...(attachments.length ? { attachments: attachments.map((a) => ({ id: a.id, name: a.name })) } : {}), ...(thread ? { thread } : {}) })
+      if (r.thread !== thread) { fresh.current.add(r.thread); if (!thread) mdl.adopt(r.thread); setThread(r.thread) }
       await qc.invalidateQueries({ queryKey: ['assistant-messages', r.thread] })
       void qc.invalidateQueries({ queryKey: ['assistant-threads'] })
       return true
@@ -175,8 +177,8 @@ function DockBody() {
       {error && <p className="mx-3 mb-1 text-[13px] text-danger" role="alert">没发出去：{error}</p>}
       <Composer running={running} usable={usable} sendRef={sendRef} onSend={send}
         picker={<PersonaPicker list={who.list} persona={who.persona} onPick={who.set} disabled={!usable} />} onStop={() => void stop()}
-        statusText={!status ? '检查中' : !usable ? '用不了' : codex ? `你的 Codex${status.version ? ` · ${status.version.replace(/^codex-cli\s*/, '')}` : ''}` : '一问一答'}
-        statusTone={!status || usable ? 'ok' : 'warn'} />
+        model={<ModelPicker list={mdl.list} id={mdl.id} current={mdl.current} onPick={mdl.set} disabled={!usable || running} />}
+        statusText={!status ? '检查中' : !usable ? '用不了' : undefined} />
     </div>
   )
 }

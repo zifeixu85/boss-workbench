@@ -1,5 +1,5 @@
 // 全屏预览：深色遮罩上只放一台手机，顶上一条细栏切发现页 / 笔记页、看发布前检查、关掉。
-// 窄屏（Codex 右侧、手机）点“预览”或打开有稿子的一篇时默认就是它；宽屏在预览页签里点“全屏看”。
+// 点页头的“预览”打开（2026-12-08 起不再在打开有稿子的一篇时自动弹出）。
 // 宽屏（≥900px）笔记页按电脑上的样子排：左图右文、只滚右栏、不套手机壳；还能切回手机看。2026-12-05 A梦要求。归属：小红书内容模块。
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'

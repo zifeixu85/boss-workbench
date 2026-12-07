@@ -147,7 +147,7 @@ node server/seed/index.ts --only biz # 只重灌一个模块（biz、data、crm-
 
 **装模块**（2026-10-18）：做好的模块放在 Skill 的 `modules/` 里，在程序文件夹里运行 `node scripts/module.mjs list | add <编号> | update <编号> | remove <编号> | status`。装的时候把代码拷进程序、在 `modules.lock.json` 记下每个文件的指纹、生成四份清单（`shared/modules.gen.ts`、`server/modules.gen.ts`、`src/app/modules.nav.gen.ts`、`src/app/modules.routes.gen.tsx`，不要手改），打开模块开关、重新构建网页；工作台开着也不用重开，刷新页面就有。拿掉时代码和菜单拿掉，数据留着；装好后改过的文件挪进备份。模块包怎么写见 Skill 的 `modules/README.md`。
 
-- 菜单只有一个来源：`src/app/nav.ts`，分三层：分区（今日 / 客户 / 经营 / 内容 / 数据 / 资料；设置、组件规范从头像菜单进）→ 页面（可以分组）→ 页内 Tab，不嵌第四层。页面登记在 `src/app/router.tsx`。加模块 = `nav.ts` 加一项（写上 `section` 和 `module`）+ `router.tsx` 用 `gate('<id>', …)` 登记 + `shared/modules.ts` 登记模块 id。不用的模块用模块开关收起（`node server/cli.ts modules --off <id>`，或网页“设置 → 模块”）：菜单、手机底栏、搜索里都不出现，空了的分区自动不显示，代码和数据都留着，随时打开；不用改 `nav.ts`。外壳从 `src/app/nav-sections.ts` 的 `useNav()` 取菜单。细则见 `规范/导航与Tab.md`。
+- 菜单只有一个来源：`src/app/nav.ts`，分三层：分区（今日 / 客户 / 经营 / 内容 / 资料；设置、组件规范从头像菜单进）→ 页面（可以分组）→ 页内 Tab，不嵌第四层。页面登记在 `src/app/router.tsx`。加模块 = `nav.ts` 加一项（写上 `section` 和 `module`）+ `router.tsx` 用 `gate('<id>', …)` 登记 + `shared/modules.ts` 登记模块 id。不用的模块用模块开关收起（`node server/cli.ts modules --off <id>`，或网页“设置 → 模块”）：菜单、手机底栏、搜索里都不出现，空了的分区自动不显示，代码和数据都留着，随时打开；不用改 `nav.ts`。外壳从 `src/app/nav-sections.ts` 的 `useNav()` 取菜单。细则见 `规范/导航与Tab.md`。
 - 数据库升级文件（`server/migrations/`）只加不改，程序打开数据库时自动执行没跑过的。
 - 改界面先读 `规范/README.md` 和另外 6 篇，对照网页里的“组件规范”页（`/design`）；加减模块按 Skill 里的 `references/加减模块.md`。
 - 外壳不删不换：导航、顶栏、设置页、基础版页面一直在（页面里的 AI 助手默认关，代码留着），业务模块往里挂。`npm run doctor` 会跑 `scripts/shell-check.mjs`，外壳被拆了就报错。

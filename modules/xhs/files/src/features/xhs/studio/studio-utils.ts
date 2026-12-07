@@ -30,10 +30,10 @@ export function exportFilename(title: string, ext: 'md' | 'txt') {
   return `${title.replace(/[\\/:*?"<>|\r\n]/g, ' ').trim().slice(0, 80) || '小红书稿件'}.${ext}`
 }
 
-/** 先看哪一段：地址写了就按地址；没写时有稿子先看预览（全屏手机），没稿子先进对话。2026-12-05 A梦：默认先看预览。 */
+/** 先看哪一段：地址写了就按地址；没写时有稿子先看稿件，没稿子先进对话。预览只在点“预览”时才弹出（2026-12-08 A梦：进“继续写”不要先盖预览）。 */
 export function defaultPane(param: string | null, hasDraft: boolean): 'chat' | 'draft' | 'preview' {
   if (param === 'chat' || param === 'draft' || param === 'preview') return param
-  return hasDraft ? 'preview' : 'chat'
+  return hasDraft ? 'draft' : 'chat'
 }
 
 export type StudioTab = 'draft' | 'preview' | 'cover' | 'versions'

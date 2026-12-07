@@ -133,8 +133,13 @@ export type AssistantPersona = { key: string; name: string; avatar: string; duty
 export type AssistantApproval = { key: string; kind: '跑命令' | '改文件' | '要权限'; text: string; reason: string }
 export type AssistantStep = { tool: string; label: string; state: 'running' | 'ok' | 'failed'; detail?: string; image?: string }
 export type AssistantProgress = { text?: string; steps?: AssistantStep[]; approvals?: AssistantApproval[]; status?: 'done' | 'failed' | 'cancelled'; error?: string }
+/** 他的 Codex 能用的一个模型（id 发给 Codex，name 给人看） */
+export type AssistantModel = { id: string; name: string; isDefault: boolean }
 export interface AssistantHost {
-  startTurn(threadId: string | null, text: string, onProgress: (p: AssistantProgress) => void, images?: string[]): Promise<{ threadId: string; done: Promise<AssistantProgress>; cancel: () => void }>
+  /** model：这一轮（和这个对话之后几轮）用哪个模型；不给就照他 Codex 的默认。不改他的 config.toml */
+  startTurn(threadId: string | null, text: string, onProgress: (p: AssistantProgress) => void, images?: string[], opts?: { model?: string }): Promise<{ threadId: string; done: Promise<AssistantProgress>; cancel: () => void }>
+  /** 能用的模型和他现在的默认模型（只读他的设置）。老版本模块没有就不出模型选择 */
+  models?(): Promise<{ list: AssistantModel[]; current: string | null }>
   answer(key: string, choice: 'allow' | 'allow-session' | 'deny'): boolean
   close(): void
 }

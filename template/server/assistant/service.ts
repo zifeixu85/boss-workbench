@@ -7,7 +7,7 @@ import { BadRequest, NotFound } from '../services/common.ts'
 import { getSettings } from '../services/today.ts'
 import { today } from '../services/common.ts'
 import { buildPrompt, codexInfo, runAssistant, type PageContext, type Progress, type RunHandle } from './runner.ts'
-import type { AssistantApproval as Approval, AssistantHost, AssistantPersona } from '../module-types.ts'
+import type { AssistantApproval as Approval, AssistantHost, AssistantModel, AssistantPersona } from '../module-types.ts'
 import { moduleHooks } from '../module-hooks.ts'
 import { APP_DIR, DB_PATH, ROOT } from '../db.ts'
 import { describePage, openObject } from './page-context.ts'
@@ -53,6 +53,66 @@ export async function status(force = false) {
   const s = get<{ value: string }>("SELECT value FROM settings WHERE key = 'assistant_on'")?.value
   // 默认关（2026-11-12）：日常用法是在 Codex 里说、工作台开在右侧面板（Codex 插件）；页面里的对话栏要用再到设置里打开
   return { ready: info.ready, version: info.version, detail: info.detail, fix: info.fix, on: s === '1', running: current?.id ?? null, running_thread: current?.thread ?? null, engine: engineOf(), persistent: !!hostMaker() }
+}
+
+// ───────────────────────────── 模型（2026-12-08）
+
+/** 常驻对话的引擎：起过就用同一个；正在起的也等同一个（两处同时要，不会起两个） */
+let hostStarting: Promise<AssistantHost> | null = null
+async function makeHost(): Promise<AssistantHost> {
+  const { info } = await codexInfo()
+  if (!info.bin) throw new Error('没找到 Codex 的命令')
+  const make = hostMaker()
+  if (!make) throw new Error('没装内嵌 Codex')
+  return make({ bin: info.bin, cwd: ROOT, instructions: instructions() })
+}
+function hostNow(): Promise<AssistantHost> {
+  if (host) return Promise.resolve(host)
+  hostStarting ??= makeHost().then((h) => { host = h; return h }).finally(() => { hostStarting = null })
+  return hostStarting
+}
+
+type Models = { list: AssistantModel[]; current: string | null; note?: string }
+let modelCache: { at: number; engine: string; data: Models } | null = null
+/** 对话栏的模型选择：他 Codex 能用的模型 + 默认的那个。只读，不改他的 config.toml。
+ *  列表靠内嵌 Codex 模块问 Codex 要（model/list）；没装那个模块就不出选择。
+ *  常驻对话：用常驻的那个引擎问，默认 = 他 config.toml 里的模型；
+ *  一问一答（不读他的设置）：单独起一个只为列清单的引擎，问完就关，默认 = Codex 目录里标的默认。缓存 5 分钟 */
+export async function models(force = false): Promise<Models> {
+  const engine = engineOf()
+  if (!force && modelCache && modelCache.engine === engine && Date.now() - modelCache.at < 300000) return modelCache.data
+  if (!hostMaker()) return { list: [], current: null, note: '没装内嵌 Codex，用 Codex 的默认模型' }
+  let data: Models
+  try {
+    if (engine === 'codex') {
+      const h = await hostNow()
+      if (!h.models) return { list: [], current: null, note: '内嵌 Codex 版本太老，没有模型选择' }
+      const r = await h.models()
+      data = { list: r.list, current: r.current }
+    } else {
+      const probe = await makeHost()
+      try {
+        if (!probe.models) return { list: [], current: null, note: '内嵌 Codex 版本太老，没有模型选择' }
+        const r = await probe.models()
+        data = { list: r.list, current: r.list.find((m) => m.isDefault)?.id ?? null }
+      } finally { probe.close() }
+    }
+  } catch (e) { return { list: [], current: null, note: `读不到模型清单：${(e as Error).message}` } }
+  modelCache = { at: Date.now(), engine, data }
+  return data
+}
+
+/** 网页传来的模型（只有他在对话栏里选过才传）：只认 Codex 列出来的；空 = 用默认。
+ *  清单这会儿读不到（Codex 刚升级、一时连不上）就用默认，不拦着他发 */
+async function pickModel(raw: unknown): Promise<string | undefined> {
+  const id = raw === undefined || raw === null ? '' : String(raw).trim()
+  if (!id) return undefined
+  const first = await models()
+  if (first.list.some((m) => m.id === id)) return id
+  const again = await models(true)
+  if (again.list.some((m) => m.id === id)) return id
+  if (!again.list.length) return undefined
+  throw new BadRequest('没有这个模型（可能 Codex 刚更新了清单），重新选一下')
 }
 
 // ───────────────────────────── 对话（历史）
@@ -127,7 +187,7 @@ export function callLead(p: AssistantPersona | null, text: string): string {
 
 // ───────────────────────────── 说一句
 
-export async function ask(input: { text?: unknown; page?: PageContext; thread?: unknown; attachments?: unknown; persona?: unknown }) {
+export async function ask(input: { text?: unknown; page?: PageContext; thread?: unknown; attachments?: unknown; persona?: unknown; model?: unknown }) {
   const typed = String(input.text ?? '').trim()
   if (!typed) throw new BadRequest('要写想让 AI 做什么')
   if (typed.length > 4000) throw new BadRequest('一次说得太长了，拆成几次说')
@@ -142,6 +202,8 @@ export async function ask(input: { text?: unknown; page?: PageContext; thread?: 
   const attempt = { cancelled: false }
   starting = attempt
   try {
+  // 核对模型要等一下：放在占住“正在开始”之后，免得两句同时进来都过了上面那道检查
+  const model = await pickModel(input.model)
   const st = await status()
   if (attempt.cancelled) throw new BadRequest('这一轮已停止')
   if (!st.on) throw new BadRequest('AI 助手关着：到“设置 → AI 助手”打开')
@@ -175,12 +237,12 @@ export async function ask(input: { text?: unknown; page?: PageContext; thread?: 
     if (p.status) run('UPDATE assistant_threads SET updated_at = :at WHERE id = :id', { id: thread, at: nowIso() })
   }
   if (engineOf() === 'codex') {
-    const viaHost = await startOnHost(thread, uidBot, said, page, save, att.images).catch((e: Error) => e)
+    const viaHost = await startOnHost(thread, uidBot, said, page, save, att.images, model).catch((e: Error) => e)
     if (!(viaHost instanceof Error)) return { id: uidBot, thread }
     // 常驻对话起不来（版本没测过、协议对不上、进程退了）：降级成一问一答，说一句原因，不报错
     save({ steps: [{ tool: 'fallback', label: `常驻对话没起来，先用一问一答：${viaHost.message}`, state: 'failed' }] })
   }
-  const handle = runAssistant(prompt, save, { images: att.images })
+  const handle = runAssistant(prompt, save, { images: att.images, model })
   current = { id: uidBot, thread, handle }
   handle.done.finally(() => { if (current?.id === uidBot) current = null })
   return { id: uidBot, thread }
@@ -194,19 +256,14 @@ export function hostText(text: string, page: (PageContext & { selection?: string
 }
 
 /** 常驻对话开一轮：每句前面带上他在看的页面（哪一页、打开的对象、选中的文字），对话记在他自己的 Codex 历史里（一个工作台对话对应一个 Codex 对话） */
-async function startOnHost(thread: string, uidBot: string, text: string, page: (PageContext & { selection?: string }) | undefined, save: (p: Progress) => void, images: string[] = []) {
-  const { info } = await codexInfo()
-  if (!info.bin) throw new Error('没找到 Codex 的命令')
-  const make = hostMaker()
-  if (!make) throw new Error('没装内嵌 Codex')
-  if (!host) host = await make({ bin: info.bin, cwd: ROOT, instructions: instructions() })
-  const h = host
+async function startOnHost(thread: string, uidBot: string, text: string, page: (PageContext & { selection?: string }) | undefined, save: (p: Progress) => void, images: string[] = [], model?: string) {
+  const h = await hostNow()
   let steps: Progress['steps'] = []
   const turn = await h.startTurn(threadRow(thread)?.codex_thread_id ?? null, hostText(text, page), (p) => {
     if (p.approvals) waiting = p.approvals
     if (p.steps) steps = p.steps
     save({ ...(p.text !== undefined ? { text: p.text } : {}), ...(p.steps ? { steps } : {}), ...(p.status ? { status: p.status } : {}), ...(p.error !== undefined ? { error: p.error } : {}) })
-  }, images)
+  }, images, model ? { model } : undefined)
   run('UPDATE assistant_threads SET codex_thread_id = :c WHERE id = :id', { id: thread, c: turn.threadId })
   const handle: RunHandle = { cancel: turn.cancel, done: turn.done.then(() => undefined) }
   current = { id: uidBot, thread, handle }

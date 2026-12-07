@@ -3,7 +3,7 @@
 // 外壳不直接用 NAV / SECTIONS：用 useNav()（nav-sections.ts），模块开关关掉的项不出现，空了的分区跟着不显示。
 //
 // 2026-10-13 改成“分区 + 二级分组”。三层各管一件事，不嵌第四层：
-//   分区（section）今日 / 客户 / 经营 / 内容 / 数据 / 资料。复杂导航顶栏的页签、顶部导航的下拉、简单导航的分段都是它。
+//   分区（section）今日 / 客户 / 经营 / 内容 / 资料（“数据”分区 2026-12-08 起没有核心页面，数据源与导入并进经营）。复杂导航顶栏的页签、顶部导航的下拉、简单导航的分段都是它。
 //                  设置、组件规范在“系统”分区，不占顶栏，从头像菜单进。一个分区的模块都拿掉了，这个分区自动不显示。
 //   页面           左栏只列当前分区的页面。页面可以再分组，组名是不可点的小标题：写 sub（比如经营里的“渠道”）；
 //                  有子页面（children）的模块，模块名就是组名，子页面直接列在组里（不写 sub 时）。
@@ -62,20 +62,24 @@ const CORE_NAV: NavItem[] = [
     badge: (o) => o.follow.dueCount || undefined, tone: 'warn',
   },
 
-  { key: 'biz', to: '/biz', label: '经营汇总', short: '经营', icon: ChartNoAxesCombined, section: '经营', module: 'biz', badge: (o) => o.alerts?.filter((a) => a.module === 'biz').length || undefined, tone: 'warn' },
+  // 经营入口的角标也算上数据源的异常（2026-12-08：数据源并进经营，异常挂在经营上）
+  { key: 'biz', to: '/biz', label: '经营汇总', short: '经营', icon: ChartNoAxesCombined, section: '经营', module: 'biz', badge: (o) => o.alerts?.filter((a) => a.module === 'biz' || a.module === 'data').length || undefined, tone: 'warn' },
   { key: 'ch-douyin', to: '/channel/douyin', label: '抖店', icon: Clapperboard, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('douyin'), tone: 'warn', countedIn: 'biz' },
   { key: 'ch-tmall', to: '/channel/tmall', label: '天猫', icon: ShoppingBag, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('tmall'), tone: 'warn', countedIn: 'biz' },
   { key: 'ch-xhs', to: '/channel/xhs', label: '小红书店', icon: BookHeart, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('xhs'), tone: 'warn', countedIn: 'biz' },
   { key: 'ch-wechat', to: '/channel/wechat', label: '视频号小店', icon: Video, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('wechat'), tone: 'warn', countedIn: 'biz' },
   { key: 'ch-store', to: '/channel/store', label: '门店', icon: Store, section: '经营', module: 'biz', sub: '渠道', badge: channelAlerts('store'), tone: 'warn', countedIn: 'biz' },
 
-  // 数据源与导入：经营的数（和装进来的模块登记的导入目标）都从这里进来，单独一个“数据”分区（2026-10-13 定，不再挂在经营下面）
-  { key: 'automations', to: '/automations', label: '自动任务', icon: History, section: '我的助理', module: 'settings' },
-  { key: 'sources', to: '/sources', label: '数据源', icon: Database, section: '数据', module: 'data', badge: (o) => o.alerts?.filter((a) => a.module === 'data').length || undefined, tone: 'warn' },
+  // 数据源与导入：2026-12-08 A梦 定，不再单独占顶栏的“数据”，并进经营，是经营下面的“数据”一组（数据源、导入文件、导入记录、导入规则）。
+  // 跟着经营开关走（module: 'biz'；经营依赖数据源与导入，开着经营就一定开着它）：没装经营就不出现，老地址 /sources、/imports… 照样能打开。
+  // 数据源的异常算进经营入口的角标（countedIn），分区合计不重复加
+  { key: 'sources', to: '/sources', label: '数据源', icon: Database, section: '经营', sub: '数据', module: 'biz', badge: (o) => o.alerts?.filter((a) => a.module === 'data').length || undefined, tone: 'warn', countedIn: 'biz' },
   {
-    key: 'imports', to: '/imports', label: '导入', icon: FileUp, section: '数据', module: 'data',
+    key: 'imports', to: '/imports', label: '导入', icon: FileUp, section: '经营', sub: '数据', module: 'biz',
     children: [{ to: '/imports', label: '导入文件', icon: FileUp, end: true }, { to: '/imports/history', label: '导入记录', icon: History }, { to: '/imports/rules', label: '导入规则', icon: FileCog }],
   },
+
+  { key: 'automations', to: '/automations', label: '自动任务', icon: History, section: '我的助理', module: 'settings' },
 
   { key: 'kb', to: '/kb', label: '知识库', icon: BookOpen, section: '资料', module: 'kb' },
 

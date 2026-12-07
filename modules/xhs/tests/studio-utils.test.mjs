@@ -40,13 +40,13 @@ test('文字导出保留正文、每页换行、话题与备用标题；文件�
   assert.equal(exportFilename(' ', 'txt'), '小红书稿件.txt')
 })
 
-test('默认页签：有稿子先看预览（全屏手机），没稿子进对话，地址写明的照地址（2026-12-05 A梦）', () => {
-  assert.equal(defaultPane(null, true), 'preview')
+test('默认页签：有稿子先看稿件（预览要点了才出），没稿子进对话，地址写明的照地址（2026-12-08 A梦）', () => {
+  assert.equal(defaultPane(null, true), 'draft')
   assert.equal(defaultPane(null, false), 'chat')
   assert.equal(defaultPane('chat', true), 'chat')
   assert.equal(defaultPane('draft', true), 'draft')
   assert.equal(defaultPane('preview', false), 'preview')
-  assert.equal(defaultPane('乱写', true), 'preview')
+  assert.equal(defaultPane('乱写', true), 'draft')
 })
 
 test('右边显示哪个页签：地址写了 tab 就照写；没写时跟着默认面板走', () => {

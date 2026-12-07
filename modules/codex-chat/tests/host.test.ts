@@ -69,3 +69,41 @@ test('审批的几种写法：新旧两种审批、改文件、要权限；条�
   assert.equal(stepOf({ type: 'mcpToolCall', server: 'boss-workbench', tool: 'workbench_apply', status: 'completed' })!.label, '工作台 · workbench_apply')
   assert.equal(stepOf({ type: 'agentMessage' }), null)
 })
+
+// 模型选择（2026-12-08）：清单不列隐藏的，默认取他 config 里的；选了的模型跟着 turn/start 发，不选就不带
+function fakeModels() {
+  const bin = join(dir, 'codex-models')
+  writeFileSync(bin, `#!/usr/bin/env node
+const out = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let buf = ''
+process.stdin.on('data', (c) => { buf += c; let at; while ((at = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, at); buf = buf.slice(at + 1); if (line.trim()) on(JSON.parse(line)) } })
+function on(m) {
+  if (m.method === 'initialize') return out({ id: m.id, result: { userAgent: 'boss-workbench/0.166.0 (test)' } })
+  if (m.method === 'model/list') return out({ id: m.id, result: { data: [{ id: 'm-big', displayName: 'Big', isDefault: true, hidden: false }, { id: 'm-small', displayName: 'Small', isDefault: false, hidden: false }, { id: 'm-secret', displayName: 'Secret', isDefault: false, hidden: true }] } })
+  if (m.method === 'config/read') return out({ id: m.id, result: { config: { model: 'm-small' } } })
+  if (m.method === 'thread/start') return out({ id: m.id, result: { thread: { id: 'th' + Math.random() } } })
+  if (m.method === 'turn/start') {
+    const t = m.params.threadId
+    out({ id: m.id, result: { turn: { id: 'tu' } } })
+    out({ method: 'item/agentMessage/delta', params: { threadId: t, itemId: 'a', delta: '模型=' + (m.params.model ?? '没带') } })
+    return out({ method: 'turn/completed', params: { threadId: t, turn: { id: 'tu', status: 'completed' } } })
+  }
+}
+`)
+  chmodSync(bin, 0o755)
+  return bin
+}
+
+test('模型：列出能用的（不含隐藏的），默认是他 config 里的；选了才带 model，不选不带', async (t) => {
+  const host = new CodexHost({ bin: fakeModels(), cwd: dir, instructions: '测试' })
+  t.after(() => host.close())
+  const m = await host.models()
+  assert.deepEqual(m.list.map((x) => x.id), ['m-big', 'm-small'])
+  assert.equal(m.current, 'm-small')
+  const said: string[] = []
+  const a = await host.startTurn(null, '你好', (p) => { if (p.text) said.push(p.text) }, [], { model: 'm-big' })
+  await a.done
+  const b = await host.startTurn(null, '你好', (p) => { if (p.text) said.push(p.text) })
+  await b.done
+  assert.deepEqual(said, ['模型=m-big', '模型=没带'])
+})

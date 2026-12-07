@@ -10,15 +10,16 @@ const here = (path) => {
   return [r.section?.key, r.page ? pageTrail(r.page) : undefined]
 }
 
-test('六个分区按顺序排，系统不占顶栏（“内容”分区留给装进来的模块，没装就不显示）', () => {
-  assert.deepEqual(SECTIONS.map((s) => s.key), ['今日', '客户', '经营', '我的助理', '数据', '资料', '系统'])
-  assert.deepEqual(TOP_SECTIONS.map((s) => s.key), ['今日', '客户', '经营', '我的助理', '数据', '资料'])
-  assert.deepEqual(SECTIONS.find((s) => s.key === '经营').groups.map((g) => g.label), [null, '渠道'])
-  // 数据源与导入单独一个分区（2026-10-13 定）：数据源不分组，导入的子页面以「导入」为组名
-  assert.deepEqual(SECTIONS.find((s) => s.key === '数据').groups.map((g) => g.label), [null, '导入'])
+test('分区按顺序排，系统不占顶栏（“内容”分区留给装进来的模块，没装就不显示；“数据”不再单独占顶栏）', () => {
+  assert.deepEqual(SECTIONS.map((s) => s.key), ['今日', '客户', '经营', '我的助理', '资料', '系统'])
+  assert.deepEqual(TOP_SECTIONS.map((s) => s.key), ['今日', '客户', '经营', '我的助理', '资料'])
+  // 数据源与导入并进经营（2026-12-08 A梦 定）：经营下面一组“数据”——数据源、导入文件、导入记录、导入规则
+  const biz = SECTIONS.find((s) => s.key === '经营')
+  assert.deepEqual(biz.groups.map((g) => g.label), [null, '渠道', '数据'])
+  assert.deepEqual(biz.groups.at(-1).pages.map((p) => p.label), ['数据源', '导入文件', '导入记录', '导入规则'])
   assert.deepEqual(SECTIONS.find((s) => s.key === '客户').groups.map((g) => g.label), ['客户与跟进'])
   // 分区入口 = 第一页
-  assert.deepEqual(TOP_SECTIONS.map((s) => s.to), ['/', '/clients', '/biz', '/automations', '/sources', '/kb'])
+  assert.deepEqual(TOP_SECTIONS.map((s) => s.to), ['/', '/clients', '/biz', '/automations', '/kb'])
 })
 
 test('每个地址只亮一页：子页面、详情页、老地址都落对', () => {
@@ -30,8 +31,10 @@ test('每个地址只亮一页：子页面、详情页、老地址都落对', ()
   assert.deepEqual(here('/clients/key'), ['客户', '客户 › 客户列表'])
   assert.deepEqual(here('/channel/tmall'), ['经营', '经营 › 天猫'])
   assert.deepEqual(here('/channel/nope'), ['经营', undefined])
-  assert.deepEqual(here('/imports'), ['数据', '数据 › 导入文件'])
-  assert.deepEqual(here('/imports/rules'), ['数据', '数据 › 导入规则'])
+  // 老地址照样能打开，落在经营下面
+  assert.deepEqual(here('/sources'), ['经营', '经营 › 数据源'])
+  assert.deepEqual(here('/imports'), ['经营', '经营 › 导入文件'])
+  assert.deepEqual(here('/imports/rules'), ['经营', '经营 › 导入规则'])
   // 基础版不带小红书内容中心（进阶模块，装了才有 /content）
   assert.deepEqual(here('/content'), [undefined, undefined])
   assert.deepEqual(here('/settings'), ['系统', '系统 › 设置'])
@@ -57,11 +60,11 @@ test('模块拿掉以后，空了的分区自动不显示（基础版：只有�
   assert.deepEqual(mobileTabs(basic).map((n) => n.key), ['today', 'projects', 'inbox', 'kb'])
 })
 
-test('手机底栏补位按分区：拿掉客户与跟进，空出的位置给还没有入口的分区（按分区顺序，这里是助理、数据），每个分区最多先占一个', () => {
+test('手机底栏补位按分区：拿掉客户与跟进，空出的位置给还没有入口的分区（按分区顺序，这里是助理、资料），每个分区最多先占一个', () => {
   const noClients = NAV.filter((n) => n.key !== 'clients')
   const tabs = mobileTabs(noClients)
-  assert.deepEqual(tabs.map((n) => n.key), ['today', 'biz', 'automations', 'sources'])
-  assert.deepEqual(tabs.map((n) => n.section), ['今日', '经营', '我的助理', '数据'])
+  assert.deepEqual(tabs.map((n) => n.key), ['today', 'biz', 'automations', 'kb'])
+  assert.deepEqual(tabs.map((n) => n.section), ['今日', '经营', '我的助理', '资料'])
   // 只开今日：今日分区的页面按菜单顺序补满
   assert.deepEqual(mobileTabs(NAV.filter((n) => n.section === '今日')).map((n) => n.key), ['today', 'projects', 'inbox', 'todos'])
 })
@@ -77,6 +80,8 @@ test('模块开关：关掉的模块从菜单里收起，分区空了就不显�
   assert.deepEqual(NAV.filter((n) => !n.module).map((n) => n.key), [])
   const off = new Set(['biz', 'data'])
   const nav = navWithModules((id) => !off.has(id))
+  // 只开数据源与导入、没开经营：数据源和导入也不出现（跟着经营走，2026-12-08）
+  assert.deepEqual(navWithModules((id) => id !== 'biz').filter((n) => ['sources', 'imports'].includes(n.key)), [])
   const sections = sectionsOf(nav)
   assert.deepEqual(sections.map((s) => s.key), ['今日', '客户', '我的助理', '资料', '系统'])
   assert.equal(resolveNav('/channel/tmall', sections).section, undefined)
@@ -92,14 +97,14 @@ test('菜单项的 module 都是模块开关里登记过的 id（有 shared/modu
   assert.deepEqual(NAV.filter((n) => !MODULE_IDS.includes(n.module)).map((n) => n.key), [])
 })
 
-test('分区角标：渠道的异常已算进经营汇总，不重复加', () => {
+test('分区角标：渠道的异常已算进经营汇总，数据源的异常也挂在经营入口上，都不重复加', () => {
   const o = {
     events: [], todos: { today: [] }, risks: [{}, {}], follow: { dueCount: 10 }, reminders_unread: 3,
     alerts: [{ module: 'biz', channel_id: 'douyin' }, { module: 'biz', channel_id: 'tmall' }, { module: 'biz', channel_id: null }, { module: 'data', channel_id: null }],
   }
   const count = (key) => sectionCount(SECTIONS.find((s) => s.key === key).items, o)
-  assert.equal(count('经营'), 3)
-  assert.equal(count('数据'), 1)
+  assert.equal(count('经营'), 4)
+  assert.equal(NAV.find((n) => n.key === 'biz').badge(o), 4)
   assert.equal(count('客户'), 10)
   assert.equal(count('今日'), 2) // 只有项目风险是 warn；待办、提醒、日程是安静的数
 })
@@ -110,7 +115,7 @@ test('手机底栏按分区亮：在分区里任何一页都亮这个分区的�
   assert.equal(activeTab(tabs, resolveNav('/todos'))?.key, 'today')
   assert.equal(activeTab(tabs, resolveNav('/channel/tmall'))?.key, 'biz')
   // 基础版第四个入口是自动任务；资料没有入口，亮「更多」
-  assert.equal(activeTab(tabs, resolveNav('/automations'))?.key, 'automations'); assert.equal(activeTab(tabs, resolveNav('/sources')), undefined)
+  assert.equal(activeTab(tabs, resolveNav('/automations'))?.key, 'automations'); assert.equal(activeTab(tabs, resolveNav('/sources'))?.key, 'biz')
   assert.equal(activeTab(tabs, resolveNav('/clients/follow'))?.key, 'clients')
   assert.equal(activeTab(tabs, resolveNav('/kb')), undefined)
 })
