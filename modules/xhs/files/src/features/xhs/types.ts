@@ -88,7 +88,14 @@ export type WeekMetrics = {
 }
 export type ReviewDetail = { metrics: WeekMetrics; prev: Omit<WeekMetrics, 'notes'>; review: Review | null; running: { id: string; progress: string | null; started_at: string } | null; last_error: string | null }
 
-export type Kit = { skill: string | null; groups: { label: string; note: string; files: string[] }[]; data_note: string; last_review: string | null }
+export type SkillView = { name: string; description: string; where: string; path: string }
+export type KitFile = { path: string; source: '登记' | '账号档案' | '自动找到' | '旧位置'; confirm?: string }
+/** AI 手上有什么：按用途分组（人设与定位、风格与口吻、写法、样本、不能碰的、产品事实，登记里写了别的用途也会有） */
+export type Kit = {
+  account: { name: string; path: string; skills: string[] | null } | null; accounts: string[]; registered: boolean
+  groups: { use: string; note: string; say: string; files: KitFile[] }[]
+  skills: SkillView[]; legacy_skill: string | null; say_add: string; data_note: string; last_review: string | null
+}
 export type Starts = {
   recent: (Piece & { last_at: string; writer: string })[]; topics: Piece[]
   notes: { id: string; piece_id: string | null; title: string; date: string; pillar_name: string | null; saves: number; reads: number; cover_text: string | null; cover: Cover | null; pages?: PageLite[] }[]

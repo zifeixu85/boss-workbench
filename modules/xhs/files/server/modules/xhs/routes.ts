@@ -13,7 +13,10 @@ import { codexStatus } from './codex.ts'
 import { identity } from '../../services/identity.ts'
 import { readFileSync } from 'node:fs'
 import { putChatImage, assetFile } from './chat-image.ts'
-import { listAccounts } from './accounts.ts'
+import { listAccounts, setAccountSkills } from './accounts.ts'
+import { writingSkills } from './skills.ts'
+import { BadRequest } from '../../services/common.ts'
+import { logChange } from '../../db.ts'
 
 const ok = <T>(data: T) => ({ ok: true as const, data })
 const WEB = '网页' as const
@@ -45,7 +48,24 @@ contentRoutes.get('/assets/:id/file', (c) => {
 // 内容中心：今天页、开写的起点、AI 手上有什么、本机 Codex 状态
 contentRoutes.get('/center', (c) => c.json(ok(center.centerToday())))
 contentRoutes.get('/starts', (c) => c.json(ok(center.starts())))
-contentRoutes.get('/kit', (c) => c.json(ok(center.aiKit())))
+contentRoutes.get('/kit', (c) => {
+  const piece = c.req.query('piece')
+  const account = piece ? pieces.pieceRow(piece).account ?? null : c.req.query('account') || null
+  return c.json(ok(center.aiKit(account)))
+})
+contentRoutes.get('/skills', (c) => c.json(ok(center.skillChoices())))
+// 老板在创作页勾“写法”：只改这个账号档案开头的“写法技能”一项（改前备份、留痕）
+contentRoutes.put('/accounts/:name/skills', async (c) => {
+  const b = await body(c)
+  if (!Array.isArray(b.skills) || b.skills.some((x) => typeof x !== 'string')) throw new BadRequest('skills 要是名字列表')
+  const name = c.req.param('name')
+  const known = new Set(writingSkills().map((s) => s.name))
+  const unknown = (b.skills as string[]).filter((s) => !known.has(s))
+  if (unknown.length) throw new BadRequest(`本机没找到这些写法 Skill：${unknown.join('、')}`)
+  const acc = setAccountSkills(name, b.skills as string[])
+  logChange(identity().owner, 'xhs_account', name, '改写法技能', `小红书账号「${name}」的写法技能：${(acc.skills ?? []).join('、') || '不用'}`)
+  return c.json(ok(acc))
+})
 contentRoutes.get('/skill', (c) => c.json(ok(center.skillText())))
 contentRoutes.get('/codex', (c) => c.json(ok(codexStatus())))
 contentRoutes.get('/feed', (c) => c.json(ok(stats.feed())))

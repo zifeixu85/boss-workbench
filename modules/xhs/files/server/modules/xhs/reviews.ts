@@ -1,3 +1,5 @@
+import { creationMaterials, materialsPrompt } from './materials.ts'
+import { selectedSkills, skillsPrompt } from './skills.ts'
 import { readKbTextFile as readFileSync, writeKbTextFile as writeFileSync, canReadKbPath } from '../../services/kb.ts'
 // 每周复盘：一周按周二到下周一算（和知识库 01-AI协作/任务手册/每周复盘.md 一样，每周二 07:30 的定时任务写上一周），
 // 这里是小红书那一段的细账。生成复盘现场调本机 Codex（<review>）；下周选题建议可以放进灵感池；
@@ -107,9 +109,13 @@ export function generateReview(week: string) {
   const jobId = startJob('复盘', week)
   const prev = weekMetrics(addDays(week, -7))
   const table = m.notes.map((n) => `- ${n.date}《${n.title}》${n.kind}｜${n.pillar_name ?? '—'}｜${n.organic ? `自然阅读 ${n.organic.reads}、点赞 ${n.organic.likes}、收藏 ${n.organic.saves}、评论 ${n.organic.comments}、涨粉 ${n.total!.new_followers}` : '暂无数据'}${n.paid ? `｜投流 ${Math.round(n.paid.spend)} 元带来阅读 ${n.paid.reads}、收藏 ${n.paid.saves}` : ''}`).join('\n')
+  const kit = creationMaterials(null)
+  const skills = selectedSkills(kit.account?.skills ?? null)
   const prompt = [
-    `你在 ${identity().shop} 的工作台「小红书内容中心 · 复盘」页。今天是 ${today()}。按项目里的「小红书创作」Skill（.agents/skills/xhs-creator/SKILL.md）的“复盘”任务，复盘小红书 ${m.from}—${m.to} 这一周（一周按周二到下周一算，和每周复盘一样）。`,
-    '先读 11-内容与作品/小红书账号定位.md 和 11-内容与作品/规律/ 里的几条，需要时看 05-方法与判断/小红书内容/ 的写法卡。只读，不改文件。数据以下面工作台给的为准（以自然流量为准，比较用中位数；样本少要说“只供参考”，不直接归因成交）。',
+    `你在 ${identity().shop} 的工作台「小红书内容中心 · 复盘」页。今天是 ${today()}。复盘小红书 ${m.from}—${m.to} 这一周（一周按周二到下周一算，和每周复盘一样）。`,
+    skillsPrompt(skills),
+    materialsPrompt(kit),
+    '先读上面列的人设与定位，需要时看写法和样本。只读，不改文件。数据以下面工作台给的为准（以自然流量为准，比较用中位数；样本少要说“只供参考”，不直接归因成交）。',
     '写短一点：summary 2—3 句；每条 worked / change 一句话，带哪篇、什么数；不要重复同一个数。',
     '回复：先 1—2 句中文说明，再一行“参考了：文件路径、文件路径”，最后：',
     '<review>{"summary":"2—3 句总结","worked":["做得好的"],"change":["要改的"],"ideas":[{"title":"下周选题，20 字以内","reason":"为什么，一句","pillar":"内容支柱名"}],"learnings":[{"rule":"以后写稿要遵守的一句话","evidence":"依据：哪几篇、什么数","scope":"适用范围和样本数","prior":"知识库里原来有没有类似的做法，有就写在哪份文件、怎么说的，没有写“没有”"}]}</review>',
@@ -117,7 +123,7 @@ export function generateReview(week: string) {
     `【这周的数据】（截至 ${m.through}，累计）发了 ${m.posts} 篇（${m.with_data} 篇有数据）；自然阅读 ${m.organic_reads}、收藏 ${m.organic_saves}、整体收藏率 ${m.save_rate ?? '—'}%（账号一篇的中位数 ${m.median_rate ?? '—'}%）；投流 ${m.spend} 元带来阅读 ${m.paid_reads}；涨粉 ${m.new_followers}。\n${table}`,
     `【上一周 ${prev.from}—${prev.to}】发了 ${prev.posts} 篇；自然阅读 ${prev.organic_reads}、收藏 ${prev.organic_saves}、整体收藏率 ${prev.save_rate ?? '—'}%；投流 ${prev.spend} 元。`,
     `【账号数据参考】\n${accountFacts()}`,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
   const h = runCodex(prompt, (u) => { if (u.progress) run('UPDATE xhs_jobs SET progress = :p WHERE id = :id AND status = :s', { id: jobId, p: u.progress, s: 'running' }) }, { labels: { writing: '正在写复盘…', final: '正在整理复盘…' } })
   h.done.then((r) => {
     if (!r.ok) { finishJob(jobId, { status: 'failed', error: `${r.reason}：${r.error}`, ms: r.ms }); return }

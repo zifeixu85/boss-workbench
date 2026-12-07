@@ -1,5 +1,5 @@
 // 创作页左边的对话：起点卡、消息（参考了哪些文件、写成了哪一版、候选“用这个”）、进行中、失败重试、快捷建议、输入框。 对话完成后定位稿件，窄屏三段切换。
-// 背后是本机 Codex（只能看、不能改、不能联网，按“小红书创作” Skill 写）；预先写好的示例对话标清楚，不冒充现场生成。归属：小红书内容模块。
+// 背后是本机 Codex（只能看、不能改、不能联网，按知识库登记的创作资料写）；预先写好的示例对话标清楚，不冒充现场生成。归属：小红书内容模块。
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Send, CircleCheck, Images, Loader2, Paperclip, RotateCcw, Square, X } from 'lucide-react'
 import { api, useApi, useWrite } from '@/lib/api'
@@ -118,7 +118,7 @@ export function ChatPane({ data, ensureSaved, onShowDraft, onCover, className }:
   const [pin, setPin] = useState<string | null>(null)
   const send = useSend()
   const { data: codex } = useApi<CodexStatus>('/m/xhs/codex')
-  const { data: kit } = useApi<Kit>('/m/xhs/kit')
+  const { data: kit } = useApi<Kit>(`/m/xhs/kit?piece=${encodeURIComponent(data.piece.id)}`)
   const stop = useWrite((mid: string) => api.post(`/m/xhs/messages/${mid}/stop`, {}))
   const retry = useWrite((mid: string) => api.post(`/m/xhs/messages/${mid}/retry`, {}))
   const adopt = useWrite(({ mid, i }: { mid: string; i: number }) => api.post<{ version?: number }>(`/m/xhs/messages/${mid}/adopt`, { index: i }), (r) => ((r as { version?: number }).version ? `已采用，存为 v${(r as { version: number }).version}` : '按这个角度写了，等一会儿'))
@@ -136,11 +136,11 @@ export function ChatPane({ data, ensureSaved, onShowDraft, onCover, className }:
     await ensureSaved()
     send.mutate({ id: data.piece.id, text: s, pin }, { onSuccess: () => { setText(''); setPin(null) } })
   }
-  const allFiles = kit ? [...(kit.skill ? [kit.skill] : []), ...kit.groups.flatMap((g) => g.files)] : []
+  const allFiles = kit ? [...new Set(kit.groups.flatMap((g) => g.files.map((f) => f.path)))] : []
   return (
     <section className={cn('flex min-h-[560px] min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-paper lg:min-h-0', className)}>
       <div ref={list} className="xhs-chat-messages min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-6">
-        <StartCard piece={data.piece} kit={kit} compact={msgs.length > 0} />
+        <StartCard piece={data.piece} kit={kit} compact={msgs.length > 0} onPin={setPin} />
         {msgs.map((m, i) => (
           <div key={m.id}>
             {i === firstExample && <div className="mb-3 flex items-center gap-2 text-[12px] text-muted-foreground"><span className="h-px flex-1 bg-border" />下面是预先写好的示例对话，不是现场生成的<span className="h-px flex-1 bg-border" /></div>}

@@ -15,6 +15,8 @@ export type Account = {
   name: string; handle: string; positioning: string; audience: string; persona: string; style: string; avoid: string[]; status: string; updated: string
   /** 发出去的稿子里不出现的词（开头“内部用词”，如“AI”“知识库”）：发布前检查按账号拦，没配不拦 */
   internal: string[]
+  /** 开头“写法技能”：勾给这个账号用的本机写法 Skill 名字；没写这一项是 null（老库默认用自带的 xhs-creator） */
+  skills: string[] | null
   /** 知识库里的文件 */
   path: string
 }
@@ -41,7 +43,7 @@ function readAccount(path: string): Account | null {
   const list = (k: string) => { const m = meta.find((x) => x.key === k); return m ? (m.list.length ? m.list.map(unquote) : m.value ? unquote(m.value).split(/[、,，]/).map((x) => x.trim()).filter(Boolean) : []) : [] }
   if (get('类型') && get('类型') !== '账号') return null
   const name = get('名称') || path.split('/').pop()!.replace(/\.md$/, '')
-  return { name, handle: get('小红书号'), positioning: get('定位'), audience: get('写给谁看'), persona: get('人设'), style: get('风格'), avoid: list('不碰'), internal: list('内部用词'), status: get('状态') || '在用', updated: get('更新'), path }
+  return { name, handle: get('小红书号'), positioning: get('定位'), audience: get('写给谁看'), persona: get('人设'), style: get('风格'), avoid: list('不碰'), internal: list('内部用词'), skills: meta.some((x) => x.key === '写法技能') ? list('写法技能').filter((x) => x !== '[]') : null, status: get('状态') || '在用', updated: get('更新'), path }
 }
 
 /** 知识库里登记的账号（停用的不算） */
@@ -91,4 +93,26 @@ export function saveAccount(input: Partial<Record<'name' | 'handle' | 'positioni
   if (old) backupKbFile(path, `${localDate(now())}T${String(Date.now()).slice(-6)}`)
   writeKb(path, text)
   return { ...readAccount(path)!, created: !old }
+}
+
+/** 只改账号开头的“写法技能”一项（老板在创作页勾的），别的项和正文不动；改之前备份 */
+export function setAccountSkills(name: string, skills: string[]) {
+  const acc = listAccounts().find((a) => a.name === name)
+  if (!acc) throw new BadRequest(`没有“${name}”这个账号`)
+  const names = [...new Set(skills.map((x) => String(x).trim()).filter(Boolean))].slice(0, 5)
+  if (names.some((n) => n.length > 80 || /[\r\n]/.test(n))) throw new BadRequest('Skill 名字不对')
+  const prev = readKbTextFile(join(ROOT, acc.path))
+  const m = prev.match(/^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---[ \t]*(?:\r?\n|$))/)
+  if (!m) throw new BadRequest('这个账号文件开头没有 --- 字段，先用 xhs-account-save 登记一下')
+  const lines = m[2].split(/\r?\n/)
+  const kept: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    if (/^写法技能\s*[:：]/.test(lines[i])) { while (i + 1 < lines.length && /^\s+-/.test(lines[i + 1])) i++; continue }
+    kept.push(lines[i])
+  }
+  const block = names.length ? ['写法技能:', ...names.map((n) => `  - ${yq(n)}`)] : ['写法技能: []']
+  const text = `${m[1]}${[...kept, ...block].join('\n')}${m[3]}${prev.slice(m[0].length)}`
+  backupKbFile(acc.path, `${localDate(now())}T${String(Date.now()).slice(-6)}`)
+  writeKb(acc.path, text)
+  return readAccount(acc.path)!
 }

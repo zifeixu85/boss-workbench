@@ -1,13 +1,16 @@
 // 开始页列出全部在写的，并带最近作者。
 import { readKbTextFile as readFileSync, canReadKbPath } from '../../services/kb.ts'
 // 内容中心的“今天”页和创作页要的汇总：今天发哪篇、本周排期、今日选题、数据提醒、开写的起点、AI 手上有什么。归属：小红书内容模块。
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { all, get, nowIso, ROOT } from '../../db.ts'
 import { today, addDays, isoWeek } from '../../services/common.ts'
 import { listPieces, pieceDetail } from './pieces.ts'
 import { reminders, statsThrough, noteRows } from './stats.ts'
 import { jobs } from './topics.ts'
+import { creationMaterials } from './materials.ts'
+import { listAccounts } from './accounts.ts'
+import { selectedSkills, writingSkills, skillRoots, skillView, legacySkill, LEGACY_SKILL } from './skills.ts'
 
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const weekday = (d: string) => WEEK[new Date(`${d}T00:00:00`).getDay()]
@@ -90,29 +93,30 @@ export function productList() {
   return out
 }
 
-/** “AI 手上有什么”：这次 Codex 能读到的资料（都能点开读原文） */
-export function aiKit() {
-  const has = (p: string) => existsSync(join(ROOT, p)) && canReadKbPath(join(ROOT, p))
-  const list = (dir: string) => (has(dir) ? readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.md') && f !== 'README.md' && canReadKbPath(join(ROOT, dir, f))).map((f) => `${dir}/${f}`) : [])
-  const cards = list('05-方法与判断/小红书内容')
-  const rules = list('11-内容与作品/规律')
-  const index = '11-内容与作品/作品索引.md'
+/** “AI 手上有什么”：这次 Codex 会读的资料，按用途分组（都能点开读原文）；account 是这一篇挂的账号 */
+export function aiKit(account: string | null = null) {
+  const m = creationMaterials(account)
   const lastReview = get<{ week: string; date_from: string; date_to: string; written_by: string }>('SELECT week, date_from, date_to, written_by FROM xhs_reviews ORDER BY week DESC LIMIT 1')
+  const skills = selectedSkills(m.account?.skills ?? null)
   return {
-    skill: has('.agents/skills/xhs-creator/SKILL.md') ? '.agents/skills/xhs-creator/SKILL.md' : null,
-    // 页面上叫“小红书写法”（给 AI 的做事说明），不说 Skill
-    groups: [
-      { label: '品牌与账号', note: '定位、口吻、不能说的话', files: ['03-生意/品牌与口吻.md', '11-内容与作品/小红书账号定位.md'].filter(has) },
-      { label: `写法卡 ${cards.length} 张`, note: '场景开头、清单图文、茶具一图一知识点、新品预热', files: ['05-方法与判断/小红书内容/README.md', ...cards].filter(has) },
-      { label: `作品索引和规律 ${rules.length} 条`, note: '发过什么、哪类收藏高', files: [index, ...rules].filter(has) },
-      { label: '商品和新品', note: '只用清单里有的价格、规格', files: ['03-生意/产品与服务/零售商品清单.md', '06-项目/秋冬新品围炉白茶上市.md'].filter(has) },
-    ],
+    account: m.account ? { name: m.account.name, path: m.account.path, skills: m.account.skills } : null,
+    accounts: listAccounts().map((a) => a.name),
+    registered: m.registered,
+    groups: m.groups,
+    skills: skills.map(skillView),
+    legacy_skill: skills.length === 1 && m.account?.skills == null && legacySkill() ? LEGACY_SKILL : null,
+    say_add: '把这份登记成我小红书的写法',
     data_note: `近 60 天 ${noteRows().length} 篇笔记的数据（截至 ${statsThrough() ?? '—'}，工作台算好附在提示词里）`,
     last_review: lastReview ? `${Number(lastReview.date_from.slice(5, 7))}/${Number(lastReview.date_from.slice(8, 10))}—${Number(lastReview.date_to.slice(5, 7))}/${Number(lastReview.date_to.slice(8, 10))} 的复盘（${lastReview.written_by}写）` : null,
   }
 }
 
+/** 创作页“写法”：本机能发现的、和小红书 / 内容创作有关的 Skill（只列名称和说明） */
+export function skillChoices() {
+  return { roots: skillRoots().map((r) => r.where), list: writingSkills().map(skillView) }
+}
+
 export function skillText() {
-  const p = join(ROOT, '.agents/skills/xhs-creator/SKILL.md')
-  return { path: '.agents/skills/xhs-creator/SKILL.md', body: existsSync(p) ? readFileSync(p, 'utf8') : '' }
+  const p = join(ROOT, LEGACY_SKILL)
+  return { path: LEGACY_SKILL, body: existsSync(p) ? readFileSync(p, 'utf8') : '' }
 }

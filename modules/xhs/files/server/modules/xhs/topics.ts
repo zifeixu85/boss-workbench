@@ -1,4 +1,6 @@
 // 选题：每天早上 Codex 定时任务用命令写回（xhs-topics-add），网页上“再出几个 / AI 出选题”现场调本机 Codex。归属：小红书内容模块。
+import { creationMaterials, materialsPrompt } from './materials.ts'
+import { selectedSkills, skillsPrompt } from './skills.ts'
 import { all, get, run, uid, nowIso, logChange } from '../../db.ts'
 import { BadRequest, today, type Actor } from '../../services/common.ts'
 import { runCodex, TIMEOUT_MS } from './codex.ts'
@@ -73,7 +75,7 @@ export function startJob(kind: '出选题' | '复盘', ref: string | null) {
     throw new BadRequest(kind === '出选题' ? '上一次出选题还在跑，等它写完' : '这周的复盘正在写，等它写完')
   }
   const id = uid('job')
-  run(`INSERT INTO xhs_jobs (id, kind, ref, who, status, progress, started_at) VALUES (:id, :kind, :ref, '本机 Codex', 'running', '正在读账号定位和作品索引…', :at)`, { id, kind, ref, at: nowIso() })
+  run(`INSERT INTO xhs_jobs (id, kind, ref, who, status, progress, started_at) VALUES (:id, :kind, :ref, '本机 Codex', 'running', '正在读账号档案和发过的稿…', :at)`, { id, kind, ref, at: nowIso() })
   return id
 }
 
@@ -83,15 +85,19 @@ export function generateTopics(input: { direction?: string | null; count?: numbe
   const direction = String(input.direction ?? '').trim().slice(0, 80)
   const jobId = startJob('出选题', direction || null)
   const pool = all<{ title: string }>("SELECT title FROM xhs_pieces WHERE status IN ('灵感池','已选','写稿中','待发布') ORDER BY updated_at DESC LIMIT 30").map((r) => r.title)
+  const kit = creationMaterials(null)
+  const skills = selectedSkills(kit.account?.skills ?? null)
   const prompt = [
-    `你在 ${identity().shop} 的工作台「小红书内容中心」。今天是 ${today()}。按项目里的「小红书创作」Skill（.agents/skills/xhs-creator/SKILL.md）出 ${count} 个小红书选题${direction ? `，这次往这个方向想：${direction}` : ''}。`,
-    '先读 11-内容与作品/小红书账号定位.md 和 11-内容与作品/作品索引.md（别和最近 30 天发过的重复），需要时看 04-客户/客户原话与顾虑.md 和 03-生意/品牌与口吻.md。只读，不改文件。这次没开联网，热点按日期、节气和天气常识判断，说清楚是推测。',
+    `你在 ${identity().shop} 的工作台「小红书内容中心」。今天是 ${today()}。出 ${count} 个小红书选题${direction ? `，这次往这个方向想：${direction}` : ''}。`,
+    skillsPrompt(skills),
+    '先读下面列的人设与定位和样本（别和最近 30 天发过的重复），需要时看风格与口吻、不能碰的。只读，不改文件。这次没开联网，热点按日期、节气和天气常识判断，说清楚是推测。',
+    materialsPrompt(kit),
     '回复：先 1—3 句中文说明，再单独一行“参考了：文件路径、文件路径”，最后：',
     '<topics>[{"title":"20 字以内","source":"评论区|热点节气|同行爆款|知识库","reason":"为什么现在写（一句话，带依据）","pillar":"四个内容支柱之一的名字，都不是就写空","angle":"切入角度"}]</topics>',
     'JSON 必须能直接解析。选题里不出现企业客户名字、还没上线的新品名字。',
     `【已经在池子里的，别重复】${pool.join('；')}`,
     `【账号数据参考】（工作台算好的）\n${accountFacts()}`,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
   const h = runCodex(prompt, (u) => { if (u.progress) run('UPDATE xhs_jobs SET progress = :p WHERE id = :id AND status = :s', { id: jobId, p: u.progress, s: 'running' }) }, { labels: { writing: '正在想选题…', final: '正在写进灵感池…' } })
   h.done.then((r) => {
     if (!r.ok) { finishJob(jobId, { status: 'failed', error: `${r.reason}：${r.error}`, ms: r.ms }); return }
