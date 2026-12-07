@@ -4,6 +4,7 @@ import type { ModuleHooks } from '../../module-types.ts'
 import { todayPlan } from './service.ts'
 import { notesTarget } from './notes-import.ts'
 import { xhsSeed } from './seed/content.ts'
+import { accountTarget } from './account-import.ts'
 
 export const xhsHooks: ModuleHooks = {
   home: { xhs: (day) => todayPlan(day) },
@@ -19,6 +20,6 @@ export const xhsHooks: ModuleHooks = {
       brief: post ? `小红书 ${post.time ?? '今天'} 发《${post.title}》` : null,
     }
   },
-  importTargets: [notesTarget],
+  importTargets: [notesTarget, accountTarget],
   seed: xhsSeed,
 }

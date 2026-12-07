@@ -10,9 +10,13 @@ import { canReadKbPath } from '../../services/kb.ts'
 import { readTable } from '../data/csv.ts'
 import { stamp } from '../data/time.ts'
 import { NOTES_SOURCE, notesState } from './notes-import.ts'
+import { readXlsx, type Sheet } from './xlsx.ts'
+import { ACCOUNT_SOURCE, accountCoverage, importAccount, parseAccountBook, type Parsed } from './account-import.ts'
 
 const DIR = '工作台/导入/小红书笔记'
 const MAX_CHARS = 3_000_000
+const MAX_FILES = 12
+const MAX_XLSX = 10_000_000
 
 /** 列名 → 工作台字段。exact：平台常见的叫法，直接对上；其余只算“像”，给建议等确认 */
 const FIELDS: { target: string; label: string; exact: string[]; like: RegExp }[] = [
@@ -121,14 +125,14 @@ export function importView() {
   const mappings = src ? all<{ id: string; source_field: string; target: string | null; sample: string | null; status: string; reason: string | null; confidence: number | null }>(
     'SELECT id, source_field, target, sample, status, reason, confidence FROM field_mappings WHERE source_id = :s ORDER BY rowid', { s: NOTES_SOURCE })
     .map((m) => ({ ...m, target_label: FIELDS.find((f) => f.target === m.target)?.label ?? null })) : []
-  const runs = src ? all<{ id: string; started_at: string; status: string; file_name: string | null; data_date: string | null; rows_ok: number | null; rows_failed: number | null; message: string | null; batch_id: string | null; batch_status: string | null }>(
+  const runs = all<{ id: string; started_at: string; status: string; file_name: string | null; data_date: string | null; rows_ok: number | null; rows_failed: number | null; message: string | null; batch_id: string | null; batch_status: string | null }>(
     `SELECT r.id, r.started_at, r.status, r.file_name, r.data_date, r.rows_ok, r.rows_failed, r.message, r.batch_id, b.status AS batch_status
-     FROM import_runs r LEFT JOIN data_batches b ON b.id = r.batch_id WHERE r.source_id = :s ORDER BY r.started_at DESC, r.rowid DESC LIMIT 6`, { s: NOTES_SOURCE }) : []
+     FROM import_runs r LEFT JOIN data_batches b ON b.id = r.batch_id WHERE r.source_id IN (:s, :a) ORDER BY r.started_at DESC, r.rowid DESC LIMIT 8`, { s: NOTES_SOURCE, a: ACCOUNT_SOURCE })
   return {
     has_source: !!src, dir: src?.inbox_dir ?? DIR, through,
     notes: get<{ n: number }>('SELECT COUNT(*) AS n FROM xhs_notes')?.n ?? 0,
     fields: FIELDS.map((f) => ({ value: f.target, label: f.label })),
-    mappings, state: src ? notesState() : null, runs,
+    mappings, state: src ? notesState() : null, runs, account: accountCoverage(),
   }
 }
 
@@ -139,4 +143,46 @@ export function ignoreUnmatched() {
   run("UPDATE field_mappings SET target = NULL, status = '忽略', decided_by = '网页', decided_at = :at, updated_at = :at WHERE source_id = :s AND status = '未匹配'", { s: NOTES_SOURCE, at })
   if (n.length) logChange('网页', 'data', NOTES_SOURCE, '确认', `小红书笔记数据：${n.length} 列认不出的都不导`)
   return importView()
+}
+
+/** 表格（CSV 文字，或 xlsx 第一张有“笔记标题”那一列的工作表）转成 CSV 文字，交给笔记数据那条路 */
+const csvOf = (rows: string[][]) => rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c)).join(',')).join('\n')
+function notesSheet(sheets: Sheet[]): string | null {
+  const s = sheets.find((x) => x.rows.slice(0, 6).some((r) => r.some((c) => guessField(c).target === 'xhs_notes.title')))
+  return s ? csvOf(s.rows) : null
+}
+
+type In = { file_name?: unknown; content?: unknown; base64?: unknown }
+/** 一次拖进来的几份：账号概览的 Excel（观看、互动、涨粉、发布）认出来就一起导成一批；笔记数据表（CSV 或 Excel）收下等对字段 */
+export function uploadFiles(input: unknown) {
+  const b = (input ?? {}) as { files?: unknown; date?: unknown }
+  const files = Array.isArray(b.files) ? (b.files as In[]) : []
+  if (!files.length) throw new BadRequest('没收到文件')
+  if (files.length > MAX_FILES) throw new BadRequest(`一次最多 ${MAX_FILES} 份`)
+  const books: (Parsed & { file: string })[] = []
+  const unknown: { file: string; reason: string }[] = []
+  let notes: { file: string; rows: number } | null = null
+  for (const f of files) {
+    const name = typeof f.file_name === 'string' ? f.file_name.trim().slice(0, 200) : ''
+    try {
+      if (!name) throw new BadRequest('没收到文件名')
+      if (/\.(xlsx|xlsm)$/i.test(name)) {
+        if (typeof f.base64 !== 'string' || !f.base64) throw new BadRequest('文件是空的')
+        if (f.base64.length > (MAX_XLSX * 4) / 3) throw new BadRequest('文件太大了（超过 10 MB）')
+        const sheets = readXlsx(Buffer.from(f.base64, 'base64'))
+        const acc = parseAccountBook(sheets)
+        if (acc) { books.push({ ...acc, file: name }); continue }
+        const csv = notesSheet(sheets)
+        if (!csv) throw new BadRequest(`认不出是哪种表（工作表：${sheets.map((s) => s.name).slice(0, 4).join('、')}）：要账号概览导出的观看 / 互动 / 涨粉 / 发布数据，或者每篇笔记的数据表`)
+        notes = { file: uploadNotes({ file_name: name.replace(/\.xlsx?m?$/i, '.csv'), content: csv, date: b.date }).file, rows: csv.split('\n').length - 1 }
+      } else {
+        notes = { file: uploadNotes({ file_name: name, content: f.content, date: b.date }).file, rows: readTable(String(f.content ?? '')).rows.length }
+      }
+    } catch (e) {
+      unknown.push({ file: name || '没有名字的文件', reason: (e as Error).message })
+    }
+  }
+  const account = books.length ? importAccount(books, '网页') : null
+  if (!account && !notes) throw new BadRequest(unknown.map((u) => `${u.file}：${u.reason}`).join('；'))
+  return { account, notes, unknown, view: importView() }
 }

@@ -15,6 +15,7 @@ import { ContentOverlays } from './ContentOverlays'
 import { DocChip } from './KbDoc'
 import { PillarChart, WeeklyChart } from './data/charts'
 import { NotesTable } from './data/NotesTable'
+import { AccountPanel } from './data/AccountPanel'
 import type { DataPage as D, Pillar } from './types'
 
 type Sum = NonNullable<D['summary']['organic']>
@@ -99,6 +100,7 @@ export default function DataPage() {
           {filtered && <Button size="sm" variant="ghost" onClick={clear}>清空筛选</Button>}
           {data && <span className="ml-auto text-xs text-muted-foreground">{md(data.from)}—{md(data.to)} · {data.rows.length} 篇，{withData} 篇有数据 · 数据截至 {md(data.through)}</span>}
         </div>
+        <AccountPanel days={days} />
         {error ? <Failed message={(error as Error).message} onRetry={() => refetch()} /> : isLoading || !data ? <Loading /> : !data.rows.length ? (
           <div className="grid place-items-center gap-3 rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
             这段时间、这个筛选下没有笔记。{filtered && <Button size="sm" variant="outline" onClick={clear}>清空筛选</Button>}

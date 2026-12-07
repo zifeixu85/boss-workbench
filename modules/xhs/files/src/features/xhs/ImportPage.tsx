@@ -23,6 +23,7 @@ type View = {
   mappings: Mapping[]
   state: { pending: number; file: { rel: string; name: string; data_date: string | null; imported_at: string | null } | null; can_import: boolean } | null
   runs: RunRow[]
+  account: { kind: string; from: string | null; to: string | null }[]
 }
 
 const KEY = '/m/xhs/notes-import'
@@ -38,7 +39,7 @@ export default function ImportPage() {
   const { data: v, error, refetch } = useApi<View>(KEY)
   return (
     <>
-      <PageHeader eyebrow="内容 · 小红书" title="导入数据" desc="从小红书专业号后台导出“笔记数据”表，拖进来：认得出的列直接对上，拿不准的你定一下，再点导入。写进去之前记下原来的数，导错了能撤销。">
+      <PageHeader eyebrow="内容 · 小红书" title="导入数据" desc="把小红书后台导出的表拖进来：账号概览的观看、互动、涨粉、发布四张直接导；每篇笔记的数据表对好字段再导。写进去之前记下原来的数，导错了能撤销。">
         <SubTabs items={CONTENT_TABS} />
       </PageHeader>
       <PageBody>
@@ -48,7 +49,7 @@ export default function ImportPage() {
               <Steps v={v} />
               <DropZone />
             </div>
-            <aside className="grid content-start gap-5"><Status v={v} /><Runs runs={v.runs} /></aside>
+            <aside className="grid content-start gap-5"><HowToExport v={v} /><Status v={v} /><Runs runs={v.runs} /></aside>
           </div>
         )}
       </PageBody>
@@ -144,40 +145,86 @@ function MappedList({ items, title }: { items: Mapping[]; title?: string }) {
   )
 }
 
+/** Excel 读成 base64 交给服务端（服务端只用 Node 自带的解压读） */
+const base64Of = (f: File) => new Promise<string>((ok, bad) => {
+  const r = new FileReader()
+  r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ''))
+  r.onerror = () => bad(new Error(`读不了 ${f.name}`))
+  r.readAsDataURL(f)
+})
+type UploadOut = { account: { message: string } | null; notes: { rows: number } | null; unknown: { file: string; reason: string }[] }
+
 function DropZone() {
   const [date, setDate] = useState(() => addDays(todayStr(), -1))
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const upload = useWrite(async (f: File) => {
-    const { text } = await readFile(f)
-    return api.post<{ rows: number }>(`${KEY}/upload`, { file_name: f.name, content: text, date: dateInName(f.name) ?? date })
-  }, (r) => `收下了 ${r.rows} 行，对好字段就能导`)
-  const pick = (files: FileList | null) => { const f = files?.[0]; if (f) upload.mutate(f) }
+  const upload = useWrite(async (list: File[]) => {
+    const csvDate = list.map((f) => dateInName(f.name)).find(Boolean) ?? date
+    const files = await Promise.all(list.map(async (f) => /\.xlsx?m?$/i.test(f.name) ? { file_name: f.name, base64: await base64Of(f) } : { file_name: f.name, content: (await readFile(f)).text }))
+    return api.post<UploadOut>(`${KEY}/files`, { files, date: csvDate })
+  }, (r) => [r.account?.message, r.notes && `收下笔记数据表 ${r.notes.rows} 行，对好字段就能导`].filter(Boolean).join('；'))
+  const pick = (files: FileList | null) => {
+    const list = files ? Array.from(files) : []
+    if (list.length) upload.mutate(list, { onSuccess: (r) => r.unknown.forEach((u) => toast.error(`${u.file} 没导：${u.reason}`)) })
+  }
   const busy = upload.isPending
   return (
-    <Panel title="拖一份笔记数据表进来">
+    <Panel title="把后台导出的表拖进来" desc="可以一次拖好几份：账号概览的四张 Excel 认出来就直接导（能撤销）；每篇笔记的数据表要先对一下字段。">
       <label onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files) }}
         className={cn('group flex min-h-[170px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed px-6 py-6 text-center transition',
           over ? 'border-primary bg-accent/70' : 'border-border hover:border-primary/50 hover:bg-accent/30', busy && 'pointer-events-none opacity-70')}>
-        <input ref={input} type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = '' }} />
+        <input ref={input} type="file" multiple accept=".xlsx,.csv,.txt,.tsv" className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = '' }} />
         <span className="grid size-12 place-items-center rounded-2xl bg-accent text-primary">{busy ? <Loader2 className="size-6 animate-spin" /> : <UploadCloud className="size-6" />}</span>
-        <span className="font-heading text-lg font-semibold">{busy ? '正在读这份表…' : over ? '松手就行' : '把笔记数据表拖到这里，或点这里选文件'}</span>
-        <span className="text-xs text-muted-foreground">专业号后台 › 数据中心 › 笔记数据 › 导出。CSV 表格；是 Excel 的话先“另存为 CSV UTF-8”。</span>
+        <span className="font-heading text-lg font-semibold">{busy ? '正在读这几份表…' : over ? '松手就行' : '把导出的表拖到这里，或点这里选文件'}</span>
+        <span className="text-xs text-muted-foreground">Excel（.xlsx）和 CSV 都行，不用另存</span>
       </label>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <label htmlFor="xhs-import-date" className="text-muted-foreground">数据截至</label>
+        <label htmlFor="xhs-import-date" className="text-muted-foreground">笔记数据表截至</label>
         <Input id="xhs-import-date" type="date" className="h-8 w-40" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        <span className="text-xs text-muted-foreground">文件名里带日期（如 笔记数据_20261208.csv）就按文件名的来</span>
+        <span className="text-xs text-muted-foreground">只有每篇笔记的数据表要选；文件名里带日期就按文件名的。账号概览的表自己带日期</span>
       </div>
+    </Panel>
+  )
+}
+
+const KINDS = [
+  { kind: '观看', has: '曝光、观看、封面点击率、平均观看时长、完播率' },
+  { kind: '互动', has: '点赞、评论、收藏、分享' },
+  { kind: '涨粉', has: '新增关注、取消关注、净涨粉、主页访客、主页转粉率' },
+  { kind: '发布', has: '发了几篇（图文、视频）' },
+]
+
+/** 怎么从小红书后台导出：账号概览四类（近 7 日 / 近 30 日），每篇笔记的数另说 */
+function HowToExport({ v }: { v: View }) {
+  return (
+    <Panel title="从小红书后台导哪几份">
+      <ol className="grid gap-2 text-[13px] leading-relaxed">
+        <li><b className="font-medium">1.</b> 电脑上打开小红书创作服务平台，进“数据中心 › 账号概览”。</li>
+        <li><b className="font-medium">2.</b> 时间选“近 30 日”（第一次）或“近 7 日”（以后每周补一次），观看、互动、涨粉、发布四类各点一次“导出数据”，得到四份 Excel。</li>
+        <li><b className="font-medium">3.</b> 四份一起拖到左边。重叠的日子以后导的为准，不会重复累加。</li>
+      </ol>
+      <ul className="mt-3 grid gap-1.5 border-t pt-3 text-[12.5px]">
+        {KINDS.map((k) => {
+          const c = v.account.find((a) => a.kind === k.kind)
+          return (
+            <li key={k.kind} className="flex items-baseline gap-2">
+              <span className="w-10 shrink-0 font-medium">{k.kind}</span>
+              <span className="min-w-0 flex-1 text-muted-foreground">{k.has}</span>
+              <span className={cn('num shrink-0 text-xs', c?.to ? 'text-ok' : 'text-muted-foreground')}>{c?.to ? `到 ${md(c.to)}` : '还没导'}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">这四份是整个账号每天的数，数据页“账号整体”用它。看每一篇笔记的曝光、收藏、涨粉（数据页下面的表）要另外导每篇笔记的数据表（有“笔记标题”那一列的）。</p>
     </Panel>
   )
 }
 
 function Status({ v }: { v: View }) {
   return (
-    <Panel title="现在">
+    <Panel title="每篇笔记的数据">
       <dl className="grid gap-2 text-sm">
-        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">笔记数据截至</dt><dd className="num font-medium">{v.through ? md(v.through) : '还没有'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">每篇笔记的数据截至</dt><dd className="num font-medium">{v.through ? md(v.through) : '还没有'}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">工作台里的笔记</dt><dd className="num font-medium">{v.notes} 篇</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">表放在</dt><dd className="truncate text-right text-xs" title={v.dir}>{v.dir}/</dd></div>
       </dl>
