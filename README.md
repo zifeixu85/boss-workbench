@@ -1,6 +1,6 @@
 # 老板工作台（boss-workbench）
 
-当前版本 0.9.4。每一版改了什么见文末“更新记录”，新的在前。
+当前版本 0.9.5。每一版改了什么见文末“更新记录”，新的在前。
 
 在你自己的电脑上搭一个个人工作台网页，把今天要做的、该跟进的人、生意数据、内容汇到一处。有[老板知识库](https://github.com/zifeixu85/boss-kb)，就按知识库识别该放哪些模块、把数据准备好；没有也能先搭一个空白的通用版。搭好以后，加模块、减模块、改功能、换配色、把只读版放到手机上看，都还在这个 Skill 里做。
 
@@ -106,6 +106,10 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 日常说法、识别依据、老板改叫法时改哪里及谁负责，见 [搭好后的联动](references/搭好后的联动.md)。短技能带通用内容触发词，具体页面和自定义类别由 workbench_capabilities 当场返回。
 
 ## 更新记录（新的在前）
+
+### 0.9.5 · SKILL.md 说明文字修整（2026-12-07）
+
+- 只改说明，不改程序：脚本路径说清楚（`kb_scan.mjs`、`confirm_ui/`、`deploy/` 在 Skill 文件夹，`module.mjs`、`codex-plugin.mjs`、`server/cli.ts` 在工作台程序文件夹）；开工先查 Node（要 22.18 以上）；规矩里补“任何命令失败就停下并说清下一步”；补 PowerShell 的 `$env:USERPROFILE` 写法和 Windows 接日历、通知的说法；补“脚本当黑盒用、用法看 `--help`、不读源码”（`install.mjs` 例外，不能跑 `--help`）。
 
 ### 0.9.4 · Windows 10 内测修整（2026-12-06）
 
