@@ -1,7 +1,8 @@
 // 知识库：左边目录树，右边文档。地址栏 ?path=04-客户/企业客户/澜拓科技.md 打开某篇。只读，修改交给 Codex
 // 宽屏时目录和正文各自滚动、各有滚动条（2026-11-27 A梦：“目录跟正文应该分开滚动”），两栏的高度撑满到窗口底，页面整体不跟着滚；
 // 窄屏（目录收进抽屉）照旧整页滚。
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+// 不管怎么打开一篇（点目录、正文里的内部链接、地址栏直接进），左边目录都展开到它所在的文件夹、高亮并滚到看得见（见 KbTree）。
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Home, PanelLeft } from 'lucide-react'
 import type { KbNode } from '@/lib/types'
@@ -23,6 +24,10 @@ export default function KbPage() {
   const [drawer, setDrawer] = useState(false)
   const [cols, height] = useFillHeight()
   const docBox = useRef<HTMLDivElement>(null)
+  // 地址里只写了文件名（短双链）时，服务端补成的完整路径记在这里，目录按它展开、高亮
+  const [resolved, setResolved] = useState<{ from: string; to: string } | null>(null)
+  const onResolved = useCallback((from: string, to: string) => setResolved({ from, to }), [])
+  const active = path && resolved?.from === path ? resolved.to : path
   // 换一篇从头看
   useEffect(() => { docBox.current?.scrollTo({ top: 0 }) }, [path])
 
@@ -37,7 +42,7 @@ export default function KbPage() {
   }
 
   const treeView = tree.data ? (
-    <KbTree tree={tree.data} active={path} onOpen={open} />
+    <KbTree tree={tree.data} active={active} onOpen={open} />
   ) : tree.error ? (
     <p className="px-2 py-3 text-[13px] text-muted-foreground">目录没取到：{tree.error.message}</p>
   ) : (
@@ -63,7 +68,7 @@ export default function KbPage() {
             <Panel className="flex h-full flex-col" bodyClass="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{treeView}</Panel>
           </aside>
           <div ref={docBox} className="min-h-0 min-w-0 md:overflow-y-auto md:overscroll-contain md:pr-1" aria-label="正文">
-            {path ? <KbDoc key={path} path={path} onHome={() => open(null)} /> : <KbHome onOpen={open} />}
+            {path ? <KbDoc key={path} path={path} onHome={() => open(null)} onResolved={onResolved} /> : <KbHome onOpen={open} />}
           </div>
         </div>
       </PageBody>

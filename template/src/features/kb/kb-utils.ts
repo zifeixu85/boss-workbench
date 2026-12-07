@@ -22,6 +22,21 @@ export function ancestorsOf(path: string) {
   return parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'))
 }
 
+/** 两个路径是不是同一篇：Mac 上文件名可能是拆开写的字（NFD），地址栏里是合起来的（NFC），先统一再比 */
+export const samePath = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.normalize('NFC') === b.normalize('NFC')
+
+/** 目录（或筛选后的目录）里有没有这一篇 */
+export function hasFile(nodes: KbNode[], path: string): boolean {
+  return nodes.some((n) => (n.type === 'file' ? samePath(n.path, path) : hasFile(n.children ?? [], path)))
+}
+
+/** 去掉几个键，返回新对象；一个都没有就原样返回（不触发重画） */
+export function withoutKeys<T>(record: Record<string, T>, keys: Set<string>): Record<string, T> {
+  const hit = Object.keys(record).filter((k) => keys.has(k.normalize('NFC')))
+  if (!hit.length) return record
+  return Object.fromEntries(Object.entries(record).filter(([k]) => !hit.includes(k)))
+}
+
 export function countFiles(n: KbNode): number {
   return n.type === 'file' ? 1 : (n.children ?? []).reduce((s, c) => s + countFiles(c), 0)
 }

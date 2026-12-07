@@ -27,9 +27,11 @@ export function Markdown({ source, className, basePath }: { source: string; clas
           blockquote: (p) => <blockquote className="my-3 border-l-2 border-primary/40 bg-accent/50 px-4 py-1.5 text-muted-foreground" {...p} />,
           a: ({ href, children }) => <KbLink href={href} basePath={basePath}>{children}</KbLink>,
           code: (p) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12.5px]" {...p} />,
-          table: (p) => <div className="my-3 overflow-x-auto rounded-lg border"><table className="w-full text-[13px]" {...p} /></div>,
-          th: (p) => <th className="border-b bg-muted px-3 py-2 text-left font-medium text-muted-foreground" {...p} />,
-          td: (p) => <td className="border-b px-3 py-2 align-top" {...p} />,
+          // 表格：列按内容定宽，不挤成一个字一行。每列最窄 4.5rem，最宽 22rem（容器窄时是容器的 46%，两列长文字照样放得下），
+          // 表头不换行；加起来比容器宽就在自己的框里横着滚，不裁内容
+          table: (p) => <div className="my-3 overflow-x-auto overscroll-x-contain rounded-lg border [container-type:inline-size]" tabIndex={0} role="group" aria-label="表格，放不下时可以左右滚动"><table className="w-max min-w-full text-[13px]" {...p} /></div>,
+          th: (p) => <th className="min-w-[4.5rem] border-b bg-muted px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground" {...p} />,
+          td: (p) => <td className="max-w-[min(22rem,46cqw)] min-w-[4.5rem] border-b px-3 py-2 align-top break-words" {...p} />,
           hr: () => <hr className="my-5" />,
         }}
       >

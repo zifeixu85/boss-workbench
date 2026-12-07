@@ -1,5 +1,5 @@
 // 知识库里的一篇文档：路径面包屑 + 更新时间 + 正文（只读）
-import { Fragment } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useApi } from '@/lib/api'
 import { Panel } from '@/components/page'
 import { Markdown } from '@/components/markdown'
@@ -10,9 +10,13 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { fileName, updatedText, type KbFile } from './kb-utils'
 import { useIdentity } from '@/lib/identity'
 
-export function KbDoc({ path, onHome }: { path: string; onHome: () => void }) {
+/** onResolved：短链接（只写了文件名）或文件夹对象，服务端补成了完整路径时告诉外面，目录好跟着选中 */
+export function KbDoc({ path, onHome, onResolved }: { path: string; onHome: () => void; onResolved?: (from: string, to: string) => void }) {
   const kb = useIdentity().kb
   const { data, isLoading, error } = useApi<KbFile>(`/kb/file?path=${encodeURIComponent(path)}`)
+
+  const real = data?.path ?? path
+  useEffect(() => { if (real !== path) onResolved?.(path, real) }, [path, real, onResolved])
 
   if (error && !data) {
     return (
@@ -26,11 +30,11 @@ export function KbDoc({ path, onHome }: { path: string; onHome: () => void }) {
     )
   }
 
-  const folders = path.split('/').slice(0, -1)
+  const folders = real.split('/').slice(0, -1)
   return (
     <Panel className="min-w-0" bodyClass="p-0">
       <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b px-5 pt-4 pb-3">
-        <PathCrumbs folders={folders} name={fileName(path)} onHome={onHome} />
+        <PathCrumbs folders={folders} name={fileName(real)} onHome={onHome} />
         {data && (
           <time dateTime={data.updated} className="shrink-0 pt-0.5 text-xs whitespace-nowrap text-muted-foreground" title={data.updated.length === 10 ? `文件开头写的更新日期：${data.updated}` : new Date(data.updated).toLocaleString('zh-CN', { hour12: false })}>
             更新于 {updatedText(data.updated)}

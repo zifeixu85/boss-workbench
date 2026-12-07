@@ -1,4 +1,5 @@
 // 数据源：每个来源一行（名称、方式、最近更新、近 7 天、状态、下一次），有问题的排在最上面；点开右侧抽屉看运行记录和失败原因。
+// 一个数据源都没有时不摆一排 0：换成说明这页管什么、能导入什么、第一步怎么做（SourcesEmpty）。
 // 顶上四张卡只放表格里看不出来的：经营数据到哪天了、近 7 天跑得怎么样、导入规则（哪个平台还没有）、今早几点导完。归属：数据源与导入模块
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { Badge, RestoreButton, RunStrip, StripLegend } from './parts'
 import { fullOf, iconOf, mdOf, when } from './labels'
 import { SourceDrawer } from './SourceDrawer'
+import { SourcesEmpty } from './SourcesEmpty'
 import { useSync } from './use-sync'
 import type { Source, SourcesSummary, StripDay } from './types'
 
@@ -41,19 +43,23 @@ export default function SourcesPage() {
 
   return (
     <>
-      <PageHeader eyebrow="数据" title="数据源" desc={data ? (bad.length ? `${bad.length} 个来源要处理，其余按时到了。` : '都按时到了。') : '各平台的导出表、飞书表格、知识库、RSS、Codex 定时任务，每天几点来、来没来。'}
+      <PageHeader eyebrow="数据" title="数据源" desc={data ? (!list.length ? '平台后台导出的经营数据从这里进工作台。现在还没有接任何数据。' : bad.length ? `${bad.length} 个来源要处理，其余按时到了。` : '都按时到了。') : '各平台的导出表、飞书表格、知识库、RSS、Codex 定时任务，每天几点来、来没来。'}
         actions={<Button asChild><Link to="/imports"><FileUp />导入文件</Link></Button>} />
       <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {error ? <Failed message="数据源没读出来" onRetry={() => refetch()} /> : isLoading || !data ? <LoadingRows /> : (
           <>
-            {bad.length > 0 && <ProblemCards items={bad} onOpen={(id) => setParam('source', id)} />}
-            {sum && <SummaryCards s={sum} />}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <ViewTabs label="按状态" value={tab} onChange={(v) => setParam('status', v === 'all' ? null : v)} items={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === 'all' ? list.length : t.value === 'bad' ? bad.length : list.filter((s) => s.display === '正常').length }))} />
-              <span className="ml-auto hidden items-center gap-2 md:inline-flex"><span className="text-[12px] text-muted-foreground">近 7 天：</span><StripLegend /></span>
-            </div>
-            <SourceTable rows={rows} strips={strips} onOpen={(id) => setParam('source', id)} />
-            <SourceCards rows={rows} onOpen={(id) => setParam('source', id)} />
+            {!list.length ? <SourcesEmpty /> : (
+              <>
+                {bad.length > 0 && <ProblemCards items={bad} onOpen={(id) => setParam('source', id)} />}
+                {sum && <SummaryCards s={sum} />}
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                  <ViewTabs label="按状态" value={tab} onChange={(v) => setParam('status', v === 'all' ? null : v)} items={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === 'all' ? list.length : t.value === 'bad' ? bad.length : list.filter((s) => s.display === '正常').length }))} />
+                  <span className="ml-auto hidden items-center gap-2 md:inline-flex"><span className="text-[12px] text-muted-foreground">近 7 天：</span><StripLegend /></span>
+                </div>
+                <SourceTable rows={rows} strips={strips} onOpen={(id) => setParam('source', id)} />
+                <SourceCards rows={rows} onOpen={(id) => setParam('source', id)} />
+              </>
+            )}
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               <RulesExplained />
               <FlowExplained />
@@ -228,6 +234,7 @@ function SourceCards({ rows, onOpen }: { rows: Source[]; onOpen: (id: string) =>
   )
 }
 
+/** 数据怎么进来的五步见下面 FlowExplained：不写具体人名、平台名和钟点，各行各业的工作台都用这一份 */
 /** 提醒规则：和 server/modules/data/service.ts、preview.ts 里的判断一致 */
 function RulesExplained() {
   const items = [
@@ -252,11 +259,11 @@ function RulesExplained() {
 
 function FlowExplained() {
   const steps = [
-    ['平台后台导出', '阿杰、晓雯每天早上导出昨天的 5 张表：店铺日报、商品、流量来源、售后、推广（CSV）'],
-    ['放进导入文件夹', '工作台/导入/抖店/ 这样一个平台一个；或者直接拖到导入页'],
+    ['平台后台导出', '你或负责的同事从平台后台导出前一天的表：日报、订单、流量来源、售后、推广这类（CSV）'],
+    ['放进导入文件夹', '工作台/导入/平台名/，一个平台一个文件夹；或者直接拖到导入页'],
     ['按规则对字段', '第一次对好存成规则；表头变了就停下来，等你点头'],
     ['写进经营数据', '同一天同一渠道覆盖，不累加；每次导入能撤销'],
-    ['今日页、经营页、早报', '07:55 Codex 定时任务汇总写经营早报'],
+    ['今日页、经营页、早报', '导进来的数直接给这几页用；排了早报定时任务的，早报也按这份数写'],
   ]
   return (
     <Panel title="数据怎么进来" desc="平台导出的路线；飞书表格、RSS 由定时任务直接读">

@@ -1,12 +1,13 @@
-// 知识库目录树：文件夹可以折叠，顶上可以按名字筛选，当前打开的文件高亮
-import { useMemo, useState } from 'react'
+// 知识库目录树：文件夹可以折叠，顶上可以按名字筛选，当前打开的文件高亮。
+// 换了一篇（点目录、正文里的链接、地址栏直接打开都算）：它上面的文件夹自动展开，筛选挡住它就清掉筛选，再滚到看得见的位置
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, FileText, Folder, FolderOpen, Search, X } from 'lucide-react'
 import type { KbNode } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { ancestorsOf, countFiles, filterTree, displayName } from './kb-utils'
+import { ancestorsOf, countFiles, filterTree, displayName, hasFile, samePath, withoutKeys } from './kb-utils'
 import { useIdentity } from '@/lib/identity'
 
 type TreeProps = { tree: KbNode[]; active: string | null; onOpen: (path: string) => void }
@@ -16,13 +17,32 @@ export function KbTree({ tree, active, onOpen }: TreeProps) {
   const [query, setQuery] = useState('')
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const shown = useMemo(() => filterTree(tree, query), [tree, query])
-  const ancestors = useMemo(() => new Set(active ? ancestorsOf(active) : []), [active])
+  const ancestors = useMemo(() => new Set(active ? ancestorsOf(active.normalize('NFC')) : []), [active])
   const filtering = query.trim() !== ''
+  const nav = useRef<HTMLElement>(null)
+
+  // 换了一篇：之前手动收起过它的上级文件夹，这次重新展开；正在筛选而它不在筛选结果里，清掉筛选
+  const [seen, setSeen] = useState(active)
+  if (seen !== active) {
+    setSeen(active)
+    if (active) {
+      setToggled((t) => withoutKeys(t, ancestors))
+      if (filtering && !hasFile(shown, active)) setQuery('')
+    }
+  }
+
+  // 滚到看得见的位置：只动目录自己的滚动条，已经看得见就不动（在目录里点一篇不会跳）
+  const loaded = tree.length > 0
+  useEffect(() => {
+    if (!active || !loaded) return
+    const row = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (row) revealIn(row)
+  }, [active, loaded])
 
   const ctx: NodeCtx = {
     active,
     onOpen,
-    isOpen: (n, depth) => filtering || (toggled[n.path] ?? (depth === 0 || ancestors.has(n.path))),
+    isOpen: (n, depth) => filtering || (toggled[n.path] ?? (depth === 0 || ancestors.has(n.path.normalize('NFC')))),
     setOpen: (path, open) => setToggled((t) => ({ ...t, [path]: open })),
   }
 
@@ -35,11 +55,22 @@ export function KbTree({ tree, active, onOpen }: TreeProps) {
           <Button variant="ghost" size="icon-xs" className="absolute top-1/2 right-1.5 -translate-y-1/2" aria-label="清空筛选" onClick={() => setQuery('')}><X /></Button>
         )}
       </div>
-      <nav aria-label={`${kb}目录`} className="mt-3">
+      <nav ref={nav} aria-label={`${kb}目录`} className="mt-3">
         {shown.length ? <NodeList nodes={shown} depth={0} ctx={ctx} /> : <p className="px-2 py-4 text-[13px] text-muted-foreground">没有名字里带“{query.trim()}”的文件</p>}
       </nav>
     </div>
   )
+}
+
+/** 把一行滚进它所在的滚动容器里（放到中间偏上）；找不到会滚的容器（比如目录还没显示）就不动 */
+function revealIn(row: HTMLElement) {
+  let box = row.parentElement
+  while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement
+  if (!box) return
+  const r = row.getBoundingClientRect()
+  const b = box.getBoundingClientRect()
+  if (r.top >= b.top + 8 && r.bottom <= b.bottom - 8) return
+  box.scrollTo({ top: box.scrollTop + (r.top - b.top) - b.height / 3 })
 }
 
 type NodeCtx = {
@@ -82,7 +113,7 @@ function DirNode({ n, depth, ctx }: { n: KbNode; depth: number; ctx: NodeCtx }) 
 }
 
 function FileNode({ n, ctx }: { n: KbNode; ctx: NodeCtx }) {
-  const active = ctx.active === n.path
+  const active = samePath(ctx.active, n.path)
   return (
     <button
       type="button"
