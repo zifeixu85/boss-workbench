@@ -40,7 +40,9 @@ const isFollowers = (f: string) => /粉丝/.test(f)
 export function notesFile(): { rel: string; name: string; data_date: string | null; imported_at: string | null } | null {
   const dir = get<{ d: string | null }>('SELECT inbox_dir AS d FROM data_sources WHERE id = :s', { s: NOTES_SOURCE })?.d
   if (!dir || !existsSync(join(ROOT, dir)) || !canReadKbPath(join(ROOT, dir))) return null
-  const files = readdirSync(join(ROOT, dir)).filter((f) => /\.(csv|txt|tsv)$/i.test(f) && !isFollowers(f) && canReadKbPath(join(ROOT, dir, f)) && statSync(join(ROOT, dir, f)).isFile()).sort()
+  // 最新一份 = 最后放进来的（小红书 › 导入数据 可能补拖更早日期的表，不能按文件名排）
+  const files = readdirSync(join(ROOT, dir)).filter((f) => /\.(csv|txt|tsv)$/i.test(f) && !isFollowers(f) && canReadKbPath(join(ROOT, dir, f)) && statSync(join(ROOT, dir, f)).isFile())
+    .map((f) => ({ f, t: statSync(join(ROOT, dir, f)).mtimeMs })).sort((a, b) => a.t - b.t || a.f.localeCompare(b.f)).map((x) => x.f)
   const name = files.at(-1)
   if (!name) return null
   const rel = relative(ROOT, join(ROOT, dir, name))
@@ -154,7 +156,7 @@ export function reimportNotes(actor: string) {
   const at = stamp()
   const rule = listRules().find((r) => r.source_id === NOTES_SOURCE && r.target === TARGET)
   const noteCount = new Set(statRows.map((r) => r.key.split('|')[0])).size
-  const message = `按新对照重新导入了 ${md(dataDate)} 的笔记数据：${noteCount} 篇（${statRows.length} 行，投流的单独一行）${fresh.length ? `；「${fresh[0]}」第一次有数` : ''}${lastFans ? `；粉丝数补到 ${md(dataDate)}（${lastFans.followers.toLocaleString('zh-CN')}）` : ''}${problems.length ? `；${problems.length} 行没导` : ''}`
+  const message = `导入了 ${md(dataDate)} 的笔记数据：${noteCount} 篇（${statRows.length} 行，投流的单独一行）${fresh.length ? `；「${fresh[0]}」第一次有数` : ''}${lastFans ? `；粉丝数补到 ${md(dataDate)}（${lastFans.followers.toLocaleString('zh-CN')}）` : ''}${problems.length ? `；${problems.length} 行没导（${problems[0].原因}${problems.length > 1 ? ' 等' : ''}）` : ''}`
   return tx(() => {
     const batchId = writeRows({
       origin: '自己的', source_id: NOTES_SOURCE, rule_id: rule?.id ?? null, channel_id: null, label: `小红书笔记数据 ${md(dataDate)} · ${noteCount} 篇`,

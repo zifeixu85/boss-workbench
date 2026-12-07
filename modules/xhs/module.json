@@ -1,7 +1,7 @@
 {
   "id": "xhs",
   "name": "小红书内容中心",
-  "version": "1.8.7",
+  "version": "1.8.8",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
@@ -16,7 +16,8 @@
         { "to": "/content/pieces", "label": "内容", "icon": "LayoutGrid" },
         { "to": "/content/studio", "label": "创作", "icon": "PenLine" },
         { "to": "/content/data", "label": "数据", "icon": "ChartLine" },
-        { "to": "/content/review", "label": "复盘", "icon": "NotebookText" }
+        { "to": "/content/review", "label": "复盘", "icon": "NotebookText" },
+        { "to": "/content/import", "label": "导入数据", "icon": "FileUp" }
       ]
     }
   ],
@@ -27,6 +28,7 @@
     { "path": "content/studio/:id", "file": "src/features/xhs/StudioPage.tsx" },
     { "path": "content/data", "file": "src/features/xhs/DataPage.tsx" },
     { "path": "content/review", "file": "src/features/xhs/ReviewPage.tsx" },
+    { "path": "content/import", "file": "src/features/xhs/ImportPage.tsx" },
     { "path": "content/schedule", "file": "src/features/xhs/OldSchedule.tsx" },
     { "path": "content/notes", "file": "src/features/xhs/OldNotes.tsx" }
   ],

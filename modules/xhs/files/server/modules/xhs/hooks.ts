@@ -4,10 +4,6 @@ import type { ModuleHooks } from '../../module-types.ts'
 import { todayPlan } from './service.ts'
 import { notesTarget } from './notes-import.ts'
 import { xhsSeed } from './seed/content.ts'
-import { isOn } from '../../services/modules.ts'
-
-/** 没开经营时“数据”不占一级菜单（2026-12-08）：笔记数据从小红书底下进，指到数据源里那一条和它的导入；开着经营就在“经营 › 数据”里，不重复列 */
-const IMPORT_NAV = { key: 'xhs-import', to: '/sources?source=src_xhs_notes', label: '笔记数据导入', icon: 'FileUp', section: '内容' }
 
 export const xhsHooks: ModuleHooks = {
   home: { xhs: (day) => todayPlan(day) },
@@ -23,7 +19,6 @@ export const xhsHooks: ModuleHooks = {
       brief: post ? `小红书 ${post.time ?? '今天'} 发《${post.title}》` : null,
     }
   },
-  nav: () => (isOn('biz') ? [] : [IMPORT_NAV]),
   importTargets: [notesTarget],
   seed: xhsSeed,
 }

@@ -8,6 +8,7 @@ import * as stats from './stats.ts'
 import * as reviews from './reviews.ts'
 import * as topics from './topics.ts'
 import * as center from './center.ts'
+import * as notesUpload from './notes-upload.ts'
 import { checkRules } from './checks.ts'
 import { codexStatus } from './codex.ts'
 import { identity } from '../../services/identity.ts'
@@ -59,6 +60,10 @@ contentRoutes.post('/materials/dismiss', async (c) => {
   if (typeof path !== 'string' || !path.trim() || path.length > 500) throw new BadRequest('path 要是知识库里的文件路径')
   return c.json(ok(center.dismissMaterial(path.trim())))
 })
+// 小红书 › 导入数据：拖专业号导出的笔记数据表；导入、对字段、撤销用数据源模块的 /api/data/…
+contentRoutes.get('/notes-import', (c) => c.json(ok(notesUpload.importView())))
+contentRoutes.post('/notes-import/upload', async (c) => c.json(ok(notesUpload.uploadNotes(await body(c)))))
+contentRoutes.post('/notes-import/ignore-unmatched', (c) => c.json(ok(notesUpload.ignoreUnmatched())))
 contentRoutes.get('/skills', (c) => c.json(ok(center.skillChoices())))
 // 老板在创作页勾“写法”：只改这个账号档案开头的“写法技能”一项（改前备份、留痕）
 contentRoutes.put('/accounts/:name/skills', async (c) => {
