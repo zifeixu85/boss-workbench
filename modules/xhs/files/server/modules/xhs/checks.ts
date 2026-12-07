@@ -1,7 +1,9 @@
 import { readKbTextFile as readFileSync, canReadKbPath } from '../../services/kb.ts'
 // 发布前检查的词表（本地规则，不用 AI）。归属：小红书内容模块。
 // 查的词从知识库和工作台现拿（文件改了自动重读）：
-//   ① 03-生意/品牌与口吻.md 的“不能说的话”表（功效、极限词、贬低别家…）
+//   ① 和写稿同一套找法（materials.ts：先“创作资料”表里用途是“不能碰的”“风格与口吻”的，没有表再按兜底规则，老库是 03-生意/品牌与口吻.md）：
+//      “不能说的话”表（功效、极限词、贬低别家…）算红线；“不用“赋能、抓手”/ 不用：a、b”这样的句子，不能碰的算红线、风格与口吻算提醒；
+//      账号档案“不碰”里引号括起来的词只查这个账号的稿子（提醒）
 //   ② 工作台登记的所有客户（不分分组）的名字，和知识库客户档案开头写的别名（“不提客户的名字”）；名单是空的就标“没核验”，不说能发
 //   ④ 账号文件开头“内部用词”配的词（如“AI”“知识库”），只查这个账号的稿子；没配不拦
 //   ③ 03-生意/产品与服务/零售商品清单.md 里“待上线 / 上线前保密”的新品名字和上线日（找不到再看 06-项目）
@@ -13,6 +15,7 @@ import { today } from '../../services/common.ts'
 import { runChecks, CLIENT_CATEGORY, INTERNAL_CATEGORY, type CheckRule, type CheckSource, type CheckResult } from '../../../shared/xhs-check.ts'
 import { splitFrontmatter } from '../../../shared/frontmatter.ts'
 import { listAccounts } from './accounts.ts'
+import { creationMaterials } from './materials.ts'
 import type { Draft } from './draft.ts'
 import { identity } from '../../services/identity.ts'
 import { storeClosure } from '../crm/closure.ts'
@@ -25,9 +28,58 @@ let cache: { key: string; rules: CheckRule[]; sources: CheckSource[] } | null = 
 const mtime = (rel: string) => { try { return statSync(join(ROOT, rel)).mtimeMs } catch { return 0 } }
 const read = (rel: string) => { try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return '' } }
 
+type VoiceFile = { path: string; use: string }
+/** 查哪几份：写稿读的“不能碰的”“风格与口吻”（账号档案另算）；都没有就看老位置 */
+function voiceFiles(): VoiceFile[] {
+  let out: VoiceFile[] = []
+  try {
+    out = creationMaterials(null).groups.filter((g) => g.use === '不能碰的' || g.use === '风格与口吻')
+      .flatMap((g) => g.files.filter((f) => f.source !== '账号档案').map((f) => ({ path: f.path, use: g.use })))
+  } catch { /* 读不出来就走老位置 */ }
+  return out.length ? out : [{ path: VOICE, use: '风格与口吻' }]
+}
+
+const BAN = /(?:不用|不说|别用|别说|不要用|不要说|禁用)/
+/** 文里“不用“赋能、抓手、闭环””“不用：a、b、c”这样的句子里列出来的词（太长的不算词） */
+export function banWords(text: string): string[] {
+  const out: string[] = []
+  for (const line of text.split(/\r?\n/)) {
+    if (!BAN.test(line) || /^\s*\|/.test(line)) continue
+    const quoted = [...line.matchAll(/[“"「]([^”"」]+)[”"」]/g)].map((m) => m[1])
+    const listed = quoted.length ? [] : [line.split(new RegExp(`${BAN.source}[：:]`))[1] ?? '']
+    for (const seg of [...quoted, ...listed]) {
+      for (const w of seg.split(/[、，,；;/]/)) {
+        const t = w.trim().replace(/[。.！!]+$/, '').replace(/这类词?$|之类$|等$/, '').trim()
+        if (t && t.length <= 8 && !out.includes(t)) out.push(t)
+      }
+    }
+  }
+  return out
+}
+
+/** 一份文件里的词：“不能说的话”表 + “不用……”句子 */
+function voiceRules(f: VoiceFile): CheckRule[] {
+  const text = read(f.path)
+  const table = tableRules(text)
+  const seen = new Set(table.map((r) => r.word))
+  const level = f.use === '不能碰的' ? 'block' as const : 'warn' as const
+  const category = f.use === '不能碰的' ? '不能说的话' : '口吻'
+  const words = banWords(text).filter((w) => !seen.has(w) && w !== '最' && w !== '第一')
+  return [...table, ...words.map((word) => ({ word, category, level, suggest: `${kbBase(f.path)}里写了不用这个词，换成大白话` }))]
+}
+const kbBase = (p: string) => p.split('/').pop()!.replace(/\.md$/, '')
+
+/** 账号档案“不碰”里引号括起来的词（“赋能、抓手、闭环”这类词）：只查这个账号的稿子 */
+function accountRules(): CheckRule[] {
+  try {
+    return listAccounts().flatMap((a) => banWords(`不用${a.avoid.join('、')}`)
+      .map((word) => ({ word, category: '账号不碰', level: 'warn' as const, account: a.name, suggest: `账号“${a.name}”的档案里写了不碰` })))
+  } catch { return [] }
+}
+
 /** “不能说的话”表：| 类别 | 不说 | 换成 |；客户名字、新品名字两行的词从工作台和商品清单现取 */
-function voiceRules(): CheckRule[] {
-  const sec = read(VOICE).split(/^##\s+不能说的话/m)[1]?.split(/^##\s/m)[0] ?? ''
+function tableRules(text: string): CheckRule[] {
+  const sec = text.split(/^##\s+不能说的话/m)[1]?.split(/^##\s/m)[0] ?? ''
   const out: CheckRule[] = []
   for (const line of sec.split('\n')) {
     const c = line.split('|').map((s) => s.trim())
@@ -118,14 +170,21 @@ function storeClosed() {
 export function checkRules() {
   const clients = all<{ n: number; t: string | null }>('SELECT COUNT(*) AS n, MAX(updated_at) AS t FROM clients')[0]
   const internal = internalRules()
-  const key = [VOICE, PRODUCTS, PROJECT].map(p => `${mtime(p)}:${canReadKbPath(join(ROOT, p))}`).join('|') + `|${clients?.n}:${clients?.t}|${JSON.stringify(internal.map((r) => [r.account, r.word]))}`
+  const files = voiceFiles()
+  const acc = accountRules()
+  const key = [...files.map((f) => f.path), PRODUCTS, PROJECT].map(p => `${p}:${mtime(p)}:${canReadKbPath(join(ROOT, p))}`).join('|') + `|${clients?.n}:${clients?.t}|${JSON.stringify([...internal, ...acc].map((r) => [r.account, r.word]))}`
   if (cache?.key === key) return { rules: cache.rules, sources: cache.sources, today: today(), store_closed: storeClosed() }
-  const v = voiceRules(), c = clientRules(), l = launchRules(), n = internal
+  const per = files.map((f) => ({ f, rules: voiceRules(f) }))
+  const seen = new Set<string>()
+  const v = per.flatMap((x) => x.rules).filter((r) => !seen.has(r.word) && !!seen.add(r.word))
+  const c = clientRules(), l = launchRules(), n = internal
   const launch = l.find((r) => r.category === '新品名字' && r.level === 'block')
+  const a = acc.filter((r) => !seen.has(r.word)) // 和说话方式里重复的不再算
   cache = {
-    key, rules: [...v, ...c, ...l, ...n],
+    key, rules: [...v, ...c, ...l, ...n, ...a],
     sources: [
-      { label: '品牌与口吻', path: VOICE, count: v.length, note: `${v.length} 个词` },
+      ...per.filter((x) => x.rules.length || x.f.path === VOICE).map((x) => ({ label: x.f.path === VOICE ? '品牌与口吻' : kbBase(x.f.path), path: x.f.path, count: x.rules.length, note: `${x.rules.length} 个词` })),
+      ...(a.length ? [{ label: '账号档案的不碰', count: a.length, note: [...new Set(a.map((r) => r.word))].join('、') }] : []),
       { label: '客户名单', count: c.filter((r) => r.level === 'block').length, note: c.length ? `登记的客户和别名 ${c.filter((r) => r.level === 'block').length} 个` : '还没有登记客户，客户名字这一项没核验' },
       ...(n.length ? [{ label: '账号的内部用词', count: n.length, note: [...new Set(n.map((r) => r.word))].join('、') }] : []),
       { label: '零售商品清单', path: PRODUCTS, count: l.length, note: launch ? `待上线：${launch.word}${launch.until ? `，${Number(launch.until.slice(5, 7))}/${Number(launch.until.slice(8, 10))} 上线` : ''}` : '没有待上线的' },

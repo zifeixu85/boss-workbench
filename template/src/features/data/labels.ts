@@ -60,3 +60,7 @@ export const rulePath = (p?: string | null) => (p ? p.replace(/\.json$/, '') : '
 
 /** 谁导的：网页上点的写“你” */
 export const actorText = (a?: string | null) => (a === '网页' ? '你' : a ?? '')
+
+/** 这几种来源不进经营数据的表（2026-12-08，挪到“设置 › 资料来源”）：管的是日程、会议纪要、知识库，不是店里的数 */
+export const MATERIAL_KINDS = ['飞书日历与妙记', '知识库文件夹']
+export const isMaterialSource = (s: { kind: string }) => MATERIAL_KINDS.includes(s.kind)

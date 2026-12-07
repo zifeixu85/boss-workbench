@@ -13,6 +13,8 @@ import { ReminderSettings } from './ReminderSettings'
 import { ModuleSettings } from './ModuleSettings'
 import { CalendarSettings } from './CalendarSettings'
 
+import { MaterialSources } from '@/features/data/MaterialSources'
+
 export default function SettingsPage() {
   const { data, error } = useApi<Settings>('/settings')
   return (
@@ -49,6 +51,9 @@ export default function SettingsPage() {
         <Panel title="日历来源" desc="把你自己日历里的安排只读地同步进“今日”和“日程”页：Mac 日历、飞书日历或订阅链接">
           {data ? <CalendarSettings /> : <Skeleton className="h-48" />}
         </Panel>
+        <section id="material-sources" className="scroll-mt-20"><Panel title="资料来源" desc="飞书日历与妙记、知识库文件夹：管的是日程、会议纪要和知识库，不是经营数据。点进去看同步记录、手动同步">
+          <MaterialSources />
+        </Panel></section>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
           <Panel title="数据在哪里" desc="都是普通文件，放在你自己的电脑上">
             <DataLocations />

@@ -3,12 +3,14 @@ import { readKbTextFile as readFileSync, canReadKbPath } from '../../services/kb
 // 内容中心的“今天”页和创作页要的汇总：今天发哪篇、本周排期、今日选题、数据提醒、开写的起点、AI 手上有什么。归属：小红书内容模块。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { all, get, nowIso, ROOT } from '../../db.ts'
+import { all, get, run, nowIso, ROOT } from '../../db.ts'
 import { today, addDays, isoWeek } from '../../services/common.ts'
 import { listPieces, pieceDetail } from './pieces.ts'
 import { reminders, statsThrough, noteRows } from './stats.ts'
 import { jobs } from './topics.ts'
-import { creationMaterials } from './materials.ts'
+import { creationMaterials, unregistered, staleEdits } from './materials.ts'
+import { moduleHooks } from '../../module-hooks.ts'
+import { moduleSetting } from '../../services/identity.ts'
 import { listAccounts } from './accounts.ts'
 import { selectedSkills, writingSkills, skillRoots, skillView, legacySkill, LEGACY_SKILL } from './skills.ts'
 
@@ -103,12 +105,37 @@ export function aiKit(account: string | null = null) {
     accounts: listAccounts().map((a) => a.name),
     registered: m.registered,
     groups: m.groups,
+    candidates: unregistered(m, dismissedMaterials()),
+    stale: staleEdits(m),
+    helper: contentHelper(),
     skills: skills.map(skillView),
     legacy_skill: skills.length === 1 && m.account?.skills == null && legacySkill() ? LEGACY_SKILL : null,
     say_add: '把这份登记成我小红书的写法',
     data_note: `近 60 天 ${noteRows().length} 篇笔记的数据（截至 ${statsThrough() ?? '—'}，工作台算好附在提示词里）`,
     last_review: lastReview ? `${Number(lastReview.date_from.slice(5, 7))}/${Number(lastReview.date_from.slice(8, 10))}—${Number(lastReview.date_to.slice(5, 7))}/${Number(lastReview.date_to.slice(8, 10))} 的复盘（${lastReview.written_by}写）` : null,
   }
+}
+
+/** “还没有”“发现没登记的”这些话对谁说：装了个人助理、有职责是内容的助理就对它说；没有就对 Codex 说（由老板知识库登记） */
+function contentHelper(): { name: string } | null {
+  for (const h of moduleHooks()) {
+    try {
+      const p = (h.hooks.assistantPersonas?.() ?? []).find((x) => /内容/.test(x.duty ?? ''))
+      if (p) return { name: p.name }
+    } catch { /* 这个模块读不出来就当没有 */ }
+  }
+  return null
+}
+
+// 老板在“发现没登记的”里点过“不用”的文件：记在设置里，不再提示（只是不提示，不改登记表）
+const DISMISSED = 'xhs_material_dismissed'
+export function dismissedMaterials(): string[] {
+  try { const v = JSON.parse(moduleSetting(DISMISSED) || '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [] } catch { return [] }
+}
+export function dismissMaterial(path: string): { dismissed: string[] } {
+  const next = [...new Set([...dismissedMaterials(), path])].slice(-500)
+  run('INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = :value', { key: DISMISSED, value: JSON.stringify(next) })
+  return { dismissed: next }
 }
 
 /** 创作页“写法”：本机能发现的、和小红书 / 内容创作有关的 Skill（只列名称和说明） */

@@ -53,6 +53,12 @@ contentRoutes.get('/kit', (c) => {
   const account = piece ? pieces.pieceRow(piece).account ?? null : c.req.query('account') || null
   return c.json(ok(center.aiKit(account)))
 })
+// “发现没登记的”里点“不用”：只记下不再提示，不改登记表
+contentRoutes.post('/materials/dismiss', async (c) => {
+  const path = (await body(c)).path
+  if (typeof path !== 'string' || !path.trim() || path.length > 500) throw new BadRequest('path 要是知识库里的文件路径')
+  return c.json(ok(center.dismissMaterial(path.trim())))
+})
 contentRoutes.get('/skills', (c) => c.json(ok(center.skillChoices())))
 // 老板在创作页勾“写法”：只改这个账号档案开头的“写法技能”一项（改前备份、留痕）
 contentRoutes.put('/accounts/:name/skills', async (c) => {

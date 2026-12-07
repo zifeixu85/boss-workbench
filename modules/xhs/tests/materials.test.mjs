@@ -147,3 +147,71 @@ test('老结构的库（03-生意/品牌与口吻.md 那套）：旧位置照旧
     for (const f of ['03-生意/品牌与口吻.md', '11-内容与作品/小红书账号定位.md', '05-方法与判断/小红书内容/场景开头.md', '03-生意/产品与服务/零售商品清单.md']) assert.ok(prompt.includes(f), f)
   `)
 })
+
+// 两种提示（2026-12-08）：有登记表时，兜底规则认得出、表里没有的文件提示出来（点“不用”的不再提示，登记表不动）；
+// 账号档案 / 说话方式“更新”之后改稿记录又积了够多条，提示更新写法；读不到日期不提示。
+const HINT_KB = (KB, HOME) => {
+  NEW_KB(KB, HOME)
+  put(KB, '知识库档案.md', '## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 02-关于我 |\n| 小红书账号 | 02-关于我/小红书账号 |\n| 小红书稿件 | 13-作品 |\n| 原件 | 99-原始材料 |\n\n## 创作资料\n| 用途 | 文件或文件夹 | 用于 | 确认 |\n|---|---|---|---|\n| 风格与口吻 | 02-关于我/说话方式.md | 小红书 | 已确认 |\n| 写法 | 05-方法与判断/内容改稿记录.md | 小红书 | 已确认 |\n\n## 目录对应\n| 层 | 实际位置 | 说明 |\n|---|---|---|\n| 不读 | 02-关于我/不给看 | 测试 |\n')
+  put(KB, '02-关于我/说话方式.md', fm({ 类型: '说话方式', 更新: '2026-12-01' }, '说话方式\n\n- 不用“赋能、抓手、闭环”这类词。\n- 句子短。'))
+  put(KB, '02-关于我/边界.md', fm({ 类型: '边界' }, '边界\n\n- 不说：包过、保证见效。'))
+  const edits = ['2026-11-20', '2026-11-28', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'].map((d, i) => `## 改稿 ${i + 1}｜${d}｜开头太虚\n\n改成先说结果。\n`).join('\n')
+  put(KB, '05-方法与判断/内容改稿记录.md', `${fm({ 类型: '判断样本', 工作: '写内容' }, '内容改稿记录')}\n${edits}`)
+}
+
+test('有登记表：发现没登记的候选文件（点“不用”不再提示，登记表不动）；改稿记录积了 5 条以上提示更新写法', { skip }, () => {
+  withApp('wb-xhs-mat-hint-', HINT_KB, `
+    import assert from 'node:assert/strict'
+    import { readFileSync } from 'node:fs'
+    import { join } from 'node:path'
+    import { xhsRoutes } from './server/modules/xhs/routes.ts'
+    import { ROOT } from './server/db.ts'
+    const req = async (path, method = 'GET', body) => { const r = await xhsRoutes.request(path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, body: await r.json() } }
+    const before = readFileSync(join(ROOT, '知识库档案.md'), 'utf8')
+    let kit = (await req('/kit')).body.data
+    assert.equal(kit.registered, true)
+    assert.deepEqual(kit.candidates.map((c) => c.path).sort(), ['02-关于我/边界.md', '13-作品/2026-12-03 剪口播.md'], '登记过的、不读的、别的平台的都不算候选')
+    assert.equal(kit.candidates.find((c) => c.path === '02-关于我/边界.md').use, '不能碰的')
+    assert.deepEqual(kit.stale, { count: 5, since: '2026-12-01', records: ['05-方法与判断/内容改稿记录.md'] })
+    assert.equal(kit.helper, null, '没装个人助理：对 Codex 说')
+    assert.equal((await req('/materials/dismiss', 'POST', { path: '' })).status, 400)
+    assert.equal((await req('/materials/dismiss', 'POST', { path: '02-关于我/边界.md' })).status, 200)
+    kit = (await req('/kit')).body.data
+    assert.deepEqual(kit.candidates.map((c) => c.path), ['13-作品/2026-12-03 剪口播.md'])
+    assert.equal(readFileSync(join(ROOT, '知识库档案.md'), 'utf8'), before, '工作台不写登记表')
+  `)
+})
+
+test('改稿记录读不到“更新”日期就不提示，不猜；没有登记表时不提示候选', { skip }, () => {
+  withApp('wb-xhs-mat-nostale-', (KB, HOME) => { HINT_KB(KB, HOME); put(KB, '02-关于我/说话方式.md', fm({ 类型: '说话方式' })); put(KB, '知识库档案.md', '## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 小红书账号 | 02-关于我/小红书账号 |\n') }, `
+    import assert from 'node:assert/strict'
+    import { xhsRoutes } from './server/modules/xhs/routes.ts'
+    const kit = (await (await xhsRoutes.request('/kit')).json()).data
+    assert.equal(kit.registered, false)
+    assert.deepEqual(kit.candidates, [])
+    assert.equal(kit.stale, null)
+  `)
+})
+
+test('发布前检查用写稿同一套找法：新结构的库读得到说话方式、边界里“不用……”的词和账号档案“不碰”的引号词', { skip }, () => {
+  withApp('wb-xhs-mat-check-', (KB, HOME) => {
+    HINT_KB(KB, HOME)
+    put(KB, '知识库档案.md', '## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 小红书账号 | 02-关于我/小红书账号 |\n| 原件 | 99-原始材料 |\n')
+    put(KB, '02-关于我/小红书账号/哆啦聊 AI 落地.md', fm({ 类型: '账号', 平台: '小红书', 名称: '哆啦聊 AI 落地', 不碰: '真实客户名、编造的实测数据；“全攻略、看这一篇就够了”这类词', 状态: '在用' }))
+  }, `
+    import assert from 'node:assert/strict'
+    import { checkRules, banWords } from './server/modules/xhs/checks.ts'
+    import { editDates } from './server/modules/xhs/materials.ts'
+    assert.deepEqual(editDates('## 改稿 1｜2026-12-05｜开头\\n## 2026-12-06 标题\\n## 已确认的写法（哆啦 2026-12-09 语音里确认）\\n### 改稿 2 | 2026-12-07 | x'), ['2026-12-05', '2026-12-06', '2026-12-07'])
+    assert.deepEqual(banWords('- 不用“赋能、抓手、闭环”，也不用“浪潮”。\\n2. 不用：全力以赴、打造。\\n- 不用太长。'), ['赋能', '抓手', '闭环', '浪潮', '全力以赴', '打造'])
+    const { rules, sources } = checkRules()
+    const by = Object.fromEntries(rules.map((r) => [r.word, r]))
+    assert.equal(by['赋能'].level, 'warn', '风格与口吻里的词算提醒')
+    assert.equal(by['包过'].level, 'block', '不能碰的里的词算红线')
+    assert.equal(by['保证见效'].level, 'block')
+    assert.equal(by['全攻略'].account, '哆啦聊 AI 落地', '账号不碰只查这个账号')
+    assert.ok(!by['真实客户名'], '没加引号的不当词')
+    assert.ok(sources.some((s) => s.path === '02-关于我/说话方式.md'), JSON.stringify(sources))
+    assert.ok(sources.some((s) => s.path === '02-关于我/边界.md'))
+  `)
+})

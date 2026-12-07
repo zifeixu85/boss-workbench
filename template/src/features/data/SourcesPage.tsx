@@ -1,4 +1,5 @@
 // 数据源：每个来源一行（名称、方式、最近更新、近 7 天、状态、下一次），有问题的排在最上面；点开右侧抽屉看运行记录和失败原因。
+// 飞书日历与妙记、知识库文件夹不在这张表里，在“设置 › 资料来源”（2026-12-08）。
 // 一个数据源都没有时不摆一排 0：换成说明这页管什么、能导入什么、第一步怎么做（SourcesEmpty）。
 // 顶上四张卡只放表格里看不出来的：经营数据到哪天了、近 7 天跑得怎么样、导入规则（哪个平台还没有）、今早几点导完。归属：数据源与导入模块
 import { useMemo } from 'react'
@@ -16,7 +17,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { addDays, todayStr } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Badge, RestoreButton, RunStrip, StripLegend } from './parts'
-import { fullOf, iconOf, mdOf, when } from './labels'
+import { fullOf, iconOf, isMaterialSource, mdOf, when } from './labels'
 import { SourceDrawer } from './SourceDrawer'
 import { SourcesEmpty } from './SourcesEmpty'
 import { useSync } from './use-sync'
@@ -37,13 +38,14 @@ export default function SourcesPage() {
   const tab = (TABS.find((t) => t.value === sp.get('status'))?.value ?? 'all') as Tab
   const open = sp.get('source')
   const setParam = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n }, { replace: k === 'status' })
-  const list = useMemo(() => (data ?? []).slice().sort((a, b) => RANK[a.display] - RANK[b.display] || a.sort - b.sort), [data])
+  // 飞书日历与妙记、知识库文件夹不是经营数据，挪到“设置 › 资料来源”（旧地址 ?source=… 照样开抽屉）
+  const list = useMemo(() => (data ?? []).filter((s) => !isMaterialSource(s)).sort((a, b) => RANK[a.display] - RANK[b.display] || a.sort - b.sort), [data])
   const bad = list.filter(isBad)
   const rows = list.filter((s) => tab === 'all' || (tab === 'bad' ? isBad(s) : s.display === '正常'))
 
   return (
     <>
-      <PageHeader eyebrow="数据" title="数据源" desc={data ? (!list.length ? '平台后台导出的经营数据从这里进工作台。现在还没有接任何数据。' : bad.length ? `${bad.length} 个来源要处理，其余按时到了。` : '都按时到了。') : '各平台的导出表、飞书表格、知识库、RSS、Codex 定时任务，每天几点来、来没来。'}
+      <PageHeader eyebrow="数据" title="数据源" desc={data ? (!list.length ? '平台后台导出的经营数据从这里进工作台。现在还没有接任何数据。' : bad.length ? `${bad.length} 个来源要处理，其余按时到了。` : '都按时到了。') : '各平台的导出表、飞书表格、RSS、Codex 定时任务，每天几点来、来没来。'}
         actions={<Button asChild><Link to="/imports"><FileUp />导入文件</Link></Button>} />
       <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {error ? <Failed message="数据源没读出来" onRetry={() => refetch()} /> : isLoading || !data ? <LoadingRows /> : (

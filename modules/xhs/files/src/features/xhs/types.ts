@@ -95,6 +95,12 @@ export type Kit = {
   account: { name: string; path: string; skills: string[] | null } | null; accounts: string[]; registered: boolean
   groups: { use: string; note: string; say: string; files: KitFile[] }[]
   skills: SkillView[]; legacy_skill: string | null; say_add: string; data_note: string; last_review: string | null
+  /** 有登记表时，兜底规则认得出、表里没有的文件 */
+  candidates: { use: string; path: string }[]
+  /** 账号档案 / 说话方式更新之后，改稿记录里又积了几条（够数才有） */
+  stale: { count: number; since: string; records: string[] } | null
+  /** 有内容助理就对它说，没有就对 Codex 说 */
+  helper: { name: string } | null
 }
 export type Starts = {
   recent: (Piece & { last_at: string; writer: string })[]; topics: Piece[]
