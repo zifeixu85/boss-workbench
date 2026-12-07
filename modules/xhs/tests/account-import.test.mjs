@@ -146,3 +146,50 @@ test('拖四张里的几张：一批导进去；再拖近 7 日的重叠日子�
     assert.ok(r3.view.mappings.some((m) => m.source_field === '笔记标题' && m.status === '已确认'))
   `)
 })
+
+test('内容分析的笔记列表明细表：第一行说明跳过、列全对上不用点、没有的笔记按表建上、撤销一起删掉', { skip }, () => {
+  withApp('wb-xhs-notelist-', MAKE_XLSX + `
+    import assert from 'node:assert/strict'
+    import { loadHooks } from './server/module-hooks.ts'
+    await loadHooks()
+    const { get, all, run } = await import('./server/db.ts')
+    const { xhsRoutes } = await import('./server/modules/xhs/routes.ts')
+    const { pubOf } = await import('./server/modules/xhs/notes-import.ts')
+    const data = await import('./server/modules/data/service.ts')
+    const { undoBatch } = await import('./server/modules/data/batches.ts')
+    const req = async (path, body) => { const r = await xhsRoutes.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, body: await r.json() } }
+    assert.equal(pubOf('2026年11月12日20时39分41秒'), '2026-11-12T20:39')
+    assert.equal(pubOf('2026-11-07 00:05:07'), '2026-11-07T00:05'); assert.equal(pubOf('2026/1/5 9:03'), '2026-01-05T09:03'); assert.equal(pubOf('不记得'), null)
+
+    run("DELETE FROM import_runs WHERE source_id = 'src_xhs_notes'"); run("DELETE FROM field_mappings WHERE source_id = 'src_xhs_notes'")
+    run("DELETE FROM import_rules WHERE source_id = 'src_xhs_notes'"); run("DELETE FROM data_sources WHERE id = 'src_xhs_notes'")
+    run("INSERT OR IGNORE INTO xhs_notes (id, title, kind, published_at) VALUES ('xn_old', '哆啦：早就有的一篇', '图文', '2026-11-01T10:00')")
+    const before = all('SELECT id FROM xhs_notes').length
+    const tip = '最多导出排序后前1000条笔记'
+    const head = ['笔记标题', '首次发布时间', '体裁', '曝光', '观看量', '封面点击率', '点赞', '评论', '收藏', '涨粉', '分享', '人均观看时长', '弹幕']
+    const nb = xlsx([['Sheet1', [head.map(() => tip), head,
+      ['哆啦：早就有的一篇', '2026年11月01日10时00分00秒', '图文', '204.0', '4.0', '0.02', '1.0', '0.0', '2.0', '0.0', '0.0', '13.0', '0.0'],
+      ['哆啦：新视频', '2026年11月07日00时05分07秒', '视频', '903.0', '75.0', '0.065', '2.0', '8.0', '1.0', '4.0', '2.0', '10.0', '0.0'],
+      ['哆啦：新图文', '2026年11月04日15时35分18秒', '图文', '321.0', '34.0', '0.053', '0.0', '1.0', '1.0', '0.0', '0.0', '15.0', '0.0']]]])
+    const up = await req('/notes-import/files', { files: [{ file_name: '笔记列表明细表 (2).xlsx', base64: nb }], date: '2026-12-08' })
+    assert.equal(up.status, 200, JSON.stringify(up.body))
+    const v = up.body.data.view
+    assert.equal(up.body.data.notes.rows, 3, '说明那行不算')
+    assert.deepEqual(v.mappings.map((m) => m.source_field), head)
+    assert.deepEqual(v.mappings.filter((m) => m.status === '忽略').map((m) => m.source_field), ['封面点击率', '人均观看时长', '弹幕'])
+    assert.ok(v.state.can_import, '列都认得，不用一列列点')
+
+    const r = data.runTarget('src_xhs_notes', '网页')
+    assert.equal(r.notes, 3); assert.equal(r.problems.length, 0)
+    assert.match(r.message, /其中 2 篇工作台里原来没有，按表建上了/)
+    assert.equal(all('SELECT id FROM xhs_notes').length, before + 2)
+    const nv = get("SELECT n.kind, n.published_at, s.impressions, s.reads, s.comments, s.new_followers FROM xhs_notes n JOIN xhs_note_stats s ON s.note_id = n.id WHERE n.title = '哆啦：新视频'")
+    assert.deepEqual({ ...nv }, { kind: '视频', published_at: '2026-11-07T00:05', impressions: 903, reads: 75, comments: 8, new_followers: 4 })
+    assert.equal(get("SELECT impressions FROM xhs_note_stats WHERE note_id = 'xn_old'").impressions, 204, '已有的按标题对上，不再建')
+
+    undoBatch(r.batch_id, '网页')
+    assert.equal(all('SELECT id FROM xhs_notes').length, before, '建上的笔记一起删掉')
+    assert.ok(get("SELECT id FROM xhs_notes WHERE id = 'xn_old'"), '原来就有的不动')
+    assert.equal(get("SELECT impressions FROM xhs_note_stats WHERE note_id = 'xn_old'"), undefined)
+  `)
+})

@@ -38,7 +38,7 @@ export function AccountPanel({ days }: { days: string }) {
     return (
       <Panel title="账号整体">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <p className="min-w-0 flex-1">还没导过账号每天的数。小红书创作服务平台“数据中心 › 账号概览”里，观看、互动、涨粉、发布四类各导出一份 Excel（近 7 日或近 30 日），拖进“导入数据”就有。</p>
+          <p className="min-w-0 flex-1">还没导过账号每天的数。小红书创作服务平台“数据看板 › 账号概览”里，观看、互动、涨粉、发布四类各导出一份 Excel（近 7 日或近 30 日），拖进“导入数据”就有。</p>
           <Button size="sm" variant="outline" asChild><Link to="/content/import">去导入数据</Link></Button>
         </div>
       </Panel>

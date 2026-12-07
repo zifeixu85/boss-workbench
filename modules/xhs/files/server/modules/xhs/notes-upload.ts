@@ -34,10 +34,13 @@ const FIELDS: { target: string; label: string; exact: string[]; like: RegExp }[]
 ]
 /** 时长、比率、人均这类：数不是同一种东西，不往计数字段上靠 */
 const NOT_A_COUNT = /时长|率|占比|人均|平均|%/
+/** 内容分析“笔记列表明细表”里有、工作台不存的列：直接记成不导，不用你一列列点 */
+const KNOWN_SKIP = ['封面点击率', '人均观看时长', '弹幕']
 
-export type Guess = { target: string | null; status: '已确认' | 'AI 建议' | '未匹配'; reason: string }
+export type Guess = { target: string | null; status: '已确认' | 'AI 建议' | '未匹配' | '忽略'; reason: string }
 export function guessField(header: string): Guess {
   const h = header.trim()
+  if (KNOWN_SKIP.includes(h)) return { target: null, status: '忽略', reason: '小红书笔记列表里的这一项工作台不存，按列名定成不导；要导再改' }
   const exact = FIELDS.find((f) => f.exact.includes(h))
   if (exact) return { target: exact.target, status: '已确认', reason: `列名就是“${exact.label}”的常见叫法，直接对上了` }
   if (!NOT_A_COUNT.test(h)) {
@@ -55,7 +58,7 @@ function ensureSource() {
     VALUES (:id, '小红书 · 笔记数据导出', '平台导出', :feeds, :method, '手动导入', NULL, '正常', :d, :dir, 50)`, {
     id: NOTES_SOURCE, d: through, dir: DIR,
     feeds: '内容：每篇笔记的曝光、阅读、点赞、收藏、评论、涨粉（自然 / 投流分开）',
-    method: '从小红书专业号后台导出“笔记数据”（CSV），在 内容 › 小红书 › 导入数据 拖进来',
+    method: '小红书创作服务平台 › 数据看板 › 内容分析，导出“笔记列表明细表”，在 内容 › 小红书 › 导入数据 拖进来',
   })
   logChange('网页', 'data', NOTES_SOURCE, '新建', '第一次导小红书笔记数据：建了数据源“小红书 · 笔记数据导出”')
 }
@@ -75,7 +78,7 @@ function syncMappings(headers: string[], sample: string[]) {
     if (!h || seen.has(h) || /^第 \d+ 列$/.test(h)) return
     seen.add(h)
     const g = guessField(h)
-    const sure = g.status === '已确认'
+    const sure = g.status === '已确认' || g.status === '忽略'
     run(`INSERT INTO field_mappings (id, source_id, source_field, target, sample, status, confidence, reason, updated_at, suggested_by, suggested_at, suggested_target, decided_by, decided_at)
       VALUES (:id, :s, :f, :t, :v, :st, :c, :r, :at, :by, :at, :t, :dby, :dat)`, {
       id: uid('map'), s: NOTES_SOURCE, f: h, t: g.target, v: sample[i]?.slice(0, 60) ?? null, st: g.status, c: g.status === 'AI 建议' ? 0.7 : null, r: g.reason, at,
@@ -92,17 +95,17 @@ export function uploadNotes(input: unknown) {
   const name = typeof b.file_name === 'string' ? b.file_name.trim().slice(0, 200) : ''
   if (!name) throw new BadRequest('没收到文件名')
   if (/\.(xlsx|xls|xlsm|numbers|et)$/i.test(name)) throw new BadRequest('还读不了 Excel 文件：在 Excel 或 WPS 里“另存为 → CSV UTF-8（逗号分隔）”，再把 .csv 拖进来')
-  if (!/\.(csv|txt|tsv)$/i.test(name)) throw new BadRequest('只认表格文件（.csv）：专业号后台导出后，是 Excel 的话先另存为 CSV')
+  if (!/\.(csv|txt|tsv)$/i.test(name)) throw new BadRequest('只认表格文件（.xlsx 或 .csv）：小红书后台导出的表直接拖进来就行')
   if (typeof b.content !== 'string' || !b.content.trim()) throw new BadRequest('文件是空的')
-  if (b.content.length > MAX_CHARS) throw new BadRequest('文件太大了（超过 3 MB）：在专业号后台缩小日期范围再导出')
+  if (b.content.length > MAX_CHARS) throw new BadRequest('文件太大了（超过 3 MB）：在小红书后台缩小时间范围再导出')
   const date = typeof b.date === 'string' ? b.date.trim() : ''
   if (!isDay(date)) throw new BadRequest('选一下这份表的数据截至哪天')
   const table = readTable(b.content)
   if (table.headers.length < 2 || !table.rows.length) throw new BadRequest('没读到表头和数据：这份文件像是空的，或者不是表格')
   const titleCol = table.headers.some((h) => guessField(h).target === 'xhs_notes.title')
   if (!titleCol) {
-    if (table.headers.some((h) => /粉丝/.test(h))) throw new BadRequest('这是粉丝数据表：这里先导“笔记数据”表（每行一篇笔记、有“笔记标题”那一列）')
-    throw new BadRequest(`没找到“笔记标题”那一列（这份的表头：${table.headers.slice(0, 6).join('、')}…）：从专业号后台“笔记数据”导出的表才行`)
+    if (table.headers.some((h) => /粉丝/.test(h))) throw new BadRequest('这是粉丝数据表：这里导“笔记列表明细表”（每行一篇笔记、有“笔记标题”那一列）')
+    throw new BadRequest(`没找到“笔记标题”那一列（这份的表头：${table.headers.slice(0, 6).join('、')}…）：要“数据看板 › 内容分析”导出的笔记列表明细表`)
   }
   ensureSource()
   const dir = get<{ d: string | null }>('SELECT inbox_dir AS d FROM data_sources WHERE id = :s', { s: NOTES_SOURCE })?.d || DIR
@@ -148,8 +151,10 @@ export function ignoreUnmatched() {
 /** 表格（CSV 文字，或 xlsx 第一张有“笔记标题”那一列的工作表）转成 CSV 文字，交给笔记数据那条路 */
 const csvOf = (rows: string[][]) => rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c)).join(',')).join('\n')
 function notesSheet(sheets: Sheet[]): string | null {
-  const s = sheets.find((x) => x.rows.slice(0, 6).some((r) => r.some((c) => guessField(c).target === 'xhs_notes.title')))
-  return s ? csvOf(s.rows) : null
+  const head = (x: Sheet) => x.rows.slice(0, 6).findIndex((r) => r.some((c) => guessField(c).target === 'xhs_notes.title'))
+  const s = sheets.find((x) => head(x) >= 0)
+  // 内容分析导出的第一行是一句说明（“最多导出排序后前1000条笔记”），表头在第二行：从表头那行起
+  return s ? csvOf(s.rows.slice(head(s))) : null
 }
 
 type In = { file_name?: unknown; content?: unknown; base64?: unknown }

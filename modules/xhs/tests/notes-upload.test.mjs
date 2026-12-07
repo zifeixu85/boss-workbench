@@ -25,7 +25,7 @@ function withApp(prefix, script) {
   sh(['--input-type=module', '-e', script])
 }
 
-test('按列名对字段：常见叫法直接对上，像的给建议，时长、比率这类不往计数上靠', { skip }, () => {
+test('按列名对字段：常见叫法直接对上，像的给建议，时长、比率这类不往计数上靠，笔记列表里工作台不存的列直接不导', { skip }, () => {
   withApp('wb-xhs-guess-', `
     import assert from 'node:assert/strict'
     import { guessField } from './server/modules/xhs/notes-upload.ts'
@@ -33,7 +33,9 @@ test('按列名对字段：常见叫法直接对上，像的给建议，时长�
     assert.equal(guessField('展现量').target, 'xhs_note_stats.impressions')
     assert.equal(guessField(' 涨粉数 ').status, '已确认')
     assert.deepEqual([guessField('观看次数').status, guessField('观看次数').target], ['AI 建议', 'xhs_note_stats.reads'])
-    assert.deepEqual([guessField('人均观看时长').status, guessField('人均观看时长').target], ['未匹配', null])
+    assert.deepEqual([guessField('人均观看时长').status, guessField('人均观看时长').target], ['忽略', null])
+    assert.equal(guessField('弹幕').status, '忽略')
+    assert.deepEqual([guessField('平均观看时长').status, guessField('平均观看时长').target], ['未匹配', null])
     assert.equal(guessField('封面点击率').target, null)
     assert.equal(guessField('完全不认识').status, '未匹配')
   `)
@@ -64,7 +66,7 @@ test('没有数据源时拖文件：建数据源、对字段、导入、撤销�
     const before = get("SELECT impressions FROM xhs_note_stats WHERE note_id = :n AND traffic = '自然'", { n: notes[0].id })?.impressions ?? 0
     const csv = ['笔记标题,首次发布时间,曝光,观看次数,点赞,收藏,评论,分享,涨粉,人均观看时长',
       ...notes.map((n, i) => n.title + ',' + n.published_at.replace('T', ' ') + ',"' + (90000 + i).toLocaleString('en-US') + '",900,90,80,7,6,5,20秒'),
-      '工作台里没有的一篇,2026-01-01 10:00,10,1,1,1,0,0,0,3秒'].join('\\n')
+      '工作台里没有的一篇,不记得,10,1,1,1,0,0,0,3秒'].join('\\n')
 
     assert.equal((await req('/notes-import/upload', { file_name: '笔记数据.xlsx', content: 'x', date: '2026-12-08' })).status, 400)
     assert.match((await req('/notes-import/upload', { file_name: 'a.csv', content: '日期,粉丝总数\\n2026-12-08,10', date: '2026-12-08' })).body.error ?? '', /粉丝数据/)
@@ -78,8 +80,8 @@ test('没有数据源时拖文件：建数据源、对字段、导入、撤销�
     assert.ok(existsSync(join(ROOT, v1.file)), '放进了导入文件夹')
     assert.match(v1.file, /^工作台\\/导入\\/小红书笔记\\/笔记数据_20261208_/)
     const st = Object.fromEntries(v1.mappings.map((m) => [m.source_field, m.status]))
-    assert.equal(st['笔记标题'], '已确认'); assert.equal(st['曝光'], '已确认'); assert.equal(st['观看次数'], 'AI 建议'); assert.equal(st['人均观看时长'], '未匹配')
-    assert.equal(v1.state.pending, 2)
+    assert.equal(st['笔记标题'], '已确认'); assert.equal(st['曝光'], '已确认'); assert.equal(st['观看次数'], 'AI 建议'); assert.equal(st['人均观看时长'], '忽略')
+    assert.equal(v1.state.pending, 1)
     assert.equal(v1.state.can_import, false)
 
     // 认不出的都不导、有建议的采用 → 能导

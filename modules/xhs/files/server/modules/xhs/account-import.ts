@@ -93,7 +93,7 @@ function ensureSource() {
     VALUES (:id, '小红书 · 账号概览导出', '平台导出', :feeds, :method, '手动导入（近 7 日 / 近 30 日）', NULL, '正常', NULL, 51)`, {
     id: ACCOUNT_SOURCE,
     feeds: '内容：账号整体每天的曝光、观看、点赞、评论、收藏、分享、涨粉、主页访客、发布篇数',
-    method: '创作服务平台 › 数据中心 › 账号概览，观看、互动、涨粉、发布四类各导出一份 Excel，在 内容 › 小红书 › 导入数据 拖进来',
+    method: '创作服务平台 › 数据看板 › 账号概览，观看、互动、涨粉、发布四类各导出一份 Excel，在 内容 › 小红书 › 导入数据 拖进来',
   })
   logChange('网页', 'data', ACCOUNT_SOURCE, '新建', '第一次导小红书账号概览：建了数据源“小红书 · 账号概览导出”')
 }
@@ -152,7 +152,7 @@ export const accountTarget: ImportTarget = {
   page: { to: '/content/data', label: '去小红书数据看' },
   nav: 'content',
   fields: [],
-  how: '创作服务平台 › 数据中心 › 账号概览，观看、互动、涨粉、发布四类各导出一份 Excel，在 小红书 › 导入数据 拖进来',
+  how: '创作服务平台 › 数据看板 › 账号概览，观看、互动、涨粉、发布四类各导出一份 Excel，在 小红书 › 导入数据 拖进来',
   tables: { [TABLE]: { keys: ['date', 'metric'], cols: ['value'] } },
   state: () => ({ pending: 0, pending_cols: [], file: null, can_import: false }),
   run: () => { throw new BadRequest('账号概览的表在 内容 › 小红书 › 导入数据 直接拖进来就导，不用在这里点') },
