@@ -1,6 +1,6 @@
 /* 公众号文章页的手机样子（规范允许的唯一一处自定义样式：手机预览框里照公众号的样子画，不跟工作台风格走）。归属：公众号写作模块。 */
 .gzh-phone { width: 100%; max-width: 390px; margin: 0 auto; border-radius: 36px; padding: 10px; background: #1f2329; box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.45); }
-.gzh-phone__screen { border-radius: 28px; overflow: hidden; background: #fff; color: #191919; display: flex; flex-direction: column; height: min(760px, calc(100dvh - 200px)); min-height: 480px; }
+.gzh-phone__screen { border-radius: 28px; overflow: hidden; background: #fff; color: #191919; display: flex; flex-direction: column; height: min(720px, calc(100dvh - 330px)); min-height: 420px; }
 .gzh-phone__bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 6px; font: 600 13px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; }
 .gzh-phone__nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; font: 15px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; border-bottom: 1px solid #f0f0f0; }
 .gzh-phone__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -12,3 +12,47 @@
 .gzh-phone__body img { max-width: 100% !important; height: auto; }
 .gzh-phone__foot { margin-top: 28px; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / 0.3); }
 .gzh-phone__empty { padding: 48px 24px; text-align: center; font: 14px/1.7 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / 0.4); }
+
+/* 样式样张（StyleThumbs）：每张是那个样式真排出来的一小段，360px 宽排好再缩到 0.3 倍。也算“照公众号的样子画”，不跟工作台风格走。 */
+.gzh-thumbs { display: grid; gap: 8px; min-width: 0; }
+.gzh-thumbs__row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.gzh-thumb { flex: none; width: 112px; display: grid; gap: 4px; padding: 0; scroll-snap-align: start; cursor: pointer; text-align: left; background: none; border: 0; color: inherit; }
+.gzh-thumb:disabled { cursor: progress; opacity: .7; }
+.gzh-thumb__page { position: relative; display: block; width: 112px; height: 84px; overflow: hidden; border-radius: 8px; background: #fff; border: 1px solid var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / .06); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.gzh-thumb__inner { position: absolute; left: 0; top: 0; width: 360px; padding: 14px 16px; transform: scale(.31); transform-origin: 0 0; pointer-events: none; color: #191919; }
+.gzh-thumb__name { font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); }
+.gzh-thumb:hover .gzh-thumb__page { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); transform: translateY(-1px); }
+.gzh-thumb[aria-pressed=true] .gzh-thumb__page { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.gzh-thumb[aria-pressed=true] .gzh-thumb__name { color: var(--foreground); font-weight: 600; }
+.gzh-thumb:focus-visible { outline: none; } .gzh-thumb:focus-visible .gzh-thumb__page { box-shadow: 0 0 0 2px var(--ring); }
+.gzh-thumbs__palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.gzh-dot { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 999px; font-size: 12px; line-height: 20px; border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); cursor: pointer; }
+.gzh-dot > span { width: 14px; height: 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+.gzh-dot[aria-pressed=true] { border-color: var(--primary); color: var(--foreground); font-weight: 600; }
+.gzh-thumbs.is-dark .gzh-thumbs__row { scrollbar-color: rgb(255 255 255 / .3) transparent; }
+.gzh-thumbs.is-dark .gzh-thumb__name { color: rgb(255 255 255 / .7); }
+.gzh-thumbs.is-dark .gzh-thumb[aria-pressed=true] .gzh-thumb__name { color: #fff; }
+.gzh-thumbs.is-dark .gzh-thumb__page { border-color: transparent; }
+.gzh-thumbs.is-dark .gzh-thumb[aria-pressed=true] .gzh-thumb__page { box-shadow: 0 0 0 2px #fff; }
+.gzh-thumbs.is-dark .gzh-dot { background: rgb(255 255 255 / .12); border-color: transparent; color: rgb(255 255 255 / .75); }
+.gzh-thumbs.is-dark .gzh-dot[aria-pressed=true] { background: #fff; color: #111; }
+
+/* 预览浮层（PreviewOverlay）：和小红书模块的全屏预览同一个样子 */
+.gzh-po { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: rgb(0 0 0 / .72); backdrop-filter: blur(6px); animation: gzh-po-in .16s ease-out; }
+.gzh-po:focus { outline: none; }
+.gzh-po__bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: #fff; }
+.gzh-po__label { min-width: 0; font-size: 12.5px; color: rgb(255 255 255 / .75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gzh-po__copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 20px; background: #07c160; color: #fff; cursor: pointer; transition: background-color .15s, transform .15s; }
+.gzh-po__copy:hover:not(:disabled) { background: #06ad56; }
+.gzh-po__copy:disabled { opacity: .55; cursor: not-allowed; }
+.gzh-po__close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: #fff; background: rgb(255 255 255 / .12); cursor: pointer; }
+.gzh-po__close:hover { background: rgb(255 255 255 / .22); }
+.gzh-po button:active:not(:disabled) { transform: scale(.96); }
+.gzh-po button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.gzh-po__body { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; padding: 4px 12px 12px; overflow-y: auto; }
+.gzh-po__body .gzh-phone { max-width: min(390px, calc((100dvh - 230px) * .52)); }
+.gzh-po__body .gzh-phone__screen { height: calc(100dvh - 250px); min-height: 360px; }
+.gzh-po__foot { flex: none; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgb(0 0 0 / .45); border-top: 1px solid rgb(255 255 255 / .08); }
+.gzh-po__foot .gzh-thumbs__row { justify-content: safe center; }
+@keyframes gzh-po-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gzh-po { animation: none; } .gzh-thumb__page { transition: none; } }
