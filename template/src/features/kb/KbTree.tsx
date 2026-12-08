@@ -1,7 +1,7 @@
 // 知识库目录树：文件夹可以折叠，顶上可以按名字筛选，当前打开的文件高亮。
 // 换了一篇（点目录、正文里的链接、地址栏直接打开都算）：它上面的文件夹自动展开，筛选挡住它就清掉筛选，再滚到看得见的位置
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, FileText, Folder, FolderOpen, Search, X } from 'lucide-react'
+import { ChevronRight, File, FileText, Folder, FolderOpen, Search, X } from 'lucide-react'
 import type { KbNode } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -84,7 +84,7 @@ function NodeList({ nodes, depth, ctx }: { nodes: KbNode[]; depth: number; ctx: 
   return (
     <ul className={cn('grid gap-px', depth > 0 && 'ml-[15px] border-l pl-1.5')}>
       {nodes.map((n) => (
-        <li key={n.path}>{n.type === 'dir' ? <DirNode n={n} depth={depth} ctx={ctx} /> : <FileNode n={n} ctx={ctx} />}</li>
+        <li key={n.path}>{n.type === 'dir' ? <DirNode n={n} depth={depth} ctx={ctx} /> : n.type === 'other' && !n.text ? <OtherNode n={n} /> : <FileNode n={n} ctx={ctx} />}</li>
       ))}
     </ul>
   )
@@ -102,13 +102,23 @@ function DirNode({ n, depth, ctx }: { n: KbNode; depth: number; ctx: NodeCtx }) 
           <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} aria-hidden />
           <Icon className="size-4 shrink-0 text-primary/80" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{n.name}</span>
-          <span className="num shrink-0 text-[12px] text-muted-foreground">{countFiles(n)}</span>
+          {countFiles(n) > 0 && <span className="num shrink-0 text-[12px] text-muted-foreground">{countFiles(n)}</span>}
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
         <NodeList nodes={n.children ?? []} depth={depth + 1} ctx={ctx} />
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+/** 不是文本的文件（表格、图片、代码……）：列出来让人知道它在，这里不预览 */
+function OtherNode({ n }: { n: KbNode }) {
+  return (
+    <div className={cn(ROW, 'cursor-default pl-7 text-muted-foreground hover:bg-transparent')} title="这类文件在这里不预览，到文件夹里打开">
+      <File className="size-3.5 shrink-0 opacity-60" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{n.name}</span>
+    </div>
   )
 }
 

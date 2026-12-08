@@ -8,10 +8,17 @@ export const REQUIRED = ['类型', '名称', '状态', '更新', '确认', '隐�
 const KNOWN = new Set([...REQUIRED, 'aliases', '别名', '关联', '工作文件夹'])
 
 /** 对象叫什么：<文件夹>/<名称>.md 取文件名；<文件夹>/<名称>/README.md 取文件夹名 */
-export function objectNameFromPath(path: string): string {
+export function objectNameFromPath(path: string, cls?: Pick<FocusClass, 'match' | 'nameFrom'>): string {
   const parts = path.split('/')
-  const file = parts[parts.length - 1].replace(/\.md$/i, '')
-  return /^readme$/i.test(file) && parts.length > 1 ? parts[parts.length - 2] : file
+  const full = parts[parts.length - 1]
+  const file = full.replace(/\.md$/i, '')
+  const parent = parts.length > 1 ? parts[parts.length - 2] : ''
+  // “名称取自”登记了就照登记（和知识库工具 objectName 一个口径）
+  if (cls?.nameFrom?.includes('文件夹') && parent) return parent
+  if (cls?.nameFrom?.includes('文件名')) return file
+  // 文件夹式的对象：入口文件不一定叫 README。“文件怎么认”里写明了文件名的（*/_INDEX.md、*/*/项目总览.md），名字是文件夹的，不是那个固定的文件名
+  const fixed = (cls?.match ?? []).filter((p) => p.includes('/')).map((p) => p.split('/').pop() ?? '').filter((n) => n && !n.includes('*')).map((n) => n.toLowerCase())
+  return parent && (/^readme$/i.test(file) || fixed.includes(full.toLowerCase())) ? parent : file
 }
 
 /** 往来记录的一行：“日期｜渠道｜内容”；竖线全角半角都认；带“待确认”的标出来 */
@@ -58,7 +65,7 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
   const visibleWarnings = own ? [] : warnings
   if (cls && status && stageOf(cls, status) === UNMATCHED) visibleWarnings.push(`状态“${status}”在对照表里没有对应的阶段；请到 ${cls.statusLocation || `AGENTS.md 里的登记“我关注的”中“${cls.name}”这一行`}，在“状态对照”里补上或改正“${status}=未开始 / 进行中 / 已结束”（先确认它算哪个阶段）。`)
   return {
-    type, name: str(meta['名称']) || objectNameFromPath(path), path,
+    type, name: (cls?.nameFrom?.includes('文件夹') ? '' : str(meta['名称'])) || objectNameFromPath(path, cls), path,
     status, updated: str(meta['更新']), confirm: str(meta['确认']), privacy: str(meta['隐私']),
     source: list(meta['来源']).map(unlink), aliases: list(meta['aliases'] ?? meta['别名']).map(unlink),
     links: list(meta['关联']).map(unlink).map((l) => l.replace(/\.md$/i, '')), workdirs: list(meta['工作文件夹']),

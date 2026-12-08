@@ -4,6 +4,8 @@
 export type FocusClass = { name: string; folder: string; statuses: string[]; fields: string[]; links: string[]; icon: string; rename: Record<string, string>; confirmed: boolean
   /** “文件怎么认”：几种放法（* 一段一层）；没写就是 <名称>.md 或 <名称>/README.md */
   match?: string[]
+  /** “名称取自”：上一级文件夹 / 文件名；没写就是开头的“名称”，没有取文件名（文件夹式的取文件夹名） */
+  nameFrom?: string
   /** 状态写在开头的哪个字段（“我关注的”表的“状态字段”，没写是“状态”） */
   statusLocation?: string
   statusField: string

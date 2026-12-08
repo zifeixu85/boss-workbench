@@ -140,7 +140,8 @@ export type CashSummary = {
 }
 export type LedgerRow = { id: string; date: string; direction: '收入' | '支出'; category: string; amount: number; client_name: string | null; project_name: string | null; note: string | null }
 
-export type KbNode = { name: string; path: string; type: 'dir' | 'file'; children?: KbNode[]; updated?: string }
+/** file 是知识库正文（.md）；other 是目录里别的文件：text 的能点开看，其余只列名字不预览 */
+export type KbNode = { name: string; path: string; type: 'dir' | 'file' | 'other'; children?: KbNode[]; updated?: string; text?: boolean }
 export type InboxItem = {
   id: string; text: string; source: string; created_at: string; done_at: string | null; result: string | null
   /** 2026-10-13 起：随手记 / 材料 / 后台；AI 的判断、建议去向、关联的客户和项目、原件在哪 */

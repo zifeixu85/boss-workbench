@@ -10,7 +10,7 @@ export function filterTree(nodes: KbNode[], query: string): KbNode[] {
   if (!q) return nodes
   return nodes.flatMap((n): KbNode[] => {
     if (n.name.toLowerCase().includes(q)) return [n]
-    if (n.type === 'file') return []
+    if (n.type !== 'dir') return []
     const children = filterTree(n.children ?? [], query)
     return children.length ? [{ ...n, children }] : []
   })
@@ -27,7 +27,7 @@ export const samePath = (a: string | null | undefined, b: string | null | undefi
 
 /** 目录（或筛选后的目录）里有没有这一篇 */
 export function hasFile(nodes: KbNode[], path: string): boolean {
-  return nodes.some((n) => (n.type === 'file' ? samePath(n.path, path) : hasFile(n.children ?? [], path)))
+  return nodes.some((n) => (n.type !== 'dir' ? samePath(n.path, path) : hasFile(n.children ?? [], path)))
 }
 
 /** 去掉几个键，返回新对象；一个都没有就原样返回（不触发重画） */

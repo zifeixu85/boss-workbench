@@ -88,7 +88,7 @@ export function parseProfile(raw: string, profilePath = 'AGENTS.md'): { classes:
       const { statuses, stageOf } = classStates(def, rename, col('状态对照'), problems, statusMapLocation(md, name, profilePath))
       // 自定义的一类没写状态对照：不当成登记有问题（资料导航、岗位说明这种本来就没有状态）；记在类上，真有对象写了对不上的状态，这一类的页面才提示
       const needsStatusMap = custom && !col('状态对照')
-      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(custom ? { custom: true } : {}), ...(needsStatusMap ? { needsStatusMap: true } : {}) })
+      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(col('名称取自') ? { nameFrom: col('名称取自') } : {}), ...(custom ? { custom: true } : {}), ...(needsStatusMap ? { needsStatusMap: true } : {}) })
     }
   }
   const cand = section(md, '候选类型')

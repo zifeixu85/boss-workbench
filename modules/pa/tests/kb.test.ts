@@ -328,3 +328,18 @@ test('报告文件夹登记的是现成的单个文件夹（工作/周报），�
   const flat = parseReport('---\n类型: 周报\n期间: 2026-W48\n---\n\n## 做了什么\n', '全局/报告/2026-W48.md', '周报')
   assert.deepEqual([flat.kind, flat.problems], ['周报', []])
 })
+
+test('文件夹式的对象入口文件不叫 README 也取文件夹名；“名称取自”登记了照登记', () => {
+  const idx = { match: ['*/_INDEX.md'] }
+  assert.equal(objectNameFromPath('12-Products/远帆工作台/_INDEX.md', idx), '远帆工作台')
+  assert.equal(objectNameFromPath('12-Products/远帆工作台/_index.md', idx), '远帆工作台')
+  // 没登记这个文件名的照旧取文件名；写在类文件夹顶层的固定文件名不会把类文件夹当名字
+  assert.equal(objectNameFromPath('12-Products/远帆工作台/_INDEX.md'), '_INDEX')
+  assert.equal(objectNameFromPath('04-Projects/项目总览.md', { match: ['项目总览.md'] }), '项目总览')
+  assert.equal(objectNameFromPath('04-Projects/课程/秋季课/项目总览.md', { match: ['*/*/项目总览.md'] }), '秋季课')
+  assert.equal(objectNameFromPath('12-Products/远帆工作台/介绍.md', { nameFrom: '上一级文件夹' }), '远帆工作台')
+  assert.equal(objectNameFromPath('12-Products/远帆工作台/README.md', { nameFrom: '文件名' }), 'README')
+  // 登记了取文件夹名的，开头写的“名称”不盖过它（和知识库工具一个口径）
+  const o = parseObject('---\n名称: 旧名字\n---\n\n## 现在\n在做\n', '12-Products/远帆工作台/_INDEX.md', undefined, false, { name: '产品', folder: '12-Products', statuses: [], stageOf: {}, nameFrom: '上一级文件夹' } as never)
+  assert.equal(o.name, '远帆工作台')
+})

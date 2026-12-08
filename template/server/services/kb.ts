@@ -133,7 +133,9 @@ function assertRealPathInsideRoot(abs: string): void {
 
 /** 只允许知识库里的 .md 文件，拒绝 ../ 越界。
  *  底座审查 #9：按规范化以后的路径段判断（“关于我/../README.md”规范化后就是根目录的 README.md，要拦住）；隐藏文件夹也不让读 */
-export function kbPath(rel: string) {
+/** 目录里能点开看的文本：.md 之外还有 .txt、.markdown 和大写后缀；只读，不走写入 */
+const TEXT_FILE = /\.(md|markdown|txt)$/i
+export function kbPath(rel: string, text = false) {
   const clean = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '')
   const abs = resolve(ROOT, clean)
   const parts = relative(ROOT, abs).split(sep)
@@ -141,7 +143,7 @@ export function kbPath(rel: string) {
   const inRoot = parts.length === 1 && top.endsWith('.md') && !ROOT_SKIP.has(top)
   const okTop = parts.length > 1 && (KB_TOP.includes(top) || tops().includes(top))
   const bad = parts.some((s) => SKIP.has(s) || s === '..' || s.startsWith('.'))
-  if (!abs.startsWith(ROOT + sep) || !abs.endsWith('.md') || !(inRoot || okTop) || bad) {
+  if (!abs.startsWith(ROOT + sep) || !(text ? TEXT_FILE.test(abs) : abs.endsWith('.md')) || !(inRoot || okTop) || bad) {
     throw new BadRequest('这个位置不允许读写')
   }
   assertRealPathInsideRoot(abs)
@@ -149,19 +151,35 @@ export function kbPath(rel: string) {
   return abs
 }
 
-type Node = { name: string; path: string; type: 'dir' | 'file'; children?: Node[]; updated?: string }
+/** file 是知识库正文（.md，搜索、最近更新、对象都只认这种）；other 是目录里别的文件，只列出来：text 的能点开看，其余不预览 */
+type Node = { name: string; path: string; type: 'dir' | 'file' | 'other'; children?: Node[]; updated?: string; text?: boolean }
 
-function walk(dir: string): Node[] {
-  return readdirSync(dir, { withFileTypes: true })
+/** 一个文件夹里别的文件最多列这么多个，再多合成一行“还有 N 个”；整棵树的上限防止库里放了代码仓把目录撑爆 */
+const OTHER_PER_DIR = 60
+const OTHER_TOTAL = 4000
+let otherLeft = OTHER_TOTAL
+
+/** all：文件夹不管里面有没有 .md 都列出来，别的文件也列（2026-12-08 A梦 定：目录要和访达里看到的对得上，不让人以为没识别）；
+ *  工作台自己导出的那个文件夹照旧只列 .md */
+function walk(dir: string, all = true): Node[] {
+  let others = 0
+  let hidden = 0
+  const nodes = readdirSync(dir, { withFileTypes: true })
     .filter((e) => !e.name.startsWith('.') && !SKIP.has(e.name) && canReadKbPath(join(dir, e.name)))
     .map((e): Node | null => {
       const abs = join(dir, e.name)
       const path = relative(ROOT, abs).split(sep).join('/')
       if (e.isDirectory()) {
-        const children = walk(abs)
-        return children.length ? { name: e.name, path, type: 'dir', children } : null
+        const children = walk(abs, all)
+        return children.length || all ? { name: e.name, path, type: 'dir', children } : null
       }
-      if (!e.name.endsWith('.md')) return null
+      if (!e.name.endsWith('.md')) {
+        // 链接（访达里的“替身”）不列；别的文件只列名字，不读内容
+        if (!all || !e.isFile()) return null
+        if (others >= OTHER_PER_DIR || otherLeft <= 0) { hidden += 1; return null }
+        others += 1; otherLeft -= 1
+        return { name: e.name, path, type: 'other', ...(TEXT_FILE.test(e.name) ? { text: true } : {}) }
+      }
       try {
         return { name: e.name.replace(/\.md$/, ''), path, type: 'file', updated: updatedOf(abs) }
       } catch (error) {
@@ -170,16 +188,24 @@ function walk(dir: string): Node[] {
       }
     })
     .filter((n): n is Node => n !== null)
-    .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, 'zh') : a.type === 'dir' ? -1 : 1))
+    .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, 'zh') : a.type === 'dir' ? -1 : b.type === 'dir' ? 1 : a.type === 'file' ? -1 : 1))
+  return hidden ? [...nodes, { name: `还有 ${hidden} 个别的文件没列出来`, path: `${relative(ROOT, dir).split(sep).join('/')}/…`, type: 'other' }] : nodes
 }
 
 export function kbTree(): Node[] {
-  const dirs = tops().map((t) => ({ name: t, path: t, type: 'dir' as const, children: walk(join(ROOT, t)) })).filter((d) => d.children.length)
+  otherLeft = OTHER_TOTAL
+  const dirs = tops().map((t) => ({ name: t, path: t, type: 'dir' as const, children: walk(join(ROOT, t), t !== '工作台') })).filter((d) => d.children.length || d.name !== '工作台')
   const files = rootFiles().map((f): Node => ({ name: f.replace(/\.md$/, ''), path: f, type: 'file', updated: updatedOf(join(ROOT, f)) }))
   return [...files, ...dirs]
 }
 
 export function readKb(rel: string) {
+  // 目录里列出来的 .txt、.markdown、大写后缀的 .MD：只读着看，太长只给前面一段
+  if (!rel.endsWith('.md') && TEXT_FILE.test(rel)) {
+    const abs = kbPath(rel, true)
+    if (!existsSync(abs)) throw new NotFound(`知识库里没有这个文件：${rel}`)
+    return { path: rel, body: readFileSync(abs, 'utf8').slice(0, 200_000), updated: statSync(abs).mtime.toISOString() }
+  }
   let abs = kbPath(rel)
   if (!existsSync(abs)) {
     // Obsidian 短双链或文件夹对象：仅唯一、可读的精确文件名可补全，重名不猜。

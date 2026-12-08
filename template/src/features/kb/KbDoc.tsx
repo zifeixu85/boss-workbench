@@ -46,7 +46,7 @@ export function KbDoc({ path, onHome, onResolved }: { path: string; onHome: () =
           <div className="grid gap-3"><Skeleton className="h-7 w-1/2" /><Skeleton className="h-4" /><Skeleton className="h-4 w-5/6" /><Skeleton className="h-32" /></div>
         ) : (
           <article className="max-w-3xl min-w-0 break-words">
-            <Markdown source={data.body} basePath={data.path} />
+            {/\.(md|markdown)$/i.test(data.path) ? <Markdown source={data.body} basePath={data.path} /> : <pre className="text-[13.5px] leading-relaxed whitespace-pre-wrap">{data.body}</pre>}
           </article>
         )}
         <p className="mt-6 border-t pt-3 text-xs text-muted-foreground">
