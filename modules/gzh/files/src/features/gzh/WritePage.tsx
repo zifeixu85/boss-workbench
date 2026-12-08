@@ -1,10 +1,11 @@
-// 写作页 /gzh/write/<编号>：左边和本机 Codex 对话（ChatPane），中间改字（DraftForm），右边公众号手机预览：顶上固定一条样式样张 + 复制到公众号，“预览 / 全屏”开浮层；保存出新版本、版本抽屉、复制到公众号、改状态。
+// 写作页 /gzh/write/<编号>：左边和本机 Codex 对话（ChatPane），中间改字（DraftForm），右边公众号文章像网页一样摊开（不套手机框），顶上固定一条：样式下拉、改样式、单篇预览、复制到公众号；
+// 单篇预览是浮层，套手机框、能切白天 / 黑夜，样式编辑从右侧展开（2026-12-08 A梦 定）；保存出新版本、版本抽屉、复制到公众号、改状态。
 // 宽屏三栏都在；中屏对话 + 稿件 / 预览二选一；窄屏（手机、Codex 右侧面板）用“预览 / 稿件 / 对话”切换，有稿子先看预览（2026-12-08 A梦 定）。
 // 没保存的改动留在本机（sessionStorage），切走再回来还在；别人（助理、对话里的 Codex）存了新版本时提示，不覆盖你手上的字。归属：公众号写作模块。
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { ChevronLeft, Copy, Expand, Eye, FileText, History, MessageSquare, Save } from 'lucide-react'
+import { ChevronLeft, Copy, Eye, FileText, History, MessageSquare, Save, SlidersHorizontal, Smartphone } from 'lucide-react'
 import { PageHeader, PageBody, Panel } from '@/components/page'
 import { StatusBadge } from '@/components/status'
 import { Button } from '@/components/ui/button'
@@ -15,14 +16,12 @@ import { cn } from '@/lib/utils'
 import { todayStr } from '@/lib/format'
 import { renderArticle } from '@shared/gzh/render.ts'
 import { draftProblems, draftHints, normalizeDraft, sameDraft, EMPTY_DRAFT, type Draft } from '@shared/gzh/draft.ts'
-import { describeStyle } from '@shared/gzh/theme-config.ts'
 import type { StyleConfig } from '@shared/gzh/theme-types.ts'
 import { BASE, STATUS_TONE, useArticle } from './api'
 import { ChatPane } from './ChatPane'
 import { DraftForm } from './DraftForm'
-import { PhonePreview } from './PhonePreview'
-import { StylePanel } from './StylePanel'
-import { StyleThumbs } from './StyleThumbs'
+import { ArticleWeb, type ArticleProps } from './PhonePreview'
+import { StyleSelect } from './StyleEditor'
 import { PreviewOverlay } from './PreviewOverlay'
 import { StatusActions } from './StatusActions'
 import { VersionsSheet } from './VersionsSheet'
@@ -53,7 +52,8 @@ export default function WritePage() {
   const [style, setStyleState] = useState<StyleConfig | null>(null)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [copying, setCopying] = useState(false)
-  const [overlay, setOverlay] = useState(false)
+  // 单篇预览：null 关着；view 只看；edit 打开就展开样式编辑
+  const [overlay, setOverlay] = useState<null | 'view' | 'edit'>(null)
 
   // 第一次读到、或者存出了新版本（自己存的、助理存的、恢复的）：没有没保存的改动就跟上
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function WritePage() {
   }
   const view: View = (['preview', 'draft', 'chat'] as const).find((v) => v === params.get('view')) ?? (d?.latest ? 'preview' : 'chat')
   const setView = (v: View) => setParams((p) => { const n = new URLSearchParams(p); n.set('view', v); return n }, { replace: true })
-  const closeOverlay = useCallback(() => setOverlay(false), [])
+  const closeOverlay = useCallback(() => setOverlay(null), [])
   const changeStyle = (s: StyleConfig) => { setStyleState(s); saveStyle.mutate(s) }
   const doCopy = async () => {
     if (!result) return
@@ -116,7 +116,7 @@ export default function WritePage() {
   if (!d || !style) return <PageBody className="pt-6"><Skeleton className="h-[70vh] w-full rounded-xl" /></PageBody>
 
   const a = d.article
-  const phone = <PhonePreview title={clean.title} author={clean.author} account={a.account ?? d.account?.name ?? ''} date={todayStr()} result={result} />
+  const article: ArticleProps = { title: clean.title, author: clean.author, account: a.account ?? d.account?.name ?? '', date: todayStr(), result }
   const hints = [...draftHints(clean), ...(result?.warnings ?? [])]
   return (
     <>
@@ -128,14 +128,12 @@ export default function WritePage() {
         actions={<>
           <Button variant="ghost" onClick={() => navigate('/gzh')}><ChevronLeft />文章</Button>
           <Button variant="ghost" onClick={() => setVersionsOpen(true)}><History />版本</Button>
-          <Button variant="outline" onClick={() => setOverlay(true)} title="全屏看手机预览，底下换样式"><Eye />预览</Button>
           <StatusActions id={id} status={a.status} hasDraft={!!d.latest} dirty={dirty} />
-          <Button variant="outline" disabled={!result || copying} onClick={doCopy} title="复制带样式的正文，去公众号后台粘贴"><Copy />{copying ? '复制中…' : '复制到公众号'}</Button>
           <Button disabled={!dirty || save.isPending} onClick={doSave} title="⌘ + 回车"><Save />{save.isPending ? '保存中…' : '保存'}</Button>
         </>} />
       <PageBody>
         <ViewTabs className="mb-4 xl:hidden" label="写作页视图" value={view} onChange={setView} items={[...VIEWS]} />
-        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_400px]">
+        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_minmax(0,1fr)]">
           <ChatPane data={d} beforeSend={beforeSend} onShowDraft={() => setView('preview')}
             className={cn('lg:sticky lg:top-4 lg:h-[calc(100dvh-10rem)]', view === 'chat' ? '' : 'hidden lg:flex')} />
           <div className={cn('min-w-0', view === 'draft' ? '' : 'hidden xl:block')}>
@@ -148,25 +146,23 @@ export default function WritePage() {
               )}
             </Panel>
           </div>
-          <div className={cn('content-start gap-4 xl:sticky xl:top-4', view === 'preview' ? 'grid' : view === 'chat' ? 'hidden lg:grid' : 'hidden xl:grid')}>
-            {/* 样式样张 + 复制：固定在预览栏顶上，往下滚也在（窄屏 / Codex 右侧也一样） */}
-            <div className="sticky top-0 z-10 grid gap-2 rounded-xl border bg-card p-3 shadow-sm">
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{describeStyle(style)}</span>
-                <Button size="sm" variant="ghost" onClick={() => setOverlay(true)} title="全屏预览"><Expand />全屏</Button>
+          <div className={cn('min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:h-[calc(100dvh-10rem)]', view === 'preview' ? 'flex' : view === 'chat' ? 'hidden lg:flex' : 'hidden xl:flex')}>
+            {/* 固定的一条：样式下拉（选一次大多长期用）、改样式、单篇预览、复制。窄屏往下滚也停在顶上 */}
+            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2 shadow-sm">
+              <StyleSelect style={style} onChange={changeStyle} disabled={saveStyle.isPending} className="h-8 min-w-36 flex-1 sm:max-w-60" />
+              <Button size="sm" variant="ghost" onClick={() => setOverlay('edit')} title="主题色、顶部卡片、封面，边改边在手机里看"><SlidersHorizontal />改样式</Button>
+              <span className="ml-auto flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setOverlay('view')} title="在手机框里看，能切白天 / 黑夜"><Smartphone />单篇预览</Button>
                 <Button size="sm" disabled={!result || copying} onClick={doCopy} title="复制带样式的正文，去公众号后台新建图文、粘贴"><Copy />{copying ? '复制中…' : '复制到公众号'}</Button>
-              </div>
-              <StyleThumbs style={style} onChange={changeStyle} disabled={saveStyle.isPending} />
+              </span>
             </div>
-            {phone}
-            <StylePanel style={style} onChange={changeStyle} disabled={saveStyle.isPending} />
+            <ArticleWeb {...article} className="min-h-0 xl:flex-1 xl:overflow-y-auto" />
           </div>
         </div>
       </PageBody>
       {overlay && (
-        <PreviewOverlay style={style} onStyle={changeStyle} styleSaving={saveStyle.isPending} canCopy={!!result} copying={copying} onCopy={doCopy} onClose={closeOverlay}>
-          {phone}
-        </PreviewOverlay>
+        <PreviewOverlay article={article} style={style} onStyle={changeStyle} styleSaving={saveStyle.isPending} editOpen={overlay === 'edit'}
+          copying={copying} onCopy={doCopy} onClose={closeOverlay} />
       )}
       <VersionsSheet id={id} open={versionsOpen} onClose={() => setVersionsOpen(false)} current={savedVersion || null} dirty={dirty} />
     </>
