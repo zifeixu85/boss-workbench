@@ -33,13 +33,15 @@ export function addImage(pieceId: string, src: string, opts: { page?: number; by
   const page = Math.max(0, Math.floor(Number(opts.page ?? 0)) || 0)
   const cur = latestDraft(pieceId)?.draft
   const pages = cur?.pages ?? []
-  if (page > 0 && page > pages.length - 1) throw new BadRequest(`这篇只有 ${Math.max(0, pages.length - 1)} 张内页（第 1 张是封面，用 --page 0）`)
-  const where = page === 0 ? '封面' : `第 ${page} 张内页`
+  // page 正好是下一张：加一张新的图片页（A梦 2026-12-08：图片页能让 AI 生成后放进来）
+  if (page > 0 && page > pages.length) throw new BadRequest(`这篇只有 ${Math.max(0, pages.length - 1)} 张内页（第 1 张是封面，用 --page 0；加一张新的用 --page ${Math.max(1, pages.length)}）`)
+  if (page > 0 && page === pages.length && pages.length >= 18) throw new BadRequest('一篇最多 18 张图')
+  const where = page === 0 ? '封面' : page === pages.length ? `新加的第 ${page} 张内页` : `第 ${page} 张内页`
   const id = storeImage(src, { origin: opts.origin, name: `${opts.what}（${p.title}）`, desc: `${opts.what}（来源：${opts.origin}），放进稿子时存的一份`, usage: `「${p.title}」的${where}` })
   // 放进来的是一张普通的图：封面回到“大字 + 图”的画法（之前是整张 AI 封面的话）
   const next = page === 0
     ? { ...(cur ?? {}), cover: { ...(cur?.cover ?? {}), pad: id, template: cur?.cover?.template === 'a_image' ? 'a_cover1' : cur?.cover?.template, style: null } }
-    : { ...(cur ?? {}), pages: pages.map((x, i) => (i === page ? { ...x, pad: id } : x)) }
+    : { ...(cur ?? {}), pages: page === pages.length ? [...(pages.length ? pages : [{ role: '封面', text: p.title }]), { role: '内页', text: '', pad: id }] : pages.map((x, i) => (i === page ? { ...x, pad: id } : x)) }
   const saved = saveVersion(pieceId, next, { origin: '手动修改', author: opts.by, note: `${where}换成${opts.what}` })
   return { id: pieceId, title: p.title, asset: id, origin: opts.origin, where, version: saved.version, open: { kind: 'xhs-piece', id: pieceId }, path: `/content/studio/${pieceId}` }
 }

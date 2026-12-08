@@ -65,6 +65,7 @@
 @container (min-width: 650px) {
   .xhs-preview { grid-template-columns: minmax(0, 360px) minmax(180px, 1fr); }
   .xhs-cover-layout { grid-template-columns: 300px minmax(0, 1fr); }
+  .xhs-cover-stage { position: sticky; top: 12px; }
 }
 @media (min-width: 768px) { .xhs-workspace-grid { margin-inline: 32px; } .xhs-workspace > header { padding-inline: 32px; } }
 @media (min-width: 1024px) {

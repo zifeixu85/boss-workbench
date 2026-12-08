@@ -168,6 +168,14 @@ export function PageArt({ page, index, total, cover, className }: { page: PageLi
   const [a, ...rest] = lines(page.text)
   const todo = /【待补/.test(page.text)
   const pad = page.pad ?? padFor(page.text, cover.pad, index)
+  // 用户上传 / 对话里生成后放进来的图（A梦 2026-12-08：图片页就是一张完整的图，不再叠字）
+  if (page.pad && /^a_(img|gen)_[0-9a-z]{8}$/.test(page.pad)) {
+    return (
+      <Frame cover={cover} generated={page.pad.startsWith('a_gen_')} className={className} label={`第 ${index + 1} 张图${page.text ? `：${page.text}` : ''}`}>
+        <div className="xc-full"><Pad pad={page.pad} /></div>
+      </Frame>
+    )
+  }
   return (
     <Frame cover={cover} generated={!todo && pad.startsWith('a_gen_')} className={className} label={`第 ${index + 1} 张图：${page.text}`}>
       <div className="xc-page-no">{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</div>

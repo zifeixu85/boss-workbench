@@ -81,22 +81,27 @@ export function coverDir(pieceId: string): string {
 }
 const stamp = () => nowIso().replace(/[-:]/g, '').replace(/\.\d+Z$/, '').replace('T', '-')
 
-/** 一张照片记进这一篇（出封面时垫进去）：原样复制一份到这篇的文件夹，再记成实拍素材，回编号。不改稿件 */
-function keepPhoto(pieceId: string, name: string, write: (to: string) => void) {
+/** 一张照片记进这一篇：出封面时垫进去的放 出封面/<编号>/照片/，图片页上传的放 图片页/<编号>/；原样复制一份再记成实拍素材，回编号。不改稿件 */
+function keepPhoto(pieceId: string, name: string, write: (to: string) => void, kind: '封面' | '图片页' = '封面') {
   const p = pieceRow(pieceId)
   const ext = extname(name).toLowerCase()
   if (!/^\.(png|jpe?g|webp)$/.test(ext)) throw new BadRequest('只收 png、jpg、webp 照片')
-  const dir = join(coverDir(pieceId), '照片')
+  const dir = kind === '封面' ? join(coverDir(pieceId), '照片') : join(ASSET_DIR(), '图片页', p.id)
   mkdirSync(dir, { recursive: true })
   const src = join(dir, `${stamp()}-${uid('f').slice(-4)}${ext === '.jpeg' ? '.jpg' : ext}`)
   write(src)
   if (statSync(src).size > 9 * 1024 * 1024) { rmSync(src, { force: true }); throw new BadRequest('照片太大了（最多 9MB）') }
-  const id = storeImage(src, { origin: '实拍', name: `出封面用的照片（${p.title}）`, desc: `照片「${name.slice(0, 60)}」，出封面时垫给 Codex`, usage: `「${p.title}」的封面参考` })
+  const id = kind === '封面'
+    ? storeImage(src, { origin: '实拍', name: `出封面用的照片（${p.title}）`, desc: `照片「${name.slice(0, 60)}」，出封面时垫给 Codex`, usage: `「${p.title}」的封面参考` })
+    : storeImage(src, { origin: '实拍', name: `图片页（${p.title}）`, desc: `上传的图片「${name.slice(0, 60)}」，当这篇的一张图片页`, usage: `「${p.title}」的图片页` })
   return { asset: id }
 }
 /** 网页上传的照片（已经解好的字节） */
 export const savePhoto = (pieceId: string, file: { name: string; bytes: Uint8Array }) =>
   keepPhoto(pieceId, file.name, (to) => writeFileSync(to, file.bytes))
+/** 网页上传的图片页（A梦 2026-12-08：图片页让用户自己上传、能排序）。只记素材，放进哪一页由网页改稿件 */
+export const savePageImage = (pieceId: string, file: { name: string; bytes: Uint8Array }) =>
+  keepPhoto(pieceId, file.name, (to) => writeFileSync(to, file.bytes), '图片页')
 /** 命令行给的照片路径（助理用 --photo）：原图不动，复制一份 */
 export function savePhotoFile(pieceId: string, path: string) {
   if (!existsSync(path) || !statSync(path).isFile()) throw new NotFound(`找不到这张照片：${path}`)

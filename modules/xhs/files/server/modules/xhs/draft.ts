@@ -53,7 +53,8 @@ export function normalizeDraft(input: unknown, base?: Partial<Draft>, pillarId?:
     const o = (p && typeof p === 'object' ? p : { text: p }) as Record<string, unknown>
     const role: DraftPage['role'] = o.role === '封面' || (i === 0 && o.role !== '内页') ? '封面' : '内页'
     return { role, text: str(o.text, 200), pad: typeof o.pad === 'string' ? o.pad : null }
-  }).filter((p) => p.text.trim()).slice(0, 9)
+  // 图片页（A梦 2026-12-08）：用户自己上传的图可以不带字，有图就留；小红书一篇最多 18 张
+  }).filter((p) => p.text.trim() || isImagePad(p.pad)).slice(0, 18)
   const coverIn = (pick('cover') ?? {}) as Partial<DraftCover>
   const fallback = defaultCover(pillarId, title)
   const pad = PADS.includes(coverIn.pad as never) || isImagePad(coverIn.pad) ? coverIn.pad! : fallback.pad

@@ -43,5 +43,12 @@ export async function uploadCoverPhoto(id: string, file: File): Promise<string> 
   const r = await api.post<{ asset: string }>(`/m/xhs/pieces/${encodeURIComponent(id)}/cover-photos`, { name, data })
   return r.asset
 }
+/** 上传一张图片页（同样先缩小再传），回素材编号；放进第几页由创作页改稿件 */
+export async function uploadPageImage(id: string, file: File): Promise<string> {
+  const data = await shrinkPhoto(file)
+  const name = `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`
+  const r = await api.post<{ asset: string }>(`/m/xhs/pieces/${encodeURIComponent(id)}/page-images`, { name, data })
+  return r.asset
+}
 export const useSend = () => useWrite(({ id, text, pin }: { id: string; text: string; pin?: string | null }) => api.post<{ ai_id: string }>(`/m/xhs/pieces/${id}/messages`, { text, pin }))
 export const useGenerateTopics = () => useWrite((b: { direction?: string; count?: number }) => api.post<{ job_id: string }>('/m/xhs/topics/generate', b), '已经让本机 Codex 出选题了，写好会出现在灵感池')

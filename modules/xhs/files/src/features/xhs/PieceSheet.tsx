@@ -52,7 +52,7 @@ export function PieceSheet() {
               <div className="flex flex-col items-center gap-3 md:sticky md:top-0 md:self-start">
                 <ViewTabs label="手机画面" value={view} onChange={setView} items={[{ value: '发现页', label: '发现页' }, { value: '笔记页', label: '笔记页' }]} />
                 <PhonePreview account={p!.account} draft={data.draft} view={view} selfNote={p!.note_id} comments={data.comments} stats={p!.status === '已发布' && p!.total ? { likes: p!.total.likes, saves: p!.total.saves, comments: p!.total.comments, date: p!.published_at!.slice(0, 10) } : null} />
-                <p className="text-center text-[12px] text-muted-foreground">{view === '发现页' ? '红框是这篇，旁边是自己最近的笔记和收藏的同行笔记' : p!.status === '已发布' ? '点图片翻页；评论是赞最多的几条（后台导出的）' : '点图片翻页；封面和内页按模板实时画'}</p>
+                <p className="text-center text-[12px] text-muted-foreground">{view === '发现页' ? '红框是这篇，旁边是自己最近的笔记和收藏的同行笔记' : p!.status === '已发布' ? '点图片翻页；评论是赞最多的几条（后台导出的）' : '点图片翻页；封面照内置风格出，图片页是上传的图'}</p>
               </div>
               <div className="min-w-0">{p!.status === '已发布' ? <Published d={data} /> : <Draft d={data} />}</div>
             </div>

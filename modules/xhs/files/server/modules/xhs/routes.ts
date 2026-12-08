@@ -93,13 +93,15 @@ contentRoutes.post('/pieces/:id/image', async (c) => c.json(ok(await putChatImag
 // 内置封面风格（方案 A）：风格清单、上传垫图用的照片、让本机 Codex 照着样张整张出封面（进度在创作对话里）
 contentRoutes.get('/cover-styles', (c) => c.json(ok(covers.coverStyles())))
 // 照片用 JSON 传（base64）：工作台的写接口只收 JSON（防跨站写入），网页先把照片缩到 1600 像素以内再传
-contentRoutes.post('/pieces/:id/cover-photos', async (c) => {
-  const b = await body(c)
+const photoOf = (b: Record<string, unknown>) => {
   const data = typeof b.data === 'string' ? b.data.replace(/^data:image\/[a-z]+;base64,/, '') : ''
   if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) throw new BadRequest('选一张照片')
   if (data.length > covers.PHOTO_B64_MAX) throw new BadRequest('照片太大了，换一张小一点的')
-  return c.json(ok(covers.savePhoto(c.req.param('id'), { name: String(b.name ?? 'photo.jpg'), bytes: new Uint8Array(Buffer.from(data, 'base64')) })))
-})
+  return { name: String(b.name ?? 'photo.jpg'), bytes: new Uint8Array(Buffer.from(data, 'base64')) }
+}
+contentRoutes.post('/pieces/:id/cover-photos', async (c) => c.json(ok(covers.savePhoto(c.req.param('id'), photoOf(await body(c))))))
+// 图片页：用户自己上传（只记素材；放进第几页、排序由网页改稿件再保存）
+contentRoutes.post('/pieces/:id/page-images', async (c) => c.json(ok(covers.savePageImage(c.req.param('id'), photoOf(await body(c))))))
 contentRoutes.post('/pieces/:id/cover', async (c) => c.json(ok(covers.generateCover(c.req.param('id'), await body(c), WEB))))
 contentRoutes.post('/pieces/:id/restore', async (c) => c.json(ok(pieces.restoreVersion(c.req.param('id'), Number((await body(c)).version), WEB))))
 /** 发布前检查的词表：网页边改边查用（shared/xhs-check.ts 是同一套规则） */

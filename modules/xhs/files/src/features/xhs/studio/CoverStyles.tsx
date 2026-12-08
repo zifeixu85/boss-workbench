@@ -94,12 +94,12 @@ export function CoverStyles({ pieceId, draft, running, readOnly, beforeGenerate 
       </div>
       {!styles ? <div className="h-40 animate-pulse rounded-lg bg-muted" /> : (
         <>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
             {picks.map((s) => <Thumb key={s.id} s={s} on={pick === s.id} current={draft.cover.template === 'a_image' && draft.cover.style === s.id} onPick={() => choose(s.id)} />)}
           </div>
           <details className="group">
             <summary className="cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">更多风格（{more.length} 种）</summary>
-            <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-6">
+            <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
               {more.map((s) => <Thumb key={s.id} s={s} on={pick === s.id} current={draft.cover.template === 'a_image' && draft.cover.style === s.id} onPick={() => choose(s.id)} />)}
             </div>
           </details>
