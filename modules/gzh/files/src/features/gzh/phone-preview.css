@@ -1,24 +1,24 @@
 /* 公众号文章的样子（规范允许的唯一一处自定义样式：照公众号文章页画，不跟工作台风格走）。归属：公众号写作模块。 */
-/* 文章本身：网页摊开和手机框里共用 */
+/* 文章本身：网页摊开和手机框里共用。正文左右的空由样式自己留（摸鱼杂志 10px、其他 32px，和 A梦 公众号写作编辑器的公众号版一样），这里不再加，免得两层叠起来太宽 */
 .gzh-art { color: #191919; }
-.gzh-art__title { margin: 0 0 14px; font: 600 22px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #191919; letter-spacing: .01em; word-break: break-word; }
-.gzh-art__meta { margin: 0 0 22px; font: 15px/1.4 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / .3); display: flex; flex-wrap: wrap; gap: 0 8px; }
+.gzh-art__title { margin: 0 16px 14px; font: 600 22px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #191919; letter-spacing: .01em; word-break: break-word; }
+.gzh-art__meta { margin: 0 16px 22px; font: 15px/1.4 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / .3); display: flex; flex-wrap: wrap; gap: 0 8px; }
 .gzh-art__account { color: #576b95; }
 .gzh-art__body { overflow-wrap: break-word; }
 .gzh-art__body img { max-width: 100% !important; height: auto; }
 .gzh-art__empty { padding: 48px 24px; text-align: center; font: 14px/1.7 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / .4); }
 
 /* 写作页默认：网页摊开，白底，宽度照公众号正文（约 600px） */
-.gzh-web { background: #fff; border-radius: 12px; border: 1px solid var(--border); padding: 28px clamp(16px, 4vw, 40px) 48px; }
-.gzh-web .gzh-art { max-width: 600px; margin: 0 auto; }
+.gzh-web { background: #fff; border-radius: 12px; border: 1px solid var(--border); padding: 28px 0 32px; }
+.gzh-web .gzh-art { max-width: 677px; margin: 0 auto; }
 
 /* 单篇预览：手机框 */
 .gzh-phone { width: 100%; max-width: 390px; margin: 0 auto; border-radius: 36px; padding: 10px; background: #1f2329; box-shadow: 0 18px 40px -18px rgb(0 0 0 / .45); }
 .gzh-phone__screen { border-radius: 28px; overflow: hidden; background: #fff; color: #191919; display: flex; flex-direction: column; height: min(760px, calc(100dvh - 120px)); min-height: 420px; transition: background-color .2s; }
 .gzh-phone__bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 6px; font: 600 13px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; }
 .gzh-phone__nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; font: 15px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; border-bottom: 1px solid #f0f0f0; }
-.gzh-phone__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px 40px; }
-.gzh-phone__foot { margin-top: 28px; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / .3); }
+.gzh-phone__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px 0 24px; }
+.gzh-phone__foot { margin: 8px 16px 0; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / .3); }
 /* 黑夜：照微信深色模式的近似——底色 #191919，正文整体反色再转回色相，图片再反一次保持原样 */
 .gzh-phone.is-dark .gzh-phone__screen { background: #191919; }
 .gzh-phone.is-dark .gzh-phone__bar, .gzh-phone.is-dark .gzh-phone__nav { color: rgb(255 255 255 / .85); border-color: #2a2a2a; }

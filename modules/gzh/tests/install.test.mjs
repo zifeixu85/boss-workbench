@@ -65,7 +65,7 @@ test('只装公众号：菜单、命令、Codex 白名单都在；选题 → 存
   const b = bench('alone')
   assert.equal(b.db((d) => d.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'gzh%'").get().n), 0)
   const r = add(b, 'gzh', PACK)
-  assert.match(r.out, /装好了：公众号写作 0\.2\.2/)
+  assert.match(r.out, /装好了：公众号写作 0\.2\.3/)
   assert.equal(b.cli('settings-set', '--owner', '哆啦', '--business', '哆啦 AI 工作室').code, 0)
   assert.match(b.cli('modules').out, /开着 {2}公众号写作（gzh）/)
 

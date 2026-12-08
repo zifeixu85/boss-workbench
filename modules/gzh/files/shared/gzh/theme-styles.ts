@@ -64,7 +64,8 @@ function stylesOf(t:ResolvedTheme){
   return {
     /** 外层：技能的 surface + 正文区 body（顶部卡片夹在两层之间） */
     root:styleString({'max-width':isMoyu?'677px':undefined,margin:isMoyu?'0 auto':undefined,overflow:isMoyu?'hidden':undefined,color:c.text,'background-color':c.background,'font-family':c.bodyFont,'font-size':`${fontSize}px`,'line-height':String(lineHeight),'letter-spacing':isMoyu?'.5px':undefined,'word-break':'break-word','text-align':'left'}),
-    body:styleString({padding:isMoyu?'28px 20px 84px':'38px 32px 90px'}),
+    /** 正文区左右留白照编辑器“公众号”平台：摸鱼 10px（sideGutter），其他 32px；顶部卡片、卡片下的封面同样 10px */
+    body:styleString({padding:isMoyu?'28px 10px 84px':'38px 32px 90px'}),
     h1:styleString(h1),
     h2:styleString({...commonHeading,...h2Decoration(c,accent)}),
     h3:styleString({...commonHeading,margin:'1.7em 0 .8em','font-size':isMoyu?'1.08em':'1.16em',color:isMoyu?c.text:accent}),
@@ -135,7 +136,7 @@ function stylesOf(t:ResolvedTheme){
     tocNumber:styleString({display:'block',margin:'0 0 4px','font-size':'9px','font-weight':'700','letter-spacing':'1px',opacity:'.72'}),
     tocTitle:styleString({display:'block','font-size':'12px','font-weight':'700','line-height':'1.45'}),
     // 顶部作者名片（技能 renderTopCard 的 author 分支）
-    authorCard:styleString({display:'flex','align-items':'center',gap:'12px',margin:'22px 20px 0',padding:'12px 14px',background:c.soft,border:`1px solid ${c.accentSoft}`,'border-radius':'12px'}),
+    authorCard:styleString({display:'flex','align-items':'center',gap:'12px',margin:'22px 10px 0',padding:'12px 14px',background:c.soft,border:`1px solid ${c.accentSoft}`,'border-radius':'12px'}),
     authorAvatar:styleString({display:'inline-flex','align-items':'center','justify-content':'center',width:'38px',height:'38px','flex-shrink':'0',color:'#ffffff','background-color':accent,'border-radius':'11px','font-size':'18px','font-weight':'900','line-height':'38px'}),
     /** 作者名片上的头像图（给了 authorAvatar 时代替上面的首字方块） */
     authorAvatarImg:styleString({display:'block',width:'46px',height:'46px','flex-shrink':'0',margin:'0','border-radius':'50%','object-fit':'cover',border:'2px solid #ffffff','box-shadow':`0 0 0 1px ${c.accentSoft}`}),
@@ -146,7 +147,7 @@ function stylesOf(t:ResolvedTheme){
     authorMetaLine:styleString({display:'block','margin-top':'3px',color:accent,'font-size':'10px','line-height':'1.45'}),
     authorLabel:styleString({display:'inline-block','flex-shrink':'0',padding:'3px 8px',color:accent,border:`1px solid ${c.accentSoft}`,'border-radius':'999px','font-size':'9px','font-weight':'700','background-color':'transparent'}),
     // 顶部杂志封面卡（技能 renderTopCard 的 magazine 分支）
-    magazineCard:styleString({margin:'24px 20px 0',border:`1px solid ${c.accentSoft}`,'border-radius':'16px',overflow:'hidden'}),
+    magazineCard:styleString({margin:'24px 10px 0',border:`1px solid ${c.accentSoft}`,'border-radius':'16px',overflow:'hidden'}),
     magazineInner:styleString({padding:'22px 22px 18px'}),
     magazineHead:styleString({display:'flex','align-items':'center',gap:'8px','margin-bottom':'18px'}),
     magazineDot:styleString({display:'inline-block',width:'7px',height:'7px',background:accent,'border-radius':'50%',overflow:'hidden'}),
@@ -165,7 +166,7 @@ function stylesOf(t:ResolvedTheme){
     magazineEmphasis:styleString({color:accent}),
     // 封面放进正文（技能 renderCoverHtml / renderInlineCover）：最上面整宽一张；顶部卡片下面带圆角；第一段后面就是普通图片卡片（figure + img）
     cover:styleString({width:'100%',margin:'0',padding:'0','background-color':c.soft}),
-    coverAfterCard:styleString({width:'auto',margin:'18px 20px 0',padding:'0','background-color':'transparent','border-radius':'12px',overflow:'hidden'}),
+    coverAfterCard:styleString({width:'auto',margin:'18px 10px 0',padding:'0','background-color':'transparent','border-radius':'12px',overflow:'hidden'}),
     coverImg:styleString({display:'block',width:'100%',height:'auto','aspect-ratio':'2.35 / 1','object-fit':'cover',margin:'0'}),
     // 脚注（技能没有，按主题配色）
     sup:styleString({'font-size':'.75em',color:accent}),
