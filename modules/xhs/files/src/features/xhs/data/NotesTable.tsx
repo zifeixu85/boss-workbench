@@ -34,7 +34,7 @@ export function NotesTable({ data, traffic }: { data: DataPage; traffic: string 
                   <span className="w-9 shrink-0 overflow-hidden rounded-sm shadow-sm">{n.cover ? <CoverArt text={n.cover_text ?? n.title} cover={n.cover} pages={n.pages} seed={n.title} /> : <span className="block aspect-[3/4] bg-muted" />}</span>
                   <span className="min-w-0">
                     <span className="line-clamp-1 font-medium hover:text-primary">{n.title}</span>
-                    <span className="block text-xs text-muted-foreground">{n.kind} · {md(n.date)} {n.published_at.slice(11, 16)} · {n.pillar_name}</span>
+                    <span className="block text-xs text-muted-foreground">{n.kind} · {md(n.date)} {n.published_at.slice(11, 16)}{n.pillar_name ? ` · ${n.pillar_name}` : ''}</span>
                   </span>
                 </button>
               </TableCell>

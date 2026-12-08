@@ -235,7 +235,7 @@ export function reminders() {
   }
   if (through && through < addDays(t, -1)) {
     const missing = notes.filter((n) => !n.organic && n.date < t).length
-    out.push({ id: 'fresh', tone: 'warn', title: `笔记数据停在 ${md(through)}`, detail: `今早“小红书笔记数据”没导进来（平台改了导出表的列名），${missing} 篇还没有数据，这几天的数先别下结论。`, action: { label: '去数据源看看', kind: 'link', value: '/sources?source=src_xhs_notes' } })
+    out.push({ id: 'fresh', tone: 'warn', title: `笔记数据停在 ${md(through)}`, detail: `今早“小红书笔记数据”没导进来（平台改了导出表的列名），${missing} 篇还没有数据，这几天的数先别下结论。`, action: { label: '去导入数据', kind: 'link', value: '/content/import' } })
   }
   return out.slice(0, 3)
 }

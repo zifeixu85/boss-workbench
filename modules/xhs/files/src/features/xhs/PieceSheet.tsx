@@ -184,7 +184,7 @@ function Published({ d }: { d: PieceDetail }) {
   if (!p.total) {
     return <>
       <RelatedNotes items={d.related} />
-      <div className="mb-6 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">这篇还没有数据：笔记数据停在 {md(daily?.through ?? '2026-10-25')}，今早的导入没成功（平台改了导出表的列名）。<Link to="/sources?source=src_xhs_notes" className="text-primary hover:underline">去数据源看看</Link>，导入修好后这里自动出现第 1、3、7 天。</div>
+      <div className="mb-6 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">这篇还没有数据：笔记数据停在 {md(daily?.through ?? '2026-10-25')}，今早的导入没成功（平台改了导出表的列名）。<Link to="/content/import" className="text-primary hover:underline">去导入数据</Link>，导入修好后这里自动出现第 1、3、7 天。</div>
       <Topic p={p} />
     </>
   }
@@ -215,7 +215,7 @@ function Published({ d }: { d: PieceDetail }) {
                   {m.row ? <>
                     <td className="num px-3 py-2 text-right">{thousands(m.row.reads)}</td><td className="num px-3 py-2 text-right text-muted-foreground">{m.row.paid_reads == null ? '—' : thousands(m.row.paid_reads)}</td>
                     <td className="num px-3 py-2 text-right">{thousands(m.row.saves)}</td><td className="num px-3 py-2 text-right">{thousands(m.row.new_followers)}</td>
-                  </> : <td colSpan={4} className="px-3 py-2 text-right text-xs text-muted-foreground">{m.state === 'waiting' ? `还没到（${md(m.date)}）` : <span className="text-warn">{md(m.date)} 的数据没导进来（今早导入失败）<Link to="/sources?source=src_xhs_notes" className="ml-1.5 text-primary hover:underline">去数据源</Link></span>}</td>}
+                  </> : <td colSpan={4} className="px-3 py-2 text-right text-xs text-muted-foreground">{m.state === 'waiting' ? `还没到（${md(m.date)}）` : <span className="text-warn">{md(m.date)} 的数据没导进来（今早导入失败）<Link to="/content/import" className="ml-1.5 text-primary hover:underline">去导入</Link></span>}</td>}
                 </tr>
               ))}
             </tbody>

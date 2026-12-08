@@ -40,7 +40,9 @@ const isFollowers = (f: string) => /粉丝/.test(f)
 export function notesFile(): { rel: string; name: string; data_date: string | null; imported_at: string | null } | null {
   const dir = get<{ d: string | null }>('SELECT inbox_dir AS d FROM data_sources WHERE id = :s', { s: NOTES_SOURCE })?.d
   if (!dir || !existsSync(join(ROOT, dir)) || !canReadKbPath(join(ROOT, dir))) return null
-  const files = readdirSync(join(ROOT, dir)).filter((f) => /\.(csv|txt|tsv)$/i.test(f) && !isFollowers(f) && canReadKbPath(join(ROOT, dir, f)) && statSync(join(ROOT, dir, f)).isFile()).sort()
+  // 最新一份 = 最后放进来的（小红书 › 导入数据 可能补拖更早日期的表，不能按文件名排）
+  const files = readdirSync(join(ROOT, dir)).filter((f) => /\.(csv|txt|tsv)$/i.test(f) && !isFollowers(f) && canReadKbPath(join(ROOT, dir, f)) && statSync(join(ROOT, dir, f)).isFile())
+    .map((f) => ({ f, t: statSync(join(ROOT, dir, f)).mtimeMs })).sort((a, b) => a.t - b.t || a.f.localeCompare(b.f)).map((x) => x.f)
   const name = files.at(-1)
   if (!name) return null
   const rel = relative(ROOT, join(ROOT, dir, name))
@@ -78,6 +80,15 @@ function followerRows(notesRel: string, dataDate: string): { tbl: Tbl; key: stri
 }
 
 type Note = { id: string; title: string; published_at: string }
+
+/** 发布时间 → 2026-11-12T20:39：认“2026年11月12日20时39分41秒”（内容分析导出的）、“2026-11-12 20:39(:41)”、“2026/11/12 20:39” */
+export function pubOf(s: string): string | null {
+  const m = s.trim().match(/^(\d{4})\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?\s*[T\s]?\s*(\d{1,2})\s*[时:：]\s*(\d{1,2})/)
+  if (!m) return null
+  const p = (x: string) => x.padStart(2, '0')
+  const v = `${m[1]}-${p(m[2])}-${p(m[3])}T${p(m[4])}:${p(m[5])}`
+  return Number.isNaN(Date.parse(`${v}:00`)) ? null : v
+}
 type StatRow = { impressions: number; reads: number; likes: number; saves: number; comments: number; shares: number; new_followers: number; spend: number; stats_date: string }
 
 /** 按新对照重新导入笔记数据表 */
@@ -99,6 +110,7 @@ export function reimportNotes(actor: string) {
   const iTitle = colOf('xhs_notes.title')
   const iPub = colOf('xhs_notes.published_at')
   const iTraffic = colOf('xhs_note_stats.traffic')
+  const iKind = colOf('xhs_notes.kind')
   if (iTitle < 0) throw new BadRequest('对照里没有“笔记标题”，认不出是哪篇笔记')
 
   const dataDate = file.data_date ?? get<{ d: string }>("SELECT data_date AS d FROM import_runs WHERE source_id = :s AND status = '失败' ORDER BY started_at DESC LIMIT 1", { s: NOTES_SOURCE })?.d
@@ -111,11 +123,15 @@ export function reimportNotes(actor: string) {
   const problems: { 行: number; 原因: string }[] = []
   const seen = new Set<string>()
   const fresh: string[] = []
+  // 工作台里还没有的笔记（内容分析导出的是账号全部笔记）：有标题、认得出发布时间就按表建上；撤销这一批时一起删掉
+  const created: Note[] = []
   for (const r of table.rows) {
     const title = r.cells[iTitle]?.trim() ?? ''
-    const pub = iPub >= 0 ? r.cells[iPub]?.trim().replace(' ', 'T').slice(0, 16) ?? '' : ''
-    const note = byTitle.get(title) ?? byPub.get(pub)
-    if (!note) { problems.push({ 行: r.line, 原因: `找不到「${title || '没有标题'}」这篇笔记（工作台的笔记里没有）` }); continue }
+    const pub = iPub >= 0 ? pubOf(r.cells[iPub] ?? '') ?? '' : ''
+    let note = byTitle.get(title) ?? (pub ? byPub.get(pub) : undefined)
+    const isNew = !note && !!title && !!pub && pub.slice(0, 10) <= dataDate
+    if (isNew) note = { id: uid('xn'), title: title.slice(0, 200), published_at: pub }
+    if (!note) { problems.push({ 行: r.line, 原因: `找不到「${title || '没有标题'}」这篇笔记（工作台里没有，表里也没有认得出的发布时间）` }); continue }
     const traffic = iTraffic >= 0 && /推广|投流|薯条|聚光/.test(r.cells[iTraffic] ?? '') ? '投流' : '自然'
     const key = `${note.id}|${traffic}`
     if (seen.has(key)) { problems.push({ 行: r.line, 原因: `「${note.title}」的${traffic}数据重复了，只导第一行` }); continue }
@@ -130,8 +146,13 @@ export function reimportNotes(actor: string) {
     }
     if (bad) { problems.push({ 行: r.line, 原因: bad }); continue }
     seen.add(key)
-    const prev = get<StatRow>('SELECT * FROM xhs_note_stats WHERE note_id = :n AND traffic = :t', { n: note.id, t: traffic })
-    if (!prev && traffic === '自然') fresh.push(note.title)
+    if (isNew) { // 数都读得出才建这篇（先写笔记，再写它的数）
+      const kind = iKind >= 0 && /视频/.test(r.cells[iKind] ?? '') ? '视频' : '图文'
+      rows.push({ tbl: 'xhs_notes', key: note.id, values: { title: note.title, kind, published_at: note.published_at } })
+      created.push(note); byTitle.set(title, note); byPub.set(note.published_at, note)
+    }
+    const prev = isNew ? undefined : get<StatRow>('SELECT * FROM xhs_note_stats WHERE note_id = :n AND traffic = :t', { n: note.id, t: traffic })
+    if (!prev && !isNew && traffic === '自然') fresh.push(note.title)
     const stats: StatRow = {
       impressions: v.impressions ?? prev?.impressions ?? 0, reads: v.reads ?? prev?.reads ?? 0, likes: v.likes ?? prev?.likes ?? 0, saves: v.saves ?? prev?.saves ?? 0,
       comments: v.comments ?? prev?.comments ?? 0, shares: v.shares ?? prev?.shares ?? 0, new_followers: v.new_followers ?? prev?.new_followers ?? 0,
@@ -154,7 +175,7 @@ export function reimportNotes(actor: string) {
   const at = stamp()
   const rule = listRules().find((r) => r.source_id === NOTES_SOURCE && r.target === TARGET)
   const noteCount = new Set(statRows.map((r) => r.key.split('|')[0])).size
-  const message = `按新对照重新导入了 ${md(dataDate)} 的笔记数据：${noteCount} 篇（${statRows.length} 行，投流的单独一行）${fresh.length ? `；「${fresh[0]}」第一次有数` : ''}${lastFans ? `；粉丝数补到 ${md(dataDate)}（${lastFans.followers.toLocaleString('zh-CN')}）` : ''}${problems.length ? `；${problems.length} 行没导` : ''}`
+  const message = `导入了 ${md(dataDate)} 的笔记数据：${noteCount} 篇（${statRows.length} 行，投流的单独一行）${created.length ? `；其中 ${created.length} 篇工作台里原来没有，按表建上了（撤销这次导入会一起删掉）` : ''}${fresh.length ? `；「${fresh[0]}」第一次有数` : ''}${lastFans ? `；粉丝数补到 ${md(dataDate)}（${lastFans.followers.toLocaleString('zh-CN')}）` : ''}${problems.length ? `；${problems.length} 行没导（${problems[0].原因}${problems.length > 1 ? ' 等' : ''}）` : ''}`
   return tx(() => {
     const batchId = writeRows({
       origin: '自己的', source_id: NOTES_SOURCE, rule_id: rule?.id ?? null, channel_id: null, label: `小红书笔记数据 ${md(dataDate)} · ${noteCount} 篇`,
@@ -164,7 +185,7 @@ export function reimportNotes(actor: string) {
     run(`INSERT INTO import_runs (id, source_id, started_at, finished_at, status, file_name, data_date, date_from, rows_total, rows_ok, rows_failed, actor, message, detail, rule_id, batch_id, origin)
       VALUES (:id, :s, :at, :at, :st, :f, :d, :d, :total, :ok, :bad, :actor, :msg, :detail, :rule, :batch, '自己的')`, {
       id: runId, s: NOTES_SOURCE, at, st: problems.length ? '部分成功' : '成功', f: file.rel, d: dataDate, total: statRows.length + problems.length, ok: statRows.length, bad: problems.length,
-      actor, msg: message, detail: JSON.stringify({ 有问题的行: problems, 第一次有数: fresh }), rule: rule?.id ?? null, batch: batchId,
+      actor, msg: message, detail: JSON.stringify({ 有问题的行: problems, 第一次有数: fresh, 新建的笔记: created.map((n) => n.title) }), rule: rule?.id ?? null, batch: batchId,
     })
     run('UPDATE data_batches SET run_id = :r WHERE id = :b', { r: runId, b: batchId })
     run("UPDATE data_sources SET status = '正常', note = NULL, last_run_at = :at, last_ok_at = :at, data_through = :d WHERE id = :s", { at, d: dataDate, s: NOTES_SOURCE })
@@ -203,8 +224,10 @@ export const notesTarget: ImportTarget = {
     { value: 'xhs_note_stats.new_followers', label: '涨粉' }, { value: 'xhs_note_stats.traffic', label: '流量来源（自然 / 投流）' },
   ],
   profile: { id: 'xhs_notes', platform: '小红书', report: '专业号 · 笔记数据', channel: null, markers: ['笔记标题', '展现量', '观看量', '曝光', '阅读', '涨粉数', '新增关注'] },
-  how: '从小红书专业号后台导出“笔记数据”，放进这个数据源的导入文件夹',
+  how: '小红书创作服务平台 › 数据看板 › 内容分析，导出“笔记列表明细表”，在 内容 › 小红书 › 导入数据 拖进来',
   tables: {
+    // 工作台里原来没有、按表建上的笔记（只写这三项；撤销时删掉，它的数跟着删）
+    xhs_notes: { keys: ['id'], side: true, cols: ['title', 'kind', 'published_at'] },
     xhs_note_stats: { keys: ['note_id', 'traffic'], cols: ['impressions', 'reads', 'likes', 'saves', 'comments', 'shares', 'new_followers', 'spend', 'stats_date'] },
     xhs_note_daily: { keys: ['note_id', 'traffic', 'day'], numeric: ['day'], side: true, cols: ['date', 'impressions', 'reads', 'likes', 'saves', 'comments', 'new_followers', 'spend'] },
     xhs_followers_daily: { keys: ['date'], side: true, cols: ['followers', 'gained', 'lost'] },
