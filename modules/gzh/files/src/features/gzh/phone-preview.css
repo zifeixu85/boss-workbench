@@ -1,0 +1,14 @@
+/* 公众号文章页的手机样子（规范允许的唯一一处自定义样式：手机预览框里照公众号的样子画，不跟工作台风格走）。归属：公众号写作模块。 */
+.gzh-phone { width: 100%; max-width: 390px; margin: 0 auto; border-radius: 36px; padding: 10px; background: #1f2329; box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.45); }
+.gzh-phone__screen { border-radius: 28px; overflow: hidden; background: #fff; color: #191919; display: flex; flex-direction: column; height: min(760px, calc(100dvh - 200px)); min-height: 480px; }
+.gzh-phone__bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 6px; font: 600 13px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; }
+.gzh-phone__nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; font: 15px/1 -apple-system, "PingFang SC", sans-serif; color: #191919; border-bottom: 1px solid #f0f0f0; }
+.gzh-phone__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.gzh-phone__article { padding: 20px 16px 40px; }
+.gzh-phone__title { margin: 0 0 14px; font: 600 22px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #191919; letter-spacing: 0.01em; word-break: break-word; }
+.gzh-phone__meta { margin: 0 0 22px; font: 15px/1.4 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / 0.3); display: flex; flex-wrap: wrap; gap: 0 8px; }
+.gzh-phone__meta-account { color: #576b95; }
+.gzh-phone__body { overflow-wrap: break-word; }
+.gzh-phone__body img { max-width: 100% !important; height: auto; }
+.gzh-phone__foot { margin-top: 28px; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / 0.3); }
+.gzh-phone__empty { padding: 48px 24px; text-align: center; font: 14px/1.7 -apple-system, "PingFang SC", sans-serif; color: rgb(0 0 0 / 0.4); }

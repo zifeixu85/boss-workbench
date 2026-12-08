@@ -19,6 +19,13 @@ Copyright 2026 A梦 (ameng)（https://ameng.blog）
 
 工作台模板（`template/`）里的界面组件（`src/components/ui/`）由 shadcn/ui 生成，按 MIT License 使用（Copyright (c) 2023 shadcn）。模板通过 npm 引用的依赖（React、Radix UI、FullCalendar 的免费插件、Recharts、Hono、读日历订阅链接用的 ical.js〔MPL-2.0，原样引用、未修改〕等）各按其自身许可使用，见各依赖包自带的 LICENSE。
 
+## 公众号排版（模块包 `modules/gzh`）
+
+`modules/gzh/files/shared/gzh/` 里的 16 种公众号排版样式、摸鱼杂志版的 5 种色板、14 种代码配色和渲染代码，搬自 A梦 自己的公众号写作编辑器（同一作者，按本项目的 Apache License 2.0 一起发布）：样式数据和样式规则出自它的编辑器（v0.7.1），渲染代码参照 A梦 工作台里移植成 TypeScript 的版本。搬来时改了：解析换成模板自带的 remark；去掉了个人默认值（作者名、卡片标签、头像）和样式名里的个人名字；不带任何文风样本、示例文章或账号信息。
+
+- 默认样式“摸鱼杂志”（moyu-green）的版式（PART 章节、全文导览、开篇金句卡、圆形编号列表等）受 甲木 × 摸鱼小李 的 gzh-design-skill（https://github.com/isjiamu/gzh-design-skill ，AGPL-3.0）启发，按它的公开效果独立实现，没有复制它的代码、模板或文字。
+- 写这个编辑器时参考过 bm.md（https://github.com/miantiao-me/bm.md ）的行为（复制到公众号时图片转 data: 地址、样式写在行内），只参考做法，没有复制它的代码（bm.md 是 AGPL-3.0）。
+
 ## 配色预设
 
 `scripts/confirm_ui/themes.json`（以及由它生成的 `scripts/confirm_ui/page/themes.js`、`template/shared/theme-presets.ts`、`template/src/styles/themes.css`）里的 15 套配色，除 Jade（松石）、Wood（原木）是本项目原有的以外，其余 13 套取自 tweakcn：

@@ -1,0 +1,40 @@
+{
+  "id": "gzh",
+  "name": "公众号写作",
+  "version": "0.1.0",
+  "author": "A梦 (ameng)",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/zifeixu85/boss-workbench",
+  "tier": "进阶",
+  "summary": "公众号长文从选题到定稿一条线：改稿存成新的一版、16 种现成排版、公众号文章页的手机预览、一键复制带样式的正文去后台粘贴。不接公众号接口",
+  "needs": [],
+  "nav": [
+    { "key": "gzh", "to": "/gzh", "label": "公众号", "short": "公众号", "icon": "Newspaper", "section": "内容" }
+  ],
+  "pages": [
+    { "path": "gzh", "file": "src/features/gzh/ArticlesPage.tsx" },
+    { "path": "gzh/:id", "file": "src/features/gzh/WritePage.tsx" }
+  ],
+  "open": [
+    { "key": "gzh-article", "label": "某一篇公众号文章的写作页", "to": "/gzh/{id}", "id": "文章编号（gzh-articles 返回的 id，如 g_1a2b3c4d）" }
+  ],
+  "server": {
+    "api": "server/modules/gzh/routes.ts#gzhRoutes",
+    "cli": { "file": "server/modules/gzh/cli.ts#gzhCli", "commands": ["gzh"] },
+    "hooks": "server/modules/gzh/hooks.ts#gzhHooks",
+    "read": [
+      { "command": "gzh", "what": "公众号：在写的、定稿待发的几篇" },
+      { "command": "gzh-articles", "what": "按助理名字 --by、账号 --account、状态 --status、关键词 --q 找文章，最近动过的在前；多篇符合先问老板，再用 gzh-article 读全文" },
+      { "command": "gzh-article", "what": "读回某篇的最新一版（标题、摘要、正文、封面、作者、来源）和排版：--id 写 gzh-articles 查到的编号，接着改前先读" },
+      { "command": "gzh-accounts", "what": "公众号账号：知识库里登记的名称、定位、写给谁看、人设、风格、不碰的东西、作者署名、默认排版" },
+      { "command": "gzh-themes", "what": "排版样式（16 种）和摸鱼杂志版的色板（5 种）的编号和说明" }
+    ],
+    "write": [
+      { "command": "gzh-topic-add", "what": "记一个公众号选题（--title，可带 --angle 角度），--by 写哪位助理；回编号和打开方式" },
+      { "command": "gzh-draft-save", "what": "存一版公众号稿件（--draft 稿件 JSON：title、digest、body、author、cover、sources；改稿带 --id 存成新的一版）；只回标题、第几版和打开方式" },
+      { "command": "gzh-image-add", "what": "把一张图放进某一篇的封面（--to cover）或正文末尾（--to body），--origin 写 生成 或 实拍，存成新的一版" },
+      { "command": "gzh-style-set", "what": "换某一篇的排版（--theme 样式、--palette 色板、--top-card 顶部卡片），不算稿件版本" },
+      { "command": "gzh-account-save", "what": "登记或改一个公众号（写进知识库：定位、写给谁看、人设、风格、不碰的东西、作者署名、默认排版）；写之前先跟老板说清" }
+    ]
+  }
+}
