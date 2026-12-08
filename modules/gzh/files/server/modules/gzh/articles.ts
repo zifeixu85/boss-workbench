@@ -25,9 +25,10 @@ export interface ArticleBrief {
   /** 选题是谁记的 + 每一版的作者（去重，先来的在前） */
   people: string[]
   created_by: string; updated_at: string; path: string
+  published_on: string | null; published_url: string | null
 }
 
-export const articlePath = (id: string) => `/gzh/${id}`
+export const articlePath = (id: string) => `/gzh/write/${id}`
 const toVersion = (r: VersionRow): Version => ({
   version: r.version, by: r.saved_by, origin: r.origin, note: r.note, at: r.created_at,
   draft: { title: r.title, digest: r.digest ?? '', body: r.body, cover: r.cover ?? '', author: r.author ?? '', sources: parseList(r.sources) },
@@ -65,6 +66,7 @@ export function listArticles(f: { status?: string; q?: string; by?: string; acco
   const by = f.by?.trim()
   return rows.map((r) => ({
     id: r.id, title: r.title, status: r.status, account: r.account, version: r.version, created_by: r.created_by, updated_at: r.updated_at, path: articlePath(r.id),
+    published_on: r.published_on, published_url: r.published_url,
     people: [...new Set([r.created_by, ...(r.authors ? r.authors.split('\n') : [])])],
   })).filter((a) => !by || a.people.includes(by))
 }

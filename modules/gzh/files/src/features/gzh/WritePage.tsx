@@ -1,20 +1,24 @@
-// 写作页 /gzh/<编号>：左边改字（DraftForm），右边排版 + 公众号手机预览；保存出新版本、版本抽屉、复制到公众号、改状态。
-// 没保存的改动留在本机（sessionStorage），切走再回来还在；别人（助理）存了新版本时提示，不覆盖你手上的字。归属：公众号写作模块。
+// 写作页 /gzh/write/<编号>：左边和本机 Codex 对话（ChatPane），中间改字（DraftForm），右边排版 + 公众号手机预览；保存出新版本、版本抽屉、复制到公众号、改状态。
+// 宽屏三栏都在；中屏对话 + 稿件 / 预览二选一；窄屏（手机、Codex 右侧面板）用“预览 / 稿件 / 对话”切换，有稿子先看预览（2026-12-08 A梦 定）。
+// 没保存的改动留在本机（sessionStorage），切走再回来还在；别人（助理、对话里的 Codex）存了新版本时提示，不覆盖你手上的字。归属：公众号写作模块。
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { ChevronLeft, Copy, History, Save } from 'lucide-react'
+import { ChevronLeft, Copy, Eye, FileText, History, MessageSquare, Save } from 'lucide-react'
 import { PageHeader, PageBody, Panel } from '@/components/page'
 import { StatusBadge } from '@/components/status'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, useApi, useWrite } from '@/lib/api'
+import { ViewTabs } from '@/components/view-tabs'
+import { api, useWrite } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { todayStr } from '@/lib/format'
 import { renderArticle } from '@shared/gzh/render.ts'
 import { draftProblems, draftHints, normalizeDraft, sameDraft, EMPTY_DRAFT, type Draft } from '@shared/gzh/draft.ts'
 import { describeStyle } from '@shared/gzh/theme-config.ts'
 import type { StyleConfig } from '@shared/gzh/theme-types.ts'
-import { BASE, STATUS_TONE, type ArticleDetail } from './api'
+import { BASE, STATUS_TONE, useArticle } from './api'
+import { ChatPane } from './ChatPane'
 import { DraftForm } from './DraftForm'
 import { PhonePreview } from './PhonePreview'
 import { StylePanel } from './StylePanel'
@@ -31,10 +35,14 @@ function loadUnsaved(id: string, base: number): Draft | null {
   } catch { return null }
 }
 
+type View = 'preview' | 'draft' | 'chat'
+const VIEWS = [{ value: 'preview', label: '预览', icon: Eye }, { value: 'draft', label: '稿件', icon: FileText }, { value: 'chat', label: '对话', icon: MessageSquare }] as const
+
 export default function WritePage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const q = useApi<ArticleDetail>(`${BASE}/articles/${id}`)
+  const [params, setParams] = useSearchParams()
+  const q = useArticle(id)
   const d = q.data
   const saved: Draft | null = d ? (d.latest?.draft ?? { ...EMPTY_DRAFT, title: d.article.title, digest: d.article.reason ?? '', author: d.account?.author ?? '' }) : null
   const savedVersion = d?.latest?.version ?? 0
@@ -80,6 +88,14 @@ export default function WritePage() {
     if (problems.length) { toast.error(problems[0].message); return }
     save.mutate({ draft: clean }, { onSuccess: () => sessionStorage.removeItem(keyOf(id)) })
   }
+  // 发给 Codex 之前：手上没保存的改动先存掉，它才看得到
+  const beforeSend = async (): Promise<boolean> => {
+    if (!dirty) return true
+    if (problems.length) { toast.error(`先改好再发：${problems[0].message}`); return false }
+    try { await save.mutateAsync({ draft: clean }); sessionStorage.removeItem(keyOf(id)); return true } catch { return false }
+  }
+  const view: View = (['preview', 'draft', 'chat'] as const).find((v) => v === params.get('view')) ?? (d?.latest ? 'preview' : 'chat')
+  const setView = (v: View) => setParams((p) => { const n = new URLSearchParams(p); n.set('view', v); return n }, { replace: true })
   const changeStyle = (s: StyleConfig) => { setStyleState(s); saveStyle.mutate(s) }
   const doCopy = async () => {
     if (!result) return
@@ -99,9 +115,10 @@ export default function WritePage() {
   const hints = [...draftHints(clean), ...(result?.warnings ?? [])]
   return (
     <>
-      <PageHeader eyebrow="内容 · 公众号" title={clean.title || a.title}
+      <PageHeader eyebrow="内容 · 公众号 · 写作" title={clean.title || a.title}
         desc={<span className="flex flex-wrap items-center gap-2"><StatusBadge value={a.status} tone={STATUS_TONE[a.status]} />
           <span className="num">{savedVersion ? `第 ${savedVersion} 版` : '还没存过稿'}</span>{dirty && <span className="text-warn">· 有没保存的改动</span>}
+          {d.running && <span className="text-info">· Codex 在写第 {savedVersion + 1} 版</span>}
           {a.account && <span>· {a.account}</span>}{a.published_on && <span>· {a.published_on} 发布</span>}</span>}
         actions={<>
           <Button variant="ghost" onClick={() => navigate('/gzh')}><ChevronLeft />文章</Button>
@@ -111,17 +128,23 @@ export default function WritePage() {
           <Button disabled={!dirty || save.isPending} onClick={doSave} title="⌘ + 回车"><Save />{save.isPending ? '保存中…' : '保存'}</Button>
         </>} />
       <PageBody>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
-          <Panel title="稿件" desc={a.angle ? `角度：${a.angle}` : '改完点“保存”或按 ⌘ + 回车，存成新的一版'}>
-            <DraftForm id={id} draft={draft} onChange={setDraft} errors={dirty || !savedVersion ? errors : {}} generated={d.generated} onSave={doSave} />
-            {hints.length > 0 && (
-              <ul className="mt-4 grid gap-1 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
-                {hints.map((h) => <li key={h}>· {h}</li>)}
-              </ul>
-            )}
-          </Panel>
-          <div className="grid content-start gap-4 xl:sticky xl:top-4">
-            <StylePanel style={style} onChange={changeStyle} disabled={saveStyle.isPending} />
+        <ViewTabs className="mb-4 xl:hidden" label="写作页视图" value={view} onChange={setView} items={[...VIEWS]} />
+        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_400px]">
+          <ChatPane data={d} beforeSend={beforeSend} onShowDraft={() => setView('preview')}
+            className={cn('lg:sticky lg:top-4 lg:h-[calc(100dvh-10rem)]', view === 'chat' ? '' : 'hidden lg:flex')} />
+          <div className={cn('min-w-0', view === 'draft' ? '' : 'hidden xl:block')}>
+            <Panel title="稿件" desc={a.angle ? `角度：${a.angle}` : '改完点“保存”或按 ⌘ + 回车，存成新的一版'}>
+              <DraftForm id={id} draft={draft} onChange={setDraft} errors={dirty || !savedVersion ? errors : {}} generated={d.generated} onSave={doSave} />
+              {hints.length > 0 && (
+                <ul className="mt-4 grid gap-1 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
+                  {hints.map((h) => <li key={h}>· {h}</li>)}
+                </ul>
+              )}
+            </Panel>
+          </div>
+          <div className={cn('content-start gap-4 xl:sticky xl:top-4', view === 'preview' ? 'grid' : view === 'chat' ? 'hidden lg:grid' : 'hidden xl:grid')}>
+            {/* 窄屏（Codex 右侧）手机预览在最上面，排版挪到下面；宽屏排版在上 */}
+            <div className="order-last xl:order-none"><StylePanel style={style} onChange={changeStyle} disabled={saveStyle.isPending} /></div>
             <p className="text-center text-xs text-muted-foreground">{describeStyle(style)} · 手机上看起来是这样</p>
             <PhonePreview title={clean.title} author={clean.author} account={a.account ?? d.account?.name ?? ''} date={todayStr()} result={result} />
           </div>

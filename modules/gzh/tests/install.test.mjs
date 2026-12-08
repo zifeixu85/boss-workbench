@@ -65,7 +65,7 @@ test('只装公众号：菜单、命令、Codex 白名单都在；选题 → 存
   const b = bench('alone')
   assert.equal(b.db((d) => d.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'gzh%'").get().n), 0)
   const r = add(b, 'gzh', PACK)
-  assert.match(r.out, /装好了：公众号写作 0\.1\.0/)
+  assert.match(r.out, /装好了：公众号写作 0\.2\.0/)
   assert.equal(b.cli('settings-set', '--owner', '哆啦', '--business', '哆啦 AI 工作室').code, 0)
   assert.match(b.cli('modules').out, /开着 {2}公众号写作（gzh）/)
 
@@ -148,11 +148,11 @@ test('只装公众号：菜单、命令、Codex 白名单都在；选题 → 存
   // 今日概况、Codex：页面、对象、读写命令；workbench_write 存一版稿
   assert.match(b.cli('today').out, /## 公众号\n- 定稿待发 1 篇：《小公司接 AI，先别急着买工具》/)
   const caps = b.json('capabilities')
-  assert.deepEqual(caps.pages.find((p) => p.key === 'gzh'), { key: 'gzh', title: '公众号', trail: '内容 › 公众号', to: '/gzh', module: 'gzh' })
+  assert.deepEqual(caps.pages.filter((p) => p.module === 'gzh').map((p) => [p.title, p.to]), [['文章', '/gzh'], ['写作', '/gzh/write'], ['已发布', '/gzh/published'], ['账号', '/gzh/accounts']], '公众号一组四页')
   assert.ok(caps.objects.some((o) => o.kind === 'gzh-article'))
   assert.deepEqual(caps.read.filter((x) => x.module === 'gzh').map((x) => x.command), ['gzh', 'gzh-articles', 'gzh-article', 'gzh-accounts', 'gzh-themes'])
   assert.deepEqual(caps.write.filter((x) => x.module === 'gzh').map((x) => x.command), ['gzh-topic-add', 'gzh-draft-save', 'gzh-image-add', 'gzh-style-set', 'gzh-account-save'])
-  assert.equal(JSON.parse(b.cli('open', 'gzh-article', id, '--no-start', '--json').out).path, `/gzh/${id}?embed=1`)
+  assert.equal(JSON.parse(b.cli('open', 'gzh-article', id, '--no-start', '--json').out).path, `/gzh/write/${id}?embed=1`, 'Codex 右侧打开的是写作页')
   const called = b.last(b.node('-e', `import('./server/assistant/mcp.ts').then(async (m) => {
     const out = { write: await m.callTool('workbench_write', { command: 'gzh-draft-save', args: ['--id', '${id}', '--by', '${ASSISTANT}', '--draft', JSON.stringify({ body: '从 Codex 存的一版。' })] }) }
     try { await m.callTool('workbench_write', { command: 'gzh-nope' }) } catch (e) { out.refused = e.message }
@@ -186,7 +186,7 @@ test('和小红书一起装：两个都在“内容”下面，各用各的表�
   add(b, 'gzh', PACK)
   const caps = b.json('capabilities')
   assert.match(caps.pages.find((p) => p.key === 'content')?.trail ?? '', /^内容 › /)
-  assert.equal(caps.pages.find((p) => p.key === 'gzh')?.trail, '内容 › 公众号')
+  assert.ok(caps.pages.filter((p) => p.module === 'gzh').every((p) => p.trail.startsWith('内容 › ')), '公众号也在“内容”下')
   const nav = readFileSync(join(b.APP, 'src', 'app', 'modules.nav.gen.ts'), 'utf8')
   assert.match(nav, /key: "content"[\s\S]*key: "gzh"/)
   const xhsBefore = b.count('xhs_pieces')
@@ -218,4 +218,46 @@ test('几个公众号：没写 --account 不猜，写了不认识的说清楚；
   assert.match(b.cli('gzh-style-set', '--id', r.id, '--theme', 'nope').out, /没有“nope”这个样式/)
   assert.equal(b.json('gzh-article', '--id', r.id).style.theme, 'moyu-green')
   assert.equal(b.json('gzh-style-set', '--id', r.id, '--theme', 'literary-serif').style.theme, 'literary-serif')
+})
+
+test('写作页对话：解析 Codex 的回复、发之前的检查、采用候选（不真的跑 Codex）', { skip }, () => {
+  const b = bench('chat')
+  add(b, 'gzh', PACK)
+  assert.equal(b.cli('settings-set', '--owner', '哆啦').code, 0)
+  writeFileSync(join(b.KB, '关于我', '哆啦.md'), '# 哆啦\n')
+  const parsed = b.last(b.node('-e', `import('./server/modules/gzh/parse.ts').then(({ parseReply }) => {
+    const a = parseReply('按账号写的。当前环境缺少正式改名工具，本次未完成对话自动命名。\\n参考了：关于我/哆啦.md、../外面.md\\n<draft>{"title":"标题","digest":"摘要","body":"## 一\\\\n\\\\n正文"}</draft>')
+    const o = parseReply('给你 5 个。\\n<options field="title">[{"text":"甲","note":"直接"},"乙"]</options>')
+    const bad = parseReply('说明。<draft>{坏的</draft>')
+    console.log(JSON.stringify({ a, o, bad }))
+  })`).out)
+  assert.deepEqual(parsed.a.draft, { title: '标题', digest: '摘要', body: '## 一\n\n正文' })
+  assert.deepEqual(parsed.a.refs, ['关于我/哆啦.md'], '只认知识库里真有的文件，不认库外路径')
+  assert.equal(parsed.a.text, '按账号写的。', '和稿子无关的话去掉')
+  assert.deepEqual(parsed.o.options, { field: 'title', items: [{ text: '甲', note: '直接' }, { text: '乙', note: '' }] })
+  assert.equal(parsed.bad.broken, '稿件')
+
+  const t = b.json('gzh-topic-add', '--title', TITLE, '--by', ASSISTANT)
+  const id = t.id
+  b.json('gzh-draft-save', '--id', id, '--draft', JSON.stringify({ body: '第一段。\n\n第二段。' }), '--by', ASSISTANT)
+  // 一条预先放好的候选消息：点“用这个”存成新的一版
+  b.db((d) => d.prepare(`INSERT INTO gzh_messages (id, article_id, role, author, text, status, kind, options, created_at)
+    VALUES ('gm_t1', ?, 'ai', 'Codex', '给你 3 个开头', 'done', 'options', ?, '2026-12-08T01:00:00.000Z')`).run(id, JSON.stringify({ field: 'opening', items: [{ text: '新的开头。', note: '' }], chosen: null })))
+  const [empty, detail, adopted, after] = web(b, [
+    ['POST', `/articles/${id}/messages`, { text: '  ' }],
+    ['GET', `/articles/${id}`],
+    ['POST', '/messages/gm_t1/adopt', { index: 0 }],
+    ['GET', `/articles/${id}`],
+  ])
+  assert.equal(empty.ok, false)
+  assert.match(empty.error, /说一句/)
+  assert.deepEqual([detail.data.running, detail.data.messages.length, detail.data.messages[0].options.field], [false, 1, 'opening'])
+  assert.equal(adopted.data.version, 2)
+  assert.equal(after.data.latest.draft.body, '新的开头。\n\n第二段。', '开头换成候选，后面不动')
+  assert.equal(after.data.latest.origin, '采用候选')
+  assert.equal(after.data.messages[0].options.chosen, 0)
+  // 已放弃的不能接着对话
+  web(b, [['POST', `/articles/${id}/status`, { action: 'abandon' }]])
+  const [closed] = web(b, [['POST', `/articles/${id}/messages`, { text: '再改改' }]])
+  assert.match(closed.error, /已放弃/)
 })

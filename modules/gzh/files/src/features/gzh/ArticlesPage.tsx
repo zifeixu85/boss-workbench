@@ -1,8 +1,8 @@
-// 公众号文章列表 /gzh：状态页签（全部 / 选题 / 写稿中 / 定稿 / 已发布）+ 表格；点一行进写作页；“记一个选题”弹窗。
+// 公众号文章列表 /gzh：状态页签（全部 / 选题 / 写稿中 / 定稿；已发布的另有一页）+ 表格；点一行进写作页；“记一个选题”弹窗。
 // 已放弃的不在页签里，单独一个“看已放弃的”开关，能恢复。归属：公众号写作模块。
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { Plus } from 'lucide-react'
+import { PenLine, Plus } from 'lucide-react'
 import { PageHeader, PageBody } from '@/components/page'
 import { ViewTabs } from '@/components/view-tabs'
 import { StickyTable } from '@/components/data-view'
@@ -34,7 +34,7 @@ export default function ArticlesPage() {
   return (
     <>
       <PageHeader eyebrow="内容 · 公众号" title="公众号" desc="一篇从选题到定稿是同一条，改稿存成新的一版；写好了复制到公众号后台，自己粘贴发布。"
-        actions={<Button onClick={() => setAdding(true)}><Plus />记一个选题</Button>} />
+        actions={<><Button variant="outline" onClick={() => setAdding(true)}><Plus />记一个选题</Button><Button onClick={() => navigate('/gzh/write')}><PenLine />开写</Button></>} />
       <PageBody className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ViewTabs label="按状态" value={tab} onChange={setTab} items={STATUS_TABS.map((s) => ({ value: s, label: s, count: list.data ? count(s) : undefined }))} />
@@ -75,7 +75,7 @@ export default function ArticlesPage() {
             </StickyTable>
           )}
       </PageBody>
-      <TopicDialog open={adding} onClose={() => setAdding(false)} onSaved={(id) => navigate(`/gzh/${id}`)} />
+      <TopicDialog open={adding} onClose={() => setAdding(false)} onSaved={(id) => navigate(`/gzh/write/${id}`)} />
     </>
   )
 }

@@ -1,5 +1,5 @@
 // 写作页右上角的状态按钮：定稿 / 回去改 / 标记已发布（填日期和链接）/ 撤回发布标记 / 放弃（二次确认）/ 恢复。只有老板在网页上点。
-// 不接公众号接口：标记已发布只是记一笔。归属：公众号写作模块。
+// 不接公众号接口：标记已发布只是在工作台里标一下。归属：公众号写作模块。
 import { useState } from 'react'
 import { Archive, CheckCheck, Send, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -52,7 +52,7 @@ function PublishDialog({ open, onClose, busy, onSubmit }: { open: boolean; onClo
     onSubmit(on ?? todayStr(), url.trim())
   }
   return (
-    <FormDialog open={open} onClose={onClose} title="标记已发布" desc="工作台不连公众号，只在这里记一笔哪天发的。" onSubmit={submit} submitting={busy} submitText="标记">
+    <FormDialog open={open} onClose={onClose} title="标记已发布" desc="工作台不连公众号，只在这里记下哪天发的、文章链接是什么。" onSubmit={submit} submitting={busy} submitText="标记">
       <FormField label="发布日期"><DatePicker value={on} onChange={setOn} clearable={false} /></FormField>
       <FormField label="文章链接" hint="发出去后在公众号里点“复制链接”（可以不填）" error={error}>
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mp.weixin.qq.com/s/…" inputMode="url" />

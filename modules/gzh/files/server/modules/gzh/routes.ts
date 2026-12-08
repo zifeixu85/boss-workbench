@@ -11,6 +11,8 @@ import { listAccounts, resolveAccount } from './accounts.ts'
 import { syncWork } from './works.ts'
 import { assetFile, generatedIds, importUpload, listAssets } from './assets.ts'
 import { THEME_LIST, PALETTE_LIST } from '../../../shared/gzh/theme-config.ts'
+import { adopt, begin, isRunning, messages, retry, send, stop } from './chat.ts'
+import { codexStatus } from './codex.ts'
 
 const WEB = '网页' as const
 const owner = () => identity().owner
@@ -30,7 +32,7 @@ gzhRoutes.get('/articles/:id', (c) => {
   const id = c.req.param('id')
   const d = articleDetail(id)
   const assets = listAssets(id)
-  return c.json(ok({ ...d, generated: generatedIds(assets.map((a) => a.id)) }))
+  return c.json(ok({ ...d, generated: generatedIds(assets.map((a) => a.id)), messages: messages(id), running: isRunning(id) }))
 })
 gzhRoutes.get('/articles/:id/versions', (c) => c.json(ok(versions(c.req.param('id')))))
 // 保存：存成新的一版（和上一版一样就不另存）
@@ -67,3 +69,11 @@ gzhRoutes.get('/assets/:id/file', (c) => {
 })
 gzhRoutes.get('/accounts', (c) => c.json(ok(listAccounts())))
 gzhRoutes.get('/themes', (c) => c.json(ok({ themes: THEME_LIST, palettes: PALETTE_LIST })))
+
+// 写作页的对话：背后是本机 Codex（只读知识库），写成的稿件存成新的一版
+gzhRoutes.get('/codex', (c) => c.json(ok(codexStatus())))
+gzhRoutes.post('/start', async (c) => c.json(ok(begin(await obj(c), WEB))))
+gzhRoutes.post('/articles/:id/messages', async (c) => c.json(ok(send(c.req.param('id'), { text: (await obj(c)).text }, WEB))))
+gzhRoutes.post('/messages/:id/stop', (c) => c.json(ok(stop(c.req.param('id')))))
+gzhRoutes.post('/messages/:id/retry', (c) => c.json(ok(retry(c.req.param('id'), WEB))))
+gzhRoutes.post('/messages/:id/adopt', async (c) => c.json(ok(adopt(c.req.param('id'), Number((await obj(c)).index), WEB))))
