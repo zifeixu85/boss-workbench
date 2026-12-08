@@ -32,12 +32,15 @@ function useElapsed(since: string) {
 /** 进行中：在读哪份文件、走了几秒；超过 90 秒先说“比平时慢”，不急着停 */
 function Running({ m, onStop, slow, limit }: { m: Message; onStop: () => void; slow: number; limit: number }) {
   const s = useElapsed(m.created_at)
+  // 出封面（内置风格）比写稿慢：一般 1—2 分钟，6 分钟还没出完才停
+  const cover = m.kind === 'cover'
+  const slowAt = cover ? 150 : slow, stopAt = cover ? 360 : limit
   return (
     <div className="rounded-xl rounded-tl-sm border bg-background px-3.5 py-3">
       <div className="flex items-center gap-2 text-[13px]"><Loader2 className="size-4 animate-spin text-primary" /><span className="min-w-0 flex-1 truncate">{m.progress ?? '正在读资料…'}</span><span className="num text-xs text-muted-foreground">{s} 秒</span></div>
       {m.files_read.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{m.files_read.map((f) => <DocChip key={f} path={f} />)}</div>}
-      <div className={cn('mt-2 flex items-center justify-between gap-2 text-[12px]', s > slow ? 'text-warn' : 'text-muted-foreground')}>
-        <span>{s > slow ? `比平时慢，还在写（${limit} 秒还没写完才会停）` : '本机 Codex 在翻知识库，一般 30—80 秒'}</span>
+      <div className={cn('mt-2 flex items-center justify-between gap-2 text-[12px]', s > slowAt ? 'text-warn' : 'text-muted-foreground')}>
+        <span>{s > slowAt ? `比平时慢，还在${cover ? '出图' : '写'}（${stopAt} 秒还没${cover ? '出' : '写'}完才会停）` : cover ? '本机 Codex 照着样张出图、再逐字核对，一般 1—2 分钟' : '本机 Codex 在翻知识库，一般 30—80 秒'}</span>
         <Button size="xs" variant="ghost" onClick={onStop}><Square className="size-3" />停止</Button>
       </div>
     </div>

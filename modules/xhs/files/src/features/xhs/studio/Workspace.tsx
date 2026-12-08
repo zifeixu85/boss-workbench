@@ -217,7 +217,7 @@ export function Workspace({ id }: { id: string }) {
             {data.running && (
               <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-info-soft/95 px-4 py-2 text-[13px] text-info backdrop-blur">
                 <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-info opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-info" /></span>
-                正在写第 {data.version + 1} 版…写好会自动更新。
+                {data.messages.at(-1)?.kind === 'cover' ? '正在出封面（一般 1—2 分钟）…出好会自动换上。' : <>正在写第 {data.version + 1} 版…写好会自动更新。</>}
               </div>
             )}
             {published && (
@@ -225,7 +225,7 @@ export function Workspace({ id }: { id: string }) {
             )}
             <XhsPreviewName.Provider value={p.account || ''}><div className={flash ? 'xhs-draft-flash' : undefined}>
               {bodyTab === 'draft' && <DraftEditor draft={draft} onChange={edit} readOnly={locked} hasDraft={data.has_draft || dirty} publishOn={p.scheduled_date} account={p.account} ai={data.ai_check} dirty={dirty} />}
-              {bodyTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} />}
+              {bodyTab === 'cover' && <CoverTab draft={draft} onChange={edit} readOnly={locked} pieceId={p.id} running={data.running} beforeGenerate={ensureSaved} />}
               {bodyTab === 'versions' && <VersionsTab id={p.id} account={p.account} versions={data.versions} current={data.version} dirty={dirty} readOnly={locked || saving} onRestored={() => setDirty(false)} />}
             </div></XhsPreviewName.Provider>
           </div>

@@ -1,12 +1,12 @@
 {
   "id": "xhs",
   "name": "小红书内容中心",
-  "version": "1.8.7",
+  "version": "1.8.8",
   "author": "A梦 (ameng)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zifeixu85/boss-workbench",
   "tier": "进阶",
-  "summary": "今天发什么、选题到发布一条线、和本机 Codex 一起写稿（带手机预览和发布前检查）、笔记数据、每周复盘。要先有“数据源与导入”",
+  "summary": "今天发什么、选题到发布一条线、和本机 Codex 一起写稿（带手机预览和发布前检查）、20 种内置风格让 Codex 整张出封面、笔记数据、每周复盘。要先有“数据源与导入”",
   "needs": ["data"],
   "nav": [
     {
@@ -47,13 +47,16 @@
       { "command": "xhs", "what": "小红书：今天发什么、今天的选题、近两周排期" },
       { "command": "xhs-pieces", "what": "按助理名字 --by 和账号 --account 找稿（--q 关键词），最近修改的在前；多篇符合先问老板，再用 xhs-piece 读全文" },
       { "command": "xhs-piece", "what": "读回某篇的完整稿件、图片、来源和最新版本：--id 写 xhs-pieces 查到的编号，接着改前先读" },
-      { "command": "xhs-accounts", "what": "小红书账号：知识库里登记的账号名、定位、写给谁看、人设、风格、不碰的东西" }
+      { "command": "xhs-accounts", "what": "小红书账号：知识库里登记的账号名、定位、写给谁看、人设、风格、不碰的东西" },
+      { "command": "xhs-cover-styles", "what": "内置封面风格（20 种，推荐的在前）：编号、名字、适合写什么、能放什么照片" },
+      { "command": "xhs-cover-status", "what": "某一篇最近一次出封面：在出、出好了（第几版）、出错（为什么）" }
     ],
     "write": [
       { "command": "xhs-topics-add", "what": "把一批选题写进灵感池（同名的跳过）" },
       { "command": "xhs-draft-save", "what": "内容助理写完一篇：存成内容页里的草稿、知识库里的作品（--draft 稿件 JSON，改稿带 --id）；只回标题、一句说明和打开方式" },
       { "command": "xhs-topic-add", "what": "存一个选题（带角度或一句说明），--by 写哪位助理；回编号和打开方式" },
       { "command": "xhs-image-add", "what": "把一张图放进某一篇的封面或某张内页，存成新的一版；--by 写哪位助理" },
+      { "command": "xhs-cover", "what": "照内置风格让本机 Codex 整张出封面（--id、--style，可选 --text 大字、--extra 补充、--photo 照片、--by 助理名字）；马上回，后台 1—2 分钟出好自动存一版、换上封面" },
       { "command": "xhs-account-save", "what": "登记或改一个小红书账号（写进知识库：定位、写给谁看、人设、风格、不碰的东西）；写之前先跟老板说清" }
     ]
   },

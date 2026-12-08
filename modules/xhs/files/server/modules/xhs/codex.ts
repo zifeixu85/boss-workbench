@@ -59,6 +59,21 @@ export function codexArgs(cwd: string, effort = process.env.XHS_CODEX_EFFORT || 
   return args
 }
 
+/** 出封面用（方案 A，2026-12-08）：和写稿一样不读用户自己的配置、不联网、不批准命令，
+ *  但要能生图（image_generation）、能看图自查（view_image），并且只能写自己那个临时文件夹（workspace-write，--cd 指过去）。
+ *  样张和用户的照片用 -i 垫进去。 */
+export function codexImageArgs(cwd: string, images: string[], effort = process.env.XHS_COVER_EFFORT || 'low') {
+  const keep = new Set(['image_generation', 'view_image'])
+  const args = ['exec', '--ignore-user-config', '--ephemeral', '--sandbox', 'workspace-write', '--skip-git-repo-check', '--cd', cwd, '--json', '--color', 'never']
+  for (const f of DISABLED) if (!keep.has(f)) args.push('--disable', f)
+  for (const f of keep) args.push('--enable', f)
+  for (const c of ['approval_policy="never"', 'web_search="disabled"', `model_reasoning_effort="${effort}"`, 'history.persistence="none"', 'sandbox_workspace_write.network_access=false']) args.push('-c', c)
+  if (process.env.XHS_CODEX_MODEL) args.push('-m', process.env.XHS_CODEX_MODEL)
+  for (const img of images) args.push('-i', img)
+  args.push('--', '-')
+  return args
+}
+
 export type RunUpdate = { progress?: string; files?: string[] }
 export type RunResult =
   | { ok: true; text: string; files: string[]; ms: number }
@@ -80,7 +95,7 @@ function filesIn(command: string, cwd: string): string[] {
 const short = (p: string) => p.split('/').pop()?.replace(/\.md$/, '') ?? p
 
 /** 跑一次 codex exec：提示词从标准输入给；进度（在读哪个文件、说了什么）随时回调；超时就停 */
-export function runCodex(prompt: string, onUpdate: (u: RunUpdate) => void, opts: { cwd?: string; timeoutMs?: number; labels?: { writing: string; final: string } } = {}): RunHandle {
+export function runCodex(prompt: string, onUpdate: (u: RunUpdate) => void, opts: { cwd?: string; timeoutMs?: number; labels?: { writing: string; final: string; idle?: string }; args?: string[] } = {}): RunHandle {
   const cwd = opts.cwd ?? ROOT
   const labels = opts.labels ?? { writing: '正在写稿…', final: '正在把稿件写到右侧…' }
   const t0 = Date.now()
@@ -90,7 +105,7 @@ export function runCodex(prompt: string, onUpdate: (u: RunUpdate) => void, opts:
     if (!bin) { resolve({ ok: false, reason: '不可用', error: notFound(), text: '', files: [], ms: 0 }); return }
     let child: ChildProcess
     try {
-      child = spawnC(bin, codexArgs(cwd), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1' } })
+      child = spawnC(bin, opts.args ?? codexArgs(cwd), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1' } })
     } catch (err) {
       resolve({ ok: false, reason: '不可用', error: `Codex 启动不了：${(err as Error).message}`, text: '', files: [], ms: 0 })
       return
@@ -116,13 +131,13 @@ export function runCodex(prompt: string, onUpdate: (u: RunUpdate) => void, opts:
       if (item?.type === 'command_execution' && ev.type === 'item.completed') {
         // 读完一个文件 4 秒内没再读，多半是在写稿了
         clearTimeout(idle)
-        idle = setTimeout(() => onUpdate({ progress: `资料读好了（${files.length} 个文件），${labels.writing}` }), 4000)
+        idle = setTimeout(() => onUpdate({ progress: labels.idle ?? `资料读好了（${files.length} 个文件），${labels.writing}` }), 4000)
       }
       if (item?.type === 'command_execution' && item.command && ev.type === 'item.started') {
         clearTimeout(idle)
         const fs = filesIn(item.command, cwd)
         for (const f of fs) if (!files.includes(f)) files.push(f)
-        onUpdate({ progress: fs.length ? `正在读 ${fs.map(short).join('、')}…` : '正在找资料…', files: [...files] })
+        onUpdate({ progress: fs.length ? `正在读 ${fs.map(short).join('、')}…` : labels.idle ?? '正在找资料…', files: [...files] })
       }
       if (item?.type === 'agent_message' && ev.type === 'item.completed' && item.text) {
         last = item.text.trim()

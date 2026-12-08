@@ -1,8 +1,10 @@
 // 小红书内容中心：接口返回的数据形状（对应 server/modules/xhs/*）。归属：小红书内容模块。 创作页只读展示字段。
 import type { CheckRule, CheckSource, CheckResult } from '@shared/xhs-check'
+import type { CoverStyle } from '@shared/xhs-cover-styles'
 
 export type PieceStatus = '灵感池' | '已选' | '写稿中' | '待发布' | '已发布' | '已放弃'
-export type Cover = { template: string; pad: string; tone: string }
+/** template 是 a_image：封面就是 pad 那张图（内置风格整张生成的，style 记风格编号），不再叠字 */
+export type Cover = { template: string; pad: string; tone: string; style?: string | null }
 export type DraftPage = { role: '封面' | '内页'; text: string; pad?: string | null }
 export type Draft = {
   format: '图文' | '视频'; title: string; titles: string[]; cover_text: string; cover: Cover
@@ -112,3 +114,6 @@ export type CodexStatus = { available: boolean; detail: string; version: string 
 /** store_closed：门店停业的日子（服务端按项目里程碑、日程算的；没有就是 null） */
 export type Rules = { rules: CheckRule[]; sources: CheckSource[]; today: string; store_closed?: { from: string; to: string } | null }
 export type Pillar = { id: string; name: string; description: string | null }
+
+/** 内置封面风格（shared/xhs-cover-styles.ts）+ 样张在不在 */
+export type CoverStyleItem = CoverStyle & { sample: boolean }

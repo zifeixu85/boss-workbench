@@ -1,4 +1,4 @@
-// 封面图片页签：3:4 大封面 + 换模板、换垫图、换底色、改大字；下面逐页改每张图上的字和垫图、加页删页（原来在稿件页签里，2026-12-05 A梦 要求并到这里）。封面用模板实时画，不依赖生图。归属：小红书内容模块。 封面设置随稿件栏实际宽度排列。
+// 封面页签：3:4 大封面 + 换模板、换垫图、换底色、改大字；内置风格整张出封面（CoverStyles，2026-12-08 方案 A）；下面逐页改每张图上的字和垫图、加页删页（2026-12-05 并到这里）。封面用模板实时画，不依赖生图。归属：小红书内容模块。 封面设置随稿件栏实际宽度排列。
 import { Plus, Trash2 } from 'lucide-react'
 import { charCount } from '@shared/xhs-check'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,7 @@ import { Choice } from '@/components/form'
 import { CoverArt, PageArt, TEMPLATE_NAMES, TONE_NAMES } from '../phone/Cover'
 import { Pad, PAD_NAMES } from '../phone/pads'
 import type { Draft } from '../types'
+import { CoverStyles } from './CoverStyles'
 
 function Opt({ on, onClick, children, label }: { on: boolean; onClick: () => void; children: React.ReactNode; label: string }) {
   return (
@@ -20,7 +21,10 @@ function Opt({ on, onClick, children, label }: { on: boolean; onClick: () => voi
   )
 }
 
-export function CoverTab({ draft, onChange, readOnly }: { draft: Draft; onChange: (p: Partial<Draft>) => void; readOnly: boolean }) {
+type CoverTabProps = { draft: Draft; onChange: (p: Partial<Draft>) => void; readOnly: boolean; pieceId: string; running: boolean; beforeGenerate: () => Promise<void> }
+
+export function CoverTab({ draft, onChange, readOnly, pieceId, running, beforeGenerate }: CoverTabProps) {
+  const whole = draft.cover.template === 'a_image'
   const set = (k: 'template' | 'pad' | 'tone', v: string) => onChange({ cover: { ...draft.cover, [k]: v } })
   const setPage = (i: number, patch: Partial<Draft['pages'][number]>) => onChange({ pages: draft.pages.map((p, k) => (k === i ? { ...p, ...patch } : p)) })
   return (
@@ -28,16 +32,16 @@ export function CoverTab({ draft, onChange, readOnly }: { draft: Draft; onChange
       <div className="xhs-cover-layout grid gap-6">
         <div>
           <div className="overflow-hidden rounded-xl shadow-float"><CoverArt text={draft.cover_text} cover={draft.cover} pages={draft.pages} seed={draft.title} /></div>
-          <p className="mt-2 text-center text-[12px] text-muted-foreground">3:4 · 按模板实时画，改字马上变</p>
+          <p className="mt-2 text-center text-[12px] text-muted-foreground">{whole ? '3:4 · 内置风格整张生成的，改字要重新出图' : '3:4 · 按模板实时画，改字马上变'}</p>
         </div>
         <div className="grid content-start gap-5">
           <div className="grid gap-1.5">
             <div className="flex items-baseline justify-between"><label className="text-[13px] font-semibold">封面大字</label><span className={cn('num text-xs', charCount(draft.cover_text) > 12 ? 'text-danger' : 'text-muted-foreground')}>{charCount(draft.cover_text)}/12</span></div>
             <Input value={draft.cover_text} onChange={(e) => onChange({ cover_text: e.target.value, pages: draft.pages.length ? [{ ...draft.pages[0], text: e.target.value.replace(/｜/g, '\n') }, ...draft.pages.slice(1)] : [{ role: '封面', text: e.target.value }] })} />
-            <p className="text-xs text-muted-foreground">用“｜”分两行，第二行会加一道底色</p>
+            <p className="text-xs text-muted-foreground">{whole ? '现在的封面是整张生成的图，这里改字图不会跟着变；要改字就在下面重新出一张' : '用“｜”分两行，第二行会加一道底色'}</p>
           </div>
           <div>
-            <div className="mb-1.5 text-[13px] font-semibold">模板</div>
+            <div className="mb-1.5 text-[13px] font-semibold">模板 <span className="font-normal text-muted-foreground">（实时画，不用出图{whole ? '；点一个就换回模板画法' : ''}）</span></div>
             <div className="grid grid-cols-4 gap-2">
               {Object.entries(TEMPLATE_NAMES).map(([k, v]) => (
                 <Opt key={k} on={draft.cover.template === k} onClick={() => set('template', k)} label={v}>
@@ -74,6 +78,7 @@ export function CoverTab({ draft, onChange, readOnly }: { draft: Draft; onChange
           </div>
         </div>
       </div>
+      <CoverStyles pieceId={pieceId} draft={draft} running={running} readOnly={readOnly} beforeGenerate={beforeGenerate} />
       <div>
         <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-[13px] font-semibold">图片页 · {draft.pages.length} 张</span><span className="text-xs text-muted-foreground">第一行是大字，换行后是小字</span></div>
         <ol className="grid gap-2">

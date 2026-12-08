@@ -20,6 +20,8 @@
 node server/cli.ts xhs-draft-save --draft '{"title":"…","summary":"一句说明","cover_text":"…","pages":["封面上的字","第二张","第三张"],"body":"…","tags":["…"],"sources":["11-产品/白茶饼.md"]}' --by "内容助理 小红"
 ```
 
+**内置封面风格**（2026-12-08 加，方案 A）：创作页“封面”页签里选一种风格（20 种，推荐的 11 种在前），本机 Codex 照着我们自己的样张把整张封面画出来，字也画进图里（艺术字效果）。大字默认用这篇的封面大字（没有就用标题）；带人物、实物的风格能放自己的照片（最多 3 张），能加一段补充要求。一张一般 1—2 分钟，画完它自己逐字核对、不对重出一次；出好存成新的一版、封面换上、标“AI 生成”，进度和结果在左边对话里，不满意点“重试”。没传照片的人物风格会换一张和样张不同的脸。助理在 Codex 里用 `xhs-cover --id <编号> --style <风格>` 出封面（`xhs-cover-styles` 看有哪些风格，`xhs-cover-status` 看出好没有）。每一篇的出图说明、出的图、垫的照片都留在 `小红书素材/出封面/<编号>/`。只出封面，内页不按风格出图。样张在 `files/public/xhs-cover-styles/`，风格清单在 `files/shared/xhs-cover-styles.ts`。
+
 另外：今日页多一张重点卡“小红书今天发什么”；“设置 → 基本信息”多一项“小红书账号名”；“数据源”里多一种导入目标“小红书笔记数据”（专业号后台导出的笔记数据表，对好字段后导进来，能撤销；没开经营时从小红书下面的“笔记数据导入”进）；命令行多 `xhs`、`xhs-topics-add`、`xhs-notes-import`、`xhs-draft-save`。
 
 这是**进阶模块**（课程第二天“时间够再讲”的内容）：2026-11-12 起不在基础模板里，新搭的工作台默认没有；模块包就在老板工作台 Skill 的 `modules/xhs/`，说一句就能装。要先有“数据源与导入”（装的时候自动带上）。
@@ -54,8 +56,11 @@ xhs/
 │   ├── src/features/xhs/            五个页面、单篇抽屉、手机预览、今日页重点卡
 │   ├── server/modules/xhs/          接口（/api/m/xhs/）、命令行、接入点 hooks.ts、笔记数据导入、示例数据 seed/
 │   ├── server/migrations/m-xhs-*    三份迁移（接手 004_content、013_content_center*）
+│   ├── server/modules/xhs/cover-gen.ts  内置风格出封面（垫样张让本机 Codex 整张画、自查文字、存新版本）；cover-worker.ts 是跑它的后台进程
+│   ├── public/xhs-cover-styles/     20 张样张（我们自己用 Codex 生成的，人物虚构）
+│   ├── shared/xhs-cover-styles.ts   20 种封面风格（网页和服务端共用）
 │   └── shared/xhs-check.ts          发布前检查（网页和服务端共用）
-└── tests/install.test.mjs           装 / 用 / 拿掉 / 再装；老工作台升级
+└── tests/                           装 / 用 / 拿掉 / 再装；老工作台升级；cover-styles.test.mjs 出封面（用假的 codex）
 ```
 
 ## 测试

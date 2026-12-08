@@ -1,9 +1,13 @@
 // 稿件：一份 JSON（存库、给 Codex、给页面都是这一份）。归属：小红书内容模块。
 // 字段按“小红书创作”Skill 的 <draft> 格式：format titles title cover_text pages body tags checks；
-// 工作台自己多存一个 cover（封面模板、垫图、底色），封面用模板实时画，不依赖生图。
+// 工作台自己多存一个 cover（封面模板、垫图、底色），封面用模板实时画，不依赖生图；
+// 选了内置风格让 Codex 整张生成的（2026-12-08 方案 A），template 记 a_image、pad 是那张图、style 记风格编号。
+
+import { coverStyle } from '../../../shared/xhs-cover-styles.ts'
 
 export type DraftPage = { role: '封面' | '内页'; text: string; pad?: string | null }
-export type DraftCover = { template: string; pad: string; tone: string }
+/** style：用哪种内置风格整张生成的（shared/xhs-cover-styles.ts 的编号）；template 是 a_image 时封面就是那张图，不再叠字 */
+export type DraftCover = { template: string; pad: string; tone: string; style?: string | null }
 export type Draft = {
   format: '图文' | '视频'
   title: string
@@ -17,7 +21,7 @@ export type Draft = {
 }
 
 /** 封面模板（xhs_assets 里的 a_cover1—4）、垫图（a_pad1—5）、底色 */
-export const TEMPLATES = ['a_cover1', 'a_cover2', 'a_cover3', 'a_cover4'] as const
+export const TEMPLATES = ['a_cover1', 'a_cover2', 'a_cover3', 'a_cover4', 'a_image'] as const
 /** a_pad0 是占位（还没有实拍图）；a_pad1—5 是 ABC茶社示例的茶具插画 */
 export const PADS = ['a_pad0', 'a_pad1', 'a_pad2', 'a_pad3', 'a_pad4', 'a_pad5'] as const
 /** 放进来的图（xhs_assets 里的 a_img_xxxxxxxx 实拍、a_gen_xxxxxxxx 生成） */
@@ -52,10 +56,14 @@ export function normalizeDraft(input: unknown, base?: Partial<Draft>, pillarId?:
   }).filter((p) => p.text.trim()).slice(0, 9)
   const coverIn = (pick('cover') ?? {}) as Partial<DraftCover>
   const fallback = defaultCover(pillarId, title)
+  const pad = PADS.includes(coverIn.pad as never) || isImagePad(coverIn.pad) ? coverIn.pad! : fallback.pad
+  // 整张图的封面只认放进来的图；没图就回到默认模板
+  const template = coverIn.template === 'a_image' ? (isImagePad(pad) ? 'a_image' : fallback.template)
+    : TEMPLATES.includes(coverIn.template as never) ? coverIn.template! : fallback.template
   const cover: DraftCover = {
-    template: TEMPLATES.includes(coverIn.template as never) ? coverIn.template! : fallback.template,
-    pad: PADS.includes(coverIn.pad as never) || isImagePad(coverIn.pad) ? coverIn.pad! : fallback.pad,
+    template, pad,
     tone: TONES.includes(coverIn.tone as never) ? coverIn.tone! : fallback.tone,
+    ...(template === 'a_image' && coverStyle(coverIn.style) ? { style: coverIn.style as string } : {}),
   }
   const cover_text = str(pick('cover_text'), 40).trim() || pages[0]?.text.replace(/\n/g, ' ') || title
   if (!pages.length && cover_text) pages.push({ role: '封面', text: cover_text })

@@ -14,6 +14,7 @@ import { identity } from '../../services/identity.ts'
 import { readFileSync } from 'node:fs'
 import { putChatImage, assetFile } from './chat-image.ts'
 import { listAccounts, setAccountSkills } from './accounts.ts'
+import * as covers from './cover-gen.ts'
 import { writingSkills } from './skills.ts'
 import { BadRequest } from '../../services/common.ts'
 import { logChange } from '../../db.ts'
@@ -89,6 +90,17 @@ contentRoutes.post('/pieces/:id/versions', async (c) => {
 contentRoutes.get('/pieces/:id/versions/:v', (c) => c.json(ok(pieces.versions(c.req.param('id')).find((v) => v.version === Number(c.req.param('v'))) ?? null)))
 // AI 对话里生成的图放进这篇（做成封面垫图，存新的一版）
 contentRoutes.post('/pieces/:id/image', async (c) => c.json(ok(await putChatImage(c.req.param('id'), await body(c)))))
+// 内置封面风格（方案 A）：风格清单、上传垫图用的照片、让本机 Codex 照着样张整张出封面（进度在创作对话里）
+contentRoutes.get('/cover-styles', (c) => c.json(ok(covers.coverStyles())))
+// 照片用 JSON 传（base64）：工作台的写接口只收 JSON（防跨站写入），网页先把照片缩到 1600 像素以内再传
+contentRoutes.post('/pieces/:id/cover-photos', async (c) => {
+  const b = await body(c)
+  const data = typeof b.data === 'string' ? b.data.replace(/^data:image\/[a-z]+;base64,/, '') : ''
+  if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) throw new BadRequest('选一张照片')
+  if (data.length > covers.PHOTO_B64_MAX) throw new BadRequest('照片太大了，换一张小一点的')
+  return c.json(ok(covers.savePhoto(c.req.param('id'), { name: String(b.name ?? 'photo.jpg'), bytes: new Uint8Array(Buffer.from(data, 'base64')) })))
+})
+contentRoutes.post('/pieces/:id/cover', async (c) => c.json(ok(covers.generateCover(c.req.param('id'), await body(c), WEB))))
 contentRoutes.post('/pieces/:id/restore', async (c) => c.json(ok(pieces.restoreVersion(c.req.param('id'), Number((await body(c)).version), WEB))))
 /** 发布前检查的词表：网页边改边查用（shared/xhs-check.ts 是同一套规则） */
 contentRoutes.get('/check-rules', (c) => c.json(ok(checkRules())))

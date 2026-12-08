@@ -1,5 +1,6 @@
 // 封面和图片页：用模板实时画（大字 + 茶具垫图 + 品牌色，3:4），稿件一改就跟着变，不依赖生图。归属：小红书内容模块。 生成封面在外层标记来源，防止裁切遮住。
-// 四个模板对应素材库：a_cover1 大字 + 实拍、a_cover2 三宫格步骤、a_cover3 左右对比、a_cover4 一周茶单日历。
+// 四个模板对应素材库：a_cover1 大字 + 实拍、a_cover2 三宫格步骤、a_cover3 左右对比、a_cover4 一周茶单日历；
+// a_image 是选内置风格让 Codex 整张生成的封面（2026-12-08 方案 A），直接铺那张图。
 // 同一张垫图在不同篇里换裁切位置和左右方向（按标题算，固定不变），内页按每页说的东西换垫图，不会一排缩略图都一个样。
 // 同行的笔记（对标收藏）不套自家模板：中性底色、写对方账号名，没有自家账号的角标。
 // 自家账号名从设置读（设置里的小红书账号名，没设就用店名）。
@@ -95,6 +96,14 @@ export function CoverArt({ text, cover, pages = [], kicker, className, peer, see
   const ls = lines(text || '还没有封面大字')
   const key = seed ?? text
   const inner = pages.slice(1)
+  // 内置风格整张生成的封面（方案 A）：图里已经有字，原样铺满，不再叠字和角标
+  if (cover.template === 'a_image' && /^a_(img|gen)_[0-9a-z]{8}$/.test(cover.pad)) {
+    return (
+      <Frame cover={cover} className={className} label={`封面：${ls.join(' ')}`}>
+        <div className="xc-full"><Pad pad={cover.pad} /></div>
+      </Frame>
+    )
+  }
   if (cover.template === 'a_cover2') {
     const steps = [0, 1, 2].map((i) => lines(inner[i]?.text ?? '')[0] ?? ['放茶', '注水', '出汤'][i])
     return (

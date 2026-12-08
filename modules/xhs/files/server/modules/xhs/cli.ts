@@ -5,8 +5,9 @@
 //   node server/cli.ts xhs-draft-save --draft <json> | --file <json 文件> [--id <内容编号>] [--by "内容助理 小红"]
 //   node server/cli.ts xhs-topic-add --title 标题 [--angle 角度] [--reason 一句说明] [--by 助理名字]
 //   node server/cli.ts xhs-image-add --id <内容编号> --file <图片> [--page 0] [--by 助理名字]
+//   node server/cli.ts xhs-cover-styles [--json] / xhs-cover --id <内容编号> --style <风格> [--text 大字] [--extra 补充] [--photo 照片]… / xhs-cover-status --id <内容编号>
 //   node server/cli.ts xhs-pieces [--q 关键词] [--status 选题|草稿|定稿|已发布] [--by 助理名字] [--json]
-// 小红书助理怎么用这几条：Skill 的 references/助理用内容工作台.md（约定 11.13）
+// 小红书助理怎么用这几条（含出封面 xhs-cover）：Skill 的 references/助理用内容工作台.md（约定 11.13）
 // 归属：小红书内容模块。
 import { parseArgs } from 'node:util'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -19,6 +20,7 @@ import { reimportNotes } from './notes-import.ts'
 import { latestDraft, pieceRow } from './pieces.ts'
 import { saveWork } from './works.ts'
 import { addImage } from './chat-image.ts'
+import { coverStatus, coverStyles, generateCover, savePhotoFile } from './cover-gen.ts'
 import { findPieces } from './finder.ts'
 import { listAccounts, resolveAccount, saveAccount } from './accounts.ts'
 import { run as runSql } from '../../db.ts'
@@ -37,6 +39,13 @@ const HELP = `  xhs                                小红书：今天发什么�
   xhs-image-add --id <内容编号> (--from-codex | --file <图片路径> --origin 生成|实拍) [--page 0] [--by 助理名字]
                                      把一张图放进某一篇：--page 0 是封面（默认），1、2…… 是第几张内页。--from-codex 用 Codex 刚生成的那张（两小时内唯一候选，多个候选请指定 --file）。
                                      图复制进工作台素材，原图不动；存成新的一版
+  xhs-cover-styles [--json]          内置封面风格（20 种，推荐的在前）：编号、名字、适合写什么、能放什么照片
+  xhs-cover --id <内容编号> --style <编号或风格名> [--text 封面大字] [--extra 补充要求] [--photo 照片路径]… [--by 助理名字]
+                                     照内置风格让本机 Codex 整张出封面（字画进图里）。大字不写就用这篇的封面大字（没有用标题），40 字以内；
+                                     带人物 / 实物的风格能垫自己的照片（--photo 可写几次，最多 3 张）。命令马上回，后台出图 1—2 分钟，
+                                     出好自动存一版、封面换上（标“AI 生成”）；进度和结果在创作页对话里，也能用 xhs-cover-status 看
+  xhs-cover-status --id <内容编号> [--json]
+                                     这一篇最近一次出封面：在出、出好了（第几版）、出错（为什么）
   xhs-pieces [--q 关键词] [--status 选题|草稿|定稿|已发布] [--by 助理名字] [--account 账号] [--json]
                                      列出、找到某一篇（最近动过的在前，最多 30 条）：编号、账号、标题、阶段、第几版、谁做的、网页地址
   xhs-piece --id <内容编号> [--json]  读回这篇的全文、图片、来源和最新版本，接着改前先读
@@ -63,7 +72,7 @@ const line = (xs: R[], f: (x: R) => string) => (xs.length ? xs.map((x) => `- ${f
 function run(argv: string[]): number {
   const { values: o, positionals } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { json: { type: 'boolean' }, yes: { type: 'boolean' }, file: { type: 'string' }, date: { type: 'string' }, by: { type: 'string' }, draft: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' }, angle: { type: 'string' }, reason: { type: 'string' }, page: { type: 'string' }, q: { type: 'string' }, 'from-codex': { type: 'boolean' }, origin: { type: 'string' }, account: { type: 'string' }, name: { type: 'string' }, handle: { type: 'string' }, positioning: { type: 'string' }, audience: { type: 'string' }, persona: { type: 'string' }, style: { type: 'string' }, avoid: { type: 'string' }, internal: { type: 'string' }, status: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
+    options: { json: { type: 'boolean' }, yes: { type: 'boolean' }, file: { type: 'string' }, date: { type: 'string' }, by: { type: 'string' }, draft: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' }, angle: { type: 'string' }, reason: { type: 'string' }, page: { type: 'string' }, q: { type: 'string' }, 'from-codex': { type: 'boolean' }, origin: { type: 'string' }, account: { type: 'string' }, name: { type: 'string' }, handle: { type: 'string' }, positioning: { type: 'string' }, audience: { type: 'string' }, persona: { type: 'string' }, style: { type: 'string' }, avoid: { type: 'string' }, internal: { type: 'string' }, status: { type: 'string' }, text: { type: 'string' }, extra: { type: 'string' }, photo: { type: 'string', multiple: true }, help: { type: 'boolean', short: 'h' } },
   })
   const print = (data: unknown, text: string) => console.log(o.json ? JSON.stringify(data, null, 2) : text)
   if (o.help) { console.log(HELP); return 0 }
@@ -134,6 +143,32 @@ function run(argv: string[]): number {
       const latest = latestDraft(o.id)
       const data = { id: piece.id, title: piece.title, status: piece.status, account: piece.account, summary: piece.reason, sources: piece.ref?.split('、').filter(Boolean) ?? [], version: latest?.version ?? null, draft: latest?.draft ?? null, path: `/content/studio/${piece.id}` }
       print(data, JSON.stringify(data, null, 2))
+      return 0
+    }
+    case 'xhs-cover-styles': {
+      const list = coverStyles()
+      print(list, list.map((x) => `- ${x.id} ${x.name}${x.pick ? '（推荐）' : ''}｜适合：${x.fit}｜${x.photo ? `能放照片：${x.photo}` : '不用照片'}${x.sample ? '' : '｜样张缺了，先更新模块'}`).join('\n'))
+      return 0
+    }
+    case 'xhs-cover': {
+      // 助理叫本机 Codex 出封面（A梦 2026-12-08）：马上回，后台进程出图；出好存新版本，助理过一两分钟用 xhs-cover-status 看
+      if (!o.id || !o.style) throw new Error('要用 --id 指定哪一篇、--style 指定风格（编号或名字，xhs-cover-styles 看全部）')
+      const by = (o.by ?? '').trim() || 'Codex'
+      const photos = (o.photo ?? []).map((f) => savePhotoFile(o.id!, f).asset)
+      const r = generateCover(o.id, { style: o.style, text: o.text, extra: o.extra, photos }, 'Codex', by)
+      print({ ...r, id: o.id, open: { kind: 'xhs-piece', id: o.id }, path: `/content/studio/${o.id}` },
+        `开始出封面了：「${r.style}」，大字“${r.text}”${photos.length ? `，垫了 ${photos.length} 张照片` : ''}。本机 Codex 在后台画，一般 1—2 分钟，画完自己核对字，出好自动存一版、封面换上（标“AI 生成”）。\n看结果：过一两分钟用 xhs-cover-status --id ${o.id}；或打开创作页（workbench_open，kind 写 xhs-piece，id 写 ${o.id}），进度在左边对话里。`)
+      return 0
+    }
+    case 'xhs-cover-status': {
+      if (!o.id) throw new Error('要用 --id 指定哪一篇')
+      const r = coverStatus(o.id)
+      const m = r.run
+      const text = !m ? `《${r.title}》还没出过封面。用 xhs-cover --id ${o.id} --style <风格> 出一张`
+        : m.status === 'running' ? `《${r.title}》的封面还在出：${m.progress ?? '在画'}（${m.created_at} 开始，一般 1—2 分钟）`
+        : m.status === 'done' ? `${m.text}${m.error ? `\n注意：${m.error}` : ''}\n打开看：workbench_open，kind 写 xhs-piece，id 写 ${o.id}（网页地址 ${r.path}）。交稿时提醒发布的人按平台要求标注 AI 生成`
+        : `《${r.title}》这次封面没出成：${m.error ?? m.status}。可以换个说法再出一次`
+      print(r, text)
       return 0
     }
     case 'xhs-pieces': {

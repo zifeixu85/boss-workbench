@@ -11,6 +11,7 @@ import { identity } from '../../services/identity.ts'
 import { xhsName } from './account-name.ts'
 import { creationMaterials, materialsPrompt } from './materials.ts'
 import { selectedSkills, skillsPrompt } from './skills.ts'
+import { COVER_TIMEOUT_MS, stopCover, retryCover } from './cover-gen.ts'
 
 type MessageDb = {
   id: string; piece_id: string; role: 'user' | 'ai'; author: string; text: string; status: 'running' | 'done' | 'failed' | 'stopped'; kind: string
@@ -23,15 +24,19 @@ const parseJson = <T>(s: string | null, fallback: T): T => { try { return s ? JS
 
 /** 超过超时时间还挂着“进行中”的（工作台中途重启了），如实标成“没答完” */
 function sweep() {
-  const before = new Date(Date.parse(nowIso()) - TIMEOUT_MS - 30_000).toISOString()
+  const now = Date.parse(nowIso())
+  const before = new Date(now - TIMEOUT_MS - 30_000).toISOString()
+  // 出封面的一轮比写稿长（见 cover-gen.ts），按它自己的时限算
+  const coverBefore = new Date(now - COVER_TIMEOUT_MS - 30_000).toISOString()
   run(`UPDATE xhs_messages SET status = 'failed', progress = NULL, error = '出错：工作台中途重启了，这一轮没答完。点“重试”再来一次。'
-    WHERE status = 'running' AND created_at < :before`, { before })
+    WHERE status = 'running' AND ((kind != 'cover' AND created_at < :before) OR (kind = 'cover' AND created_at < :coverBefore))`, { before, coverBefore })
 }
 
 export function messages(pieceId: string) {
   sweep()
   return all<MessageDb>('SELECT * FROM xhs_messages WHERE piece_id = :id ORDER BY created_at, rowid', { id: pieceId }).map((m) => ({
-    ...m, options: parseJson<{ field: string; items: { text: string; note: string }[]; chosen: number | null } | null>(m.options, null),
+    // 出封面的那句话 options 里记的是出图要求（重试用），不是候选
+    ...m, options: m.kind === 'cover' ? null : parseJson<{ field: string; items: { text: string; note: string }[]; chosen: number | null } | null>(m.options, null),
     refs: parseJson<string[]>(m.refs, []), files_read: parseJson<string[]>(m.files_read, []),
   }))
 }
@@ -44,7 +49,7 @@ const KIND_HINT: Record<string, string> = {
 export function buildPrompt(pieceId: string, request: string) {
   const p = pieceRow(pieceId)
   const cur = latestDraft(pieceId)
-  const history = messages(pieceId).filter((m) => m.status === 'done' && (m.text || m.options)).slice(-8).map((m) => {
+  const history = messages(pieceId).filter((m) => m.status === 'done' && m.kind !== 'cover' && (m.text || m.options)).slice(-8).map((m) => {
     const who = m.role === 'user' ? m.author : 'Codex'
     const opt = m.options ? `（给了候选：${m.options.items.map((x, i) => `${i + 1}. ${x.text}`).join(' / ')}${m.options.chosen != null ? `；选了第 ${m.options.chosen + 1} 个` : ''}）` : ''
     return `${who}：${m.text.slice(0, 600)}${opt}${m.version ? `（写成了 v${m.version}）` : ''}`
@@ -137,7 +142,7 @@ function start(pieceId: string, aiId: string, request: string) {
 export function stop(messageId: string) {
   const h = running.get(messageId)
   if (h) h.stop()
-  else run(`UPDATE xhs_messages SET status = 'stopped', error = '已停止', progress = NULL WHERE id = :id AND status = 'running'`, { id: messageId })
+  else if (!stopCover(messageId)) run(`UPDATE xhs_messages SET status = 'stopped', error = '已停止', progress = NULL WHERE id = :id AND status = 'running'`, { id: messageId })
   return { ok: true }
 }
 
@@ -147,6 +152,7 @@ export function retry(messageId: string, actor: Actor) {
   if (!m) throw new NotFound('找不到这条消息')
   const prev = get<MessageDb>(`SELECT * FROM xhs_messages WHERE piece_id = :pid AND role = 'user' AND created_at <= :at ORDER BY created_at DESC, rowid DESC LIMIT 1`, { pid: m.piece_id, at: m.created_at })
   if (!prev) throw new BadRequest('没找到上一句要求')
+  if (prev.kind === 'cover') return retryCover(prev.id, actor)
   return send(m.piece_id, { text: prev.text, author: prev.author }, actor)
 }
 
