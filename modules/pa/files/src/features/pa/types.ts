@@ -6,10 +6,17 @@ export type FocusClass = { name: string; folder: string; statuses: string[]; fie
 export type Field = { key: string; value: string }
 export type ObjectRow = {
   token_usage?: TokenUsage
-  path: string; name: string; status: string; stage: string | null; status_known: boolean; updated: string; confirm: string; privacy: string
+  path: string; name: string
+  /** 在类文件夹下面的哪个子文件夹里（按子文件夹分了类型的项目）；直接放的是空串 */
+  group?: string
+  status: string; stage: string | null; status_known: boolean; updated: string; confirm: string; privacy: string
   fields: Field[]; now: string; missing: string[]; warnings: string[]; type_mismatch: boolean; sessions: number; unread: number; last_at: string | null
 }
-export type FocusList = { class: FocusClass; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[] }
+export type FocusList = { class: FocusClass; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[]
+  /** 按子文件夹分的组及各有几个；不到两组是 null */
+  groups?: Record<string, number> | null
+  /** 整类没有对象写状态：不出状态列和阶段页签 */
+  status_free?: boolean }
 
 export type SessionStatus = '进行中' | '在等我' | '做完未读' | '做完了' | '没做完' | '未知'
 export type Session = {

@@ -82,6 +82,12 @@ export function unifiedObject(ref: ObjectRef): UnifiedObject {
     const linked = candidates.filter(({ r }) => r.kb_path && key(str(r.kb_path)) === key(ref.path!))
     if (linked.length === 1) try { knowledge = readKnowledge(str(linked[0].r.kb_path), typeOf(linked[0].k)) } catch { /* 保留没有权限 / 文件不存在的空状态 */ }
   }
+  // 模块的列表列得出来（按“我关注的”登记认到的）、核心对照表却没认出来的对象：照模块的读法打开，列表和详情口径一致。
+  // 多半是“我关注的”表头或类型名不是标准写法，对照表整张没读进来；模块自己过读取权限，这里不读任何没登记的路径。
+  if (ref.path && !knowledge) for (const m of moduleHooks().filter((m) => isOn(m.module))) {
+    try { knowledge = m.hooks.objectKnowledge?.(ref.path) ?? null } catch { /* 模块读不了就照旧走“没有这个对象” */ }
+    if (knowledge) { warnings.push('知识库登记的“我关注的”表有不标准的写法，这一类在对照表里没认出来，先照列表的读法显示。对 AI 说“检查一下我的知识库”可以对齐。'); break }
+  }
   if (row) {
     const path = str(row.kb_path)
     const uniqueName = candidates.filter(({ k, r }) => k === kind && !r.kb_path && r.name === row!.name).length === 1

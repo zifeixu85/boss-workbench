@@ -8,6 +8,7 @@ import { listOutputs } from './outputs.ts'
 import type { FocusClass, KbObject } from './types.ts'
 import { kbFiles } from './text.ts'
 import { STAGES, UNMATCHED, UNSET, stageOf } from './stages.ts'
+import { groupCounts, groupOf, ownProblems, statusFree, statusMapHint } from './focus-view.ts'
 
 const KNOWN: Record<string, (o: KbObject) => string> = { 更新: (o) => o.updated, 确认: (o) => o.confirm, 状态: (o) => o.status }
 /** 列表上显示的字段：先看开头里有没有这个字段，没有就空着 */
@@ -26,7 +27,7 @@ export { stageOf }
 function summary(cls: FocusClass, o: KbObject, sessions: SessionView[]) {
   const mine = sessions.filter((s) => s.object?.path === o.path)
   return {
-    path: o.path, name: o.name, status: shown(cls, o.status), stage: stageOf(cls, o.status), status_known: stageOf(cls, o.status) ? (STAGES as readonly string[]).includes(stageOf(cls, o.status)!) : cls.statuses.includes(shown(cls, o.status)), updated: o.updated, confirm: o.confirm, privacy: o.privacy,
+    path: o.path, name: o.name, group: groupOf(o.path, cls.folder, cls.match), status: shown(cls, o.status), stage: stageOf(cls, o.status), status_known: stageOf(cls, o.status) ? (STAGES as readonly string[]).includes(stageOf(cls, o.status)!) : cls.statuses.includes(shown(cls, o.status)), updated: o.updated, confirm: o.confirm, privacy: o.privacy,
     fields: cls.fields.map((k) => ({ key: k, value: fieldOf(o, k) })), now: o.now, missing: o.missing, warnings: o.warnings, type_mismatch: !!o.type && o.type !== cls.name,
     sessions: mine.length, unread: mine.filter((s) => s.status === '做完未读' || s.status === '在等我').length, last_at: mine[0]?.last_at ?? null,
   }
@@ -44,9 +45,15 @@ export function focusList(name: string) {
   const counts: Record<string, number> = {}
   for (const o of items) counts[o.status || '没写状态'] = (counts[o.status || '没写状态'] ?? 0) + 1
   // 按阶段数（不分阶段的类没有这一项）：三个阶段、未归类、没标
-  const staged = Object.keys(cls.stageOf ?? {}).length > 0
+  // 整类没有一个对象写了状态（资料导航、岗位说明）：不分阶段，页面不出状态列，也不逐个标“没写状态”
+  const status_free = statusFree(items.map((i) => i.status))
+  const staged = !status_free && Object.keys(cls.stageOf ?? {}).length > 0
   const stages = staged ? Object.fromEntries([...STAGES, UNMATCHED, UNSET].map((k) => [k, items.filter((i) => i.stage === k).length])) : null
-  return { class: cls, items, counts, stages, problems: [...problems, ...more] }
+  // 按子文件夹分了类型的（项目/课程项目、项目/黑客松项目）：给出分组，页面上能筛
+  const groups = groupCounts(items.map((i) => i.group))
+  // 提示只出本类的；自定义的一类没写状态对照，真有对不上阶段的状态才说
+  const hints = cls.needsStatusMap && items.some((i) => i.stage === UNMATCHED) ? [statusMapHint(cls.name)] : []
+  return { class: cls, items, counts: status_free ? {} : counts, stages, groups, status_free, problems: [...ownProblems(problems, cls.name, classes.map((c) => c.name)), ...hints, ...more] }
 }
 
 /** 一个对象的详情 */

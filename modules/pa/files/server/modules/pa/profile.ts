@@ -86,8 +86,9 @@ export function parseProfile(raw: string, profilePath = 'AGENTS.md'): { classes:
       // 状态字段、状态对照（约定 9.3、10.2）：按表头找这两列，没有就是默认
       const col = (h: string) => { const i = t.head.indexOf(h); return i >= 0 ? (row[i] ?? '').trim() : '' }
       const { statuses, stageOf } = classStates(def, rename, col('状态对照'), problems, statusMapLocation(md, name, profilePath))
-      if (custom && !col('状态对照')) problems.push(`“${name}”是自定义的一类，没有默认叫法，要在“状态对照”里写清每个状态归哪个阶段（比如“报名=未开始；在读=进行中；毕业=已结束”），现在只认得未开始、进行中、已结束这三个词`)
-      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(custom ? { custom: true } : {}) })
+      // 自定义的一类没写状态对照：不当成登记有问题（资料导航、岗位说明这种本来就没有状态）；记在类上，真有对象写了对不上的状态，这一类的页面才提示
+      const needsStatusMap = custom && !col('状态对照')
+      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(custom ? { custom: true } : {}), ...(needsStatusMap ? { needsStatusMap: true } : {}) })
     }
   }
   const cand = section(md, '候选类型')

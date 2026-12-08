@@ -28,13 +28,14 @@ export default function FocusPage() {
   const [sp, setSp] = useSearchParams()
   const status = sp.get('status') ?? 'all'
   const open = sp.get('o')
+  const group = sp.get('g')
   const pending = name === '-'
   const nav = useNavigate()
   const loc = useLocation()
   const { data: hit, error: hitError } = useApi<ObjectDetail>(pending && open ? `/m/pa/object?path=${encodeURIComponent(open)}` : null)
   useEffect(() => { if (pending && hit) nav(`/focus/${encodeURIComponent(hit.class.name)}${loc.search}`, { replace: true }) }, [pending, hit, nav, loc.search])
   const { data, error, refetch } = useApi<FocusList>(pending ? null : `/m/pa/focus/${encodeURIComponent(name)}`)
-  const set = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v === null) n.delete(k); else n.set(k, v); return n }, { replace: k === 'status' })
+  const set = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v === null) n.delete(k); else n.set(k, v); return n }, { replace: k === 'status' || k === 'g' })
 
   if (pending) return <><PageHeader eyebrow="我关注的" title="正在找这个对象" /><PageBody>{hitError || !open ? <Failed message={hitError?.message ?? '没写要打开哪个对象'} onRetry={() => nav('/', { replace: true })} /> : <Skeleton className="h-72" />}</PageBody></>
   if (error && !data) return <><PageHeader eyebrow="我关注的" title={name} /><PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
@@ -45,7 +46,12 @@ export default function FocusPage() {
   const stages = data.stages
   // 不分阶段的类（案例）：页签按知识库登记里写的可选值排；对象上写了别的状态也列出来，最多 6 个
   const order = stages ? Object.keys(stages).filter((k) => stages[k]) : [...cls.statuses, ...Object.keys(data.counts).filter((s) => !cls.statuses.includes(s))].filter((s) => data.counts[s]).slice(0, 5)
-  const items = status === 'all' ? [...data.items] : data.items.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
+  // 按子文件夹分了类型的（项目/课程项目、项目/黑客松项目）：再加一排按类型筛；地址里的 g 是子文件夹，空串是直接放在类文件夹里的
+  const groups = data.groups ?? null
+  const inGroup = groups && group !== null ? data.items.filter((i) => (i.group ?? '') === group) : data.items
+  const noStatus = !!data.status_free
+  // 整类没写状态时不出状态页签，旧链接里带的 status 也不筛（不然列表空了又点不回来）
+  const items = status === 'all' || noStatus ? [...inGroup] : inGroup.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
   const usageSort = sp.get('sort')
   if (usageSort === 'usage-desc' || usageSort === 'usage-asc') items.sort((a, b) => {
     const av = usageTotal(a.token_usage), bv = usageTotal(b.token_usage)
@@ -54,21 +60,30 @@ export default function FocusPage() {
   const byStage = stages ? Object.entries(cls.stageOf ?? {}).reduce<Record<string, string[]>>((m, [label, st]) => ({ ...m, [st]: [...(m[st] ?? []), label] }), {}) : null
   return (
     <>
-      <PageHeader eyebrow="我关注的" title={cls.name} desc={`知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
+      <PageHeader eyebrow="我关注的" title={cls.name} desc={noStatus ? `知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}。这一页只读；要改，在对话里让助理改知识库。` : `知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
       <PageBody className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {cls.name === '项目' && <Panel title="全部项目 AI 消耗"><TokenUsageSummary usage={sumTokenUsage(data.items.map((o) => o.token_usage))} inline /></Panel>}
         {!cls.confirmed && (
           <Alert><AlertTitle>这一类还没确认</AlertTitle><AlertDescription>“{cls.name}”是 AI 按你的资料提的分类，知识库登记里还标着待确认。看着对就在对话里说一声“{cls.name}这一类确认”。</AlertDescription></Alert>
         )}
         {data.problems.length > 0 && (
-          <Alert className="border-warn/30 bg-warn-soft/50"><AlertTitle>知识库这边有几处要看一下</AlertTitle><AlertDescription>{data.problems.join('；')}</AlertDescription></Alert>
+          <Alert className="border-warn/30 bg-warn-soft/50">
+            <AlertDescription>
+              <details>
+                <summary className="cursor-pointer font-medium text-foreground">知识库这边有 {data.problems.length} 处可以看一下（点开看）</summary>
+                <ul className="mt-2 grid list-disc gap-1 pl-5">{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+              </details>
+            </AlertDescription>
+          </Alert>
         )}
-        <ViewTabs label={stages ? '按阶段看' : '按状态看'} value={status} onChange={(v) => set('status', v === 'all' ? null : v)}
-          items={[{ value: 'all', label: '全部', count: data.items.length }, ...order.map((s) => ({ value: s, label: s, count: stages ? stages[s] : data.counts[s] }))]} />
+        {groups && <ViewTabs label="按类型看" value={group ?? '*'} onChange={(v) => set('g', v === '*' ? null : v)}
+          items={[{ value: '*', label: '全部', count: data.items.length }, ...Object.keys(groups).sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, 'zh')).map((g) => ({ value: g, label: g || '没分组', count: groups[g] }))]} />}
+        {!noStatus && <ViewTabs label={stages ? '按阶段看' : '按状态看'} value={status} onChange={(v) => set('status', v === 'all' ? null : v)}
+          items={[{ value: 'all', label: '全部', count: data.items.length }, ...order.map((s) => ({ value: s, label: s, count: stages ? stages[s] : data.counts[s] }))]} />}
         {items.length ? (
             <StickyTable>
                 <TableHeader><TableRow>
-                  <TableHead>{cls.name}</TableHead><TableHead>状态</TableHead>
+                  <TableHead>{cls.name}</TableHead>{!noStatus && <TableHead>状态</TableHead>}
                   {cls.name === '项目' && <TableHead className="text-right" aria-sort={usageSort === 'usage-asc' ? 'ascending' : usageSort === 'usage-desc' ? 'descending' : 'none'}><button className="whitespace-nowrap font-medium" onClick={() => set('sort', usageSort === 'usage-desc' ? 'usage-asc' : 'usage-desc')}>AI 消耗{usageSort === 'usage-desc' ? ' ↓' : usageSort === 'usage-asc' ? ' ↑' : ' ↕'}</button></TableHead>}
                   {cls.fields.map((f) => <TableHead key={f} className="hidden sm:table-cell">{f}</TableHead>)}
                   <TableHead className="hidden lg:table-cell">现在</TableHead><TableHead className="hidden md:table-cell">AI 对话</TableHead>
@@ -84,7 +99,7 @@ export default function FocusPage() {
                           {(o.missing.length > 0 || o.warnings.length > 0) && <span title={[...o.missing.map((m) => `缺 ${m}`), ...o.warnings].join('；')}><StatusBadge value="写法要改" tone="warn" /></span>}
                         </span>
                       </TableCell>
-                      <TableCell><ObjectStatus value={o.status} known={o.status_known} />{o.stage && o.stage !== o.status && <span className="ml-1.5 text-xs text-muted-foreground">{o.stage}</span>}</TableCell>
+                      {!noStatus && <TableCell><ObjectStatus value={o.status} known={o.status_known} />{o.stage && o.stage !== o.status && <span className="ml-1.5 text-xs text-muted-foreground">{o.stage}</span>}</TableCell>}
                       {cls.name === '项目' && <TableCell className="num text-right"><TokenUsageSummary usage={o.token_usage} /></TableCell>}
                       {o.fields.map((f) => <TableCell key={f.key} className="hidden text-sm sm:table-cell">{f.value ? (isDate(f.value) ? shortDate(f.value) : f.value) : <span className="text-muted-foreground">—</span>}</TableCell>)}
                       <TableCell className="hidden max-w-[360px] truncate text-sm text-muted-foreground lg:table-cell"><KbInline text={o.now || '—'} basePath={o.path} /></TableCell>

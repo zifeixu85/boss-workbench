@@ -158,3 +158,18 @@ test('外测 B10：基础版客户列表（/clients 用的 listClients）的“�
   assert.equal(unifiedObject({ kind: 'client', id: c.id }).core?.lastContact, row.last_contact, '和详情一致')
   assert.equal(db.get<{ last_contact: string | null }>('SELECT last_contact FROM clients WHERE id=:id', { id: c.id })!.last_contact, null, '只读，不回写数据库')
 })
+
+test('模块按登记认得、核心对照表没认出来的对象：照模块的读法打开并说明；模块也不认的照旧报没有', async () => {
+  const { loadHooks } = await import('../module-hooks.ts')
+  const path = '导航/常用入口.md'
+  put(path, '# 常用入口\n')
+  assert.throws(() => unifiedObject({ path }), /知识库里没有这个对象/)
+  // “知识库”模块一定开着，拿它的编号挂一个虚构的接入点
+  await loadHooks([{ id: 'kb', name: '虚构模块', hooks: async () => ({ objectKnowledge: (p: string) => (p === path ? { path, name: '常用入口', type: '资料导航', status: '', updated: '', fields: {}, sectionNames: {}, now: '', next: [], timeline: [], files: [], warnings: [] } : null) }) }] as never)
+  try {
+    const d = unifiedObject({ path })
+    assert.deepEqual([d.knowledge?.name, d.knowledge?.type], ['常用入口', '资料导航'])
+    assert.ok(d.warnings.some((w) => /我关注的.*不标准/.test(w)))
+    assert.throws(() => unifiedObject({ path: '导航/没登记.md' }), /知识库里没有这个对象/)
+  } finally { await loadHooks([]) }
+})

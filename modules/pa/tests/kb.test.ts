@@ -61,7 +61,10 @@ test('“我关注的”：类型库里的照类型库；还没做页面的说�
   assert.deepEqual(kh.rename, { 在谈: '跟进中' })
   assert.deepEqual(kh.fields, ['上次联系', '下次跟进'])
   assert.ok(r.classes.some((c) => c.name === '渠道'), '渠道也出页面了')
-  assert.ok(r.problems.some((p) => /学员.*自定义.*状态对照/.test(p)))
+  // 没写状态对照不再算登记有问题（没有状态的类不该被提示刷屏）：记在这一类上，有对不上阶段的状态时这一类的页面才说
+  assert.ok(!r.problems.some((p) => /学员.*自定义/.test(p)))
+  assert.equal(r.classes[4].needsStatusMap, true)
+  assert.equal(r.classes[0].needsStatusMap, undefined)
   assert.deepEqual(r.candidates, [{ what: '学员', count: 6, at: '2026-11-24' }])
   assert.deepEqual(r.reports, { 日报: false, 周报: true, 月报: true })
 })
@@ -291,7 +294,7 @@ test('老板自己结构的对象（开头没写“类型”，按对照表登�
   assert.deepEqual(ours.missing, ['状态', '更新', '确认', '隐私', '来源'])
 })
 
-test('自定义的一类（约定 11.8，比如“学员”）：类型库里没有、登记在“我关注的”里就出页面，用通用的列表和详情；状态对照必须写，没写照样显示、说出来', async () => {
+test('自定义的一类（约定 11.8，比如“学员”）：类型库里没有、登记在“我关注的”里就出页面，用通用的列表和详情；状态对照没写照样显示，有对不上的状态时这一类的页面才提示', async () => {
   const { stageOf } = await import('../files/server/modules/pa/stages.ts')
   const md = `## 我关注的
 
@@ -307,7 +310,8 @@ test('自定义的一类（约定 11.8，比如“学员”）：类型库里没
   assert.equal(stageOf(xy, '进行中'), '进行中', '阶段名本身也认')
   assert.equal(stageOf(js, '上课中'), '未归类')
   assert.ok(!r.problems.some((p) => /学员.*不在类型库/.test(p)))
-  assert.ok(r.problems.some((p) => /讲师.*状态对照/.test(p)))
+  assert.ok(!r.problems.some((p) => /讲师.*状态对照/.test(p)), '没写状态对照不刷提示')
+  assert.equal(r.classes.find((c) => c.name === '讲师')?.needsStatusMap, true, '记在类上：有对不上的状态时这一类的页面才说')
   assert.deepEqual(xy.fields, [])
 })
 
