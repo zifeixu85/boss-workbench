@@ -2,7 +2,7 @@ const many = (make) => Array.from({ length: 60 }, (_, i) => make(i))
 export const long = '很长的说明'.repeat(80) + 'X'.repeat(300)
 export const changes = many(i => ({ id: i, actor: 'Codex', at: '2026-11-30T12:00:00', summary: `改动${i} ${long}` }))
 export const overview = {
-  date: '2026-11-30', modules: ['tasks', 'projects', 'clients', 'biz', 'data', 'pa'],
+  date: '2026-11-30', modules: ['tasks', 'projects', 'clients', 'accounts', 'biz', 'data', 'pa'],
   module_errors: [], module_today: [], home: ['projects', 'clients', 'inbox', 'sales'],
   module_notes: ['总助的话', 'AI 做到哪了（状态是推断的）'].map(title => ({ module: title, title, to: '/progress', lines: many(i => `摘要${i} ${long}`), foot: long })),
   headline: { id: 'top', title: long, due: '2026-11-30' },

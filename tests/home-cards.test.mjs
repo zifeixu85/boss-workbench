@@ -49,7 +49,7 @@ test('最近改动：60 条只预览 6 条，有完整本次记录入口；空�
 test('关了经营、只开着数据模块（装小红书带开的）：没有提醒时今日页不放空的“数据异常提醒”，有数据源提醒时照样放',t=>run(t,`
   const {default:TodayPage}=await import('./src/features/today/TodayPage.tsx');
   client.setQueryData(['/settings'],{owner:'哆啦'});
-  const mods=['today','tasks','projects','inbox','reminders','clients','data','kb','settings'];
+  const mods=['today','tasks','projects','inbox','reminders','clients','accounts','data','kb','settings']; // “今天该跟进的大客户”只在装了大客户管理时出
   client.setQueryData(['/overview'],{...overview,modules:mods,alerts:[]});
   assert.doesNotMatch(render(h(TodayPage),false),/数据异常提醒/);
   client.setQueryData(['/overview'],{...overview,modules:mods,alerts:[{id:'s1',module:'data',title:'小红书数据没按时更新',detail:'停在 12/8',kind:'更新超时',level:'中',link:'/sources'}]});
@@ -57,3 +57,9 @@ test('关了经营、只开着数据模块（装小红书带开的）：没有�
   client.setQueryData(['/overview'],{...overview,modules:[...mods,'biz'],alerts:[]});
   assert.match(render(h(TodayPage),false),/数据异常提醒/);
 `))
+
+test('没装大客户管理时驾驶舱不出“今天该跟进的大客户”（2026-12-09 实测发现装了 0.12.0 的实例出了一张空卡）',t=>run(t,`
+  const {default:TodayPage}=await import('./src/features/today/TodayPage.tsx');
+  client.setQueryData(['/overview'],{...overview,modules:overview.modules.filter((m)=>m!=='accounts')});client.setQueryData(['/settings'],{owner:'虚构老板'});
+  assert.doesNotMatch(render(h(TodayPage),false),/今天该跟进的大客户/);
+`));
