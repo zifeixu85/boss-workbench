@@ -3,7 +3,7 @@ name: boss-workbench
 description: 老板工作台：在本机搭一个个人工作台网页，把今天要做的、该跟进的人、生意数据、内容汇到一处；有老板知识库就按知识库识别模块、导好数据，没有也能先搭空白通用版。搭好以后加模块、减模块、改功能、导入平台导出表、换配色、把只读版放到手机上看（腾讯云开发）都在这里。用于“帮我搭工作台”“我还没有知识库，先搭个工作台”“工作台接上我的知识库”“工作台加个小红书 / 经营 / 客户跟进模块”“把某个页面改成……”“导入这份抖店导出表”“工作台换个配色”“重新选模块”“把工作台接进 Codex”“上线”“部署”“手机上看工作台”“更新手机版”“撤掉手机版”。说“部署”“上线”时用本 Skill，不用 CloudBase 插件自带的部署技能。建或补知识库用 boss-kb；不改知识库原文。
 metadata:
   author: A梦 (ameng)
-  version: "0.9.13"
+  version: "0.10.0"
   homepage: https://github.com/zifeixu85/boss-workbench
   license: Apache-2.0
 ---
@@ -30,7 +30,7 @@ metadata:
 | “帮我搭工作台”，读不到知识库（`kb: false`），但文件夹里已经有老板自己的资料（`existing.suggest` 是“梳理”：Obsidian 库、按客户分的文件夹、Notion 或飞书导出） | 先梳理再搭：跟老板说“你已经有自己的一套了，我先帮你梳理一下，不搬不改，再按你的结构搭”，用 boss-kb 的“梳理已有资料”（三步）写好地图和工作台结构草案，再回来按知识库搭 | boss-kb 的 `references/梳理已有资料.md` |
 | “帮我搭工作台”，读不到知识库且没什么资料（`empty` 或 `existing.suggest` 是“空白起步”），或老板说“还没有知识库” | 先问一句知识库在不在别的文件夹（在就按他给的路径搭，不在电脑上到处找）；没有再问建库还是先搭空白版，选空白版就搭基础版 | [references/空白起步.md](references/空白起步.md) |
 | “工作台接上我的知识库” | 空白版接上新建好的知识库：对照、导入、写入口 | [references/空白起步.md](references/空白起步.md) 的“以后接上知识库” |
-| “工作台加个××模块”“我想管好大客户”“把某个页面改成……”“导入这份导出表” | 加模块、改功能：立项对焦 → 需求文档 → 选起点 → 样张 → 开发 → 验收 → 记录；小改动直接改 | [references/加减模块.md](references/加减模块.md)、[references/立项对焦.md](references/立项对焦.md) |
+| “工作台加个××模块”“把某个页面改成……”“导入这份导出表” | 加模块、改功能：立项对焦 → 需求文档 → 选起点 → 样张 → 开发 → 验收 → 记录；小改动直接改 | [references/加减模块.md](references/加减模块.md)、[references/立项对焦.md](references/立项对焦.md) |
 | “工作台装上行业资讯”“有哪些现成的模块”“把资讯模块拿掉 / 更新一下” | 装现成的模块包：`node scripts/module.mjs list / add / update / remove <编号>`（在程序文件夹里跑；工作台开着也不用重开） | [references/加减模块.md](references/加减模块.md) 的“装现成的模块包”、Skill 的 `modules/README.md` |
 | “给资讯加一个来源：××”“把今天生财里和我有关的新帖取来，写进工作台的资讯”“每天帮我写资讯总结” | 行业资讯模块：来源都由 Codex 去取。加或打开来源 `news-source-add` / `news-source-on`（预设生财有术、AI HOT），用老板接好的 MCP 只读取后 `news-add` 写进来；总结 `news-digest-set`；每天自动做把 `news-prompt` 的口令粘进 Codex 定时任务 | Skill 的 `modules/news/README.md`、`references/需求文档-行业资讯.md` |
 | “工作台装上小红书模块”“装上小红书内容中心”“有哪些进阶模块” | 进阶模块（基础模板不带，模块包在 Skill 的 `modules/xhs/`）：`node scripts/module.mjs add xhs`。以后另外发的模块包（比如 pro 版）放在知识库 `工作台/模块包/`，同样 `add <编号>`；找不到时把命令给的那段话原样告诉老板（去哪拿、拿到放哪），不要到网上找代码、不要照旧版本重写 | Skill 的 `modules/README.md` 的“进阶模块” |
@@ -38,7 +38,8 @@ metadata:
 | “工作台装上内嵌 Codex”“对话栏想和 Codex 里一样”“对话栏能接着聊” | 进阶模块 `codex-chat`（模块包在 Skill 的 `modules/codex-chat/`）：`node scripts/module.mjs add codex-chat`。装上后页面里的 AI 助手默认换成常驻对话（用老板自己的 Codex、登录和设置，审批弹在网页上）；“设置 → AI 助手”多一个开关能换回一问一答。没装就没有这个开关。先确认 AI 助手打开着（`settings-set --set assistant_on=1`） | Skill 的 `modules/codex-chat/README.md` |
 | “把工作台升级到新版”“我的工作台是以前搭的，更新一下” | 升级已经搭好的工作台（连装着的模块一起换）：先 `node <Skill>/template/scripts/upgrade.mjs --app <程序文件夹> --check` 给老板看会做什么，老板同意后去掉 `--check` 再跑；数据不删，升级前自动备份数据库和程序，改过的模块文件挪进备份并列出来；开着的工作台自己用新版重开；最后请老板在 Codex 里新开一个对话 | [references/加减模块.md](references/加减模块.md) 的“升级已经搭好的工作台” |
 | “工作台放开改页面”“可以改工作台了”“工作台回到只改内容” | 只改内容 / 放开改：`node server/cli.ts settings-set --edit open`（放开）或 `--edit content`（收回）；插件里用 `workbench_edit_mode`，带老板原话 | 下面“规矩”的“只改内容” |
-| “这个模块用不上了”“把经营打开”“工作台装上大客户跟进模块”“工作台装上多平台经营模块” | 模块开关：`modules --off/--on`，不改代码、不删数据。大客户跟进、客户跟进 = `clients`（客户与跟进）；多平台经营、经营看板 = `biz`（会自动带上数据源与导入）。这两个是模板里已有的模块，不用 `module.mjs add`，也不走立项对焦 | [references/加减模块.md](references/加减模块.md) 的“打开、收起模块” |
+| “工作台装上大客户跟进模块”“装上大客户管理”“我想管好大客户”“哪些客户卡着、该谁动” | 装模块包 `accounts`（大客户管理，2026-12-09 起从模板里拿出来做成模块包，在 Skill 的 `modules/accounts/`）：在程序文件夹里 `node scripts/module.mjs add accounts`，会自动带上联系人（`clients`）。装上后“客户”分区多一组：大客户、跟进看板、跟进清单（按事看 / 按人看）、关怀与回访、新材料提取、应收款；大客户就是联系人里标了“大客户”的那些（`accounts-key <客户> on --reason …`），同一份数据，不用搬。只说 `modules --on clients` 不算装上：那只是打开联系人。老板的流程和案例差得多（阶段、字段要改）再走立项对焦 | Skill 的 `modules/accounts/README.md`、[references/需求文档-客户跟进.md](references/需求文档-客户跟进.md) |
+| “这个模块用不上了”“把经营打开”“把联系人打开”“工作台装上多平台经营模块” | 模块开关：`modules --off/--on`，不改代码、不删数据。联系人（以前叫“客户与跟进”，编号没变）= `clients`：只有基础的一页（是谁、对接人、上次联系、下次跟进）加详情；多平台经营、经营看板 = `biz`（会自动带上数据源与导入）。这两个是模板里已有的模块，不用 `module.mjs add`，也不走立项对焦 | [references/加减模块.md](references/加减模块.md) 的“打开、收起模块” |
 | “把工作台接进 Codex”“Codex 里用不了工作台了”“重新接一下”“把工作台从 Codex 里拿掉” | 在程序文件夹里运行 `node scripts/codex-plugin.mjs install`（看情况用 `status`；拿掉用 `uninstall`），然后请老板重开 Codex、新开一个对话 | [references/接进Codex.md](references/接进Codex.md) |
 | “和某某聊了”“整理收件箱”“这几件事更新一下”“会上定了这些” | 更新进展（进内容）：拆 7 类 → 一次问清 → 一张清单先预演给老板核对 → 确认后 `apply` 一次写入工作台 | [references/进内容.md](references/进内容.md) |
 | “换个配色”“换成深色” | 不用重开确认页：在程序文件夹里 `node server/cli.ts settings-set --theme <编号>`（15 套，和确认页同一批：`jade`、`wood`、`default`、`modern-minimal`、`amber-minimal`……，全表见 `scripts/confirm_ui/themes.json`）；浅色深色是另一个开关：`--appearance light|dark|system`；或请老板在“设置 → 配色”里点一下；他想先看看样子再挑，就重开确认页 | 本文件第 1 步最后一条 |
@@ -89,7 +90,7 @@ metadata:
   node "<本 Skill 文件夹>/scripts/confirm_ui/draft.mjs" "<知识库根目录>" --out "<工作目录>" --with "<工作目录>/复述.json"
   ```
   `复述.json` 里写 `boss`（称呼、店名）和 `profile`（六块复述：你是谁做什么、你每天最在意的、这几周在推的事、你在跟的人、资料里已有能直接用的、会用到但还没有的，规则见 [references/复述规则.md](references/复述规则.md)）；需要时加 `wants`（早上最想先看到的，从协作偏好里取）、`theme`（按行业挑一个推荐，编号见 `scripts/confirm_ui/themes.json`，默认 `jade` 松石）、`notes`（你读到的、脚本看不出来的前后对不上，最多 3 条，排在前面）、`modules`（按 id 只改 `why` 这类说明，锁不锁改不了）。称呼和复述空着，确认页不让开。
-- 模块规则（脚本已按这个写，你别改回去）：今日、项目、收件箱、知识库、我的助理**必选**（锁定，标“必选”）；待办与日程知识库里有待办或日程（`kb_scan` 的 `todos`、`events`）才推荐并勾上，没有就可选、不勾；客户跟进客户档案 ≥ 3 份才推荐。别的模块从 [references/模块目录.md](references/模块目录.md) 里挑，用 `modules` 补。
+- 模块规则（脚本已按这个写，你别改回去）：今日、项目、收件箱、知识库、我的助理**必选**（锁定，标“必选”）；待办与日程知识库里有待办或日程（`kb_scan` 的 `todos`、`events`）才推荐并勾上，没有就可选、不勾；联系人（`clients`，以前叫“客户跟进”）客户档案 ≥ 3 份才推荐；大客户管理不在确认页上，搭好后装模块包 `accounts`。别的模块从 [references/模块目录.md](references/模块目录.md) 里挑，用 `modules` 补。
 - 知识库登记里有“工作台结构草案”（`kb_scan` 的 `workbench_draft`，梳理已有资料时老板确认过的）：照它推荐——它说加的业务模块标推荐，客户阶段、从哪读用它写的老板自己的说法，首页先放的写进 `wants`；它说不加的不推荐。
 - “我注意到的”说人话、给对的下一步：知识库已经登记好、只差放报告和收件箱的文件夹，说“跟我说‘建报告’‘建收件箱’，或者再说一次‘检查一下我的知识库’，它会帮你建好”（boss-kb 3.1.3 起两种说法都会建好并登记）；档案没登记的位置不写默认路径（实际建在哪由升级检查按库的习惯定，手册写法的库在 `全局/…`）；示例库的未来日期不提；真的知识库里出现比今天晚的日期，一句话提一下、照原文放。
 - 导航样式**不问老板**，脚本已按模块目录末尾的规则写进 `auto`。提醒和自启在确认页第四步由老板自己选，默认都不开。对老板一律说“配色”，不说“风格”。
@@ -140,7 +141,7 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --da
 | `scripts/kb_scan.mjs` | 读知识库地图和元信息，输出清单（JSON），只读；带出知识库登记里的“工作台结构草案”（`workbench_draft`）；不是知识库时输出 `kb: false`，有老板自己的资料时加 `existing`（只有顶层文件夹名和份数，建议先梳理） |
 | `scripts/confirm_ui/` | 本地确认页：`draft.mjs` 从知识库出推荐初稿（AI 只补复述）；`server.mjs` 零依赖；`themes.json` 配色预设（15 套，每套浅色、深色两份，带圆角和阴影；和工作台模板同一份）；`page/` 页面；`example/` 示例推荐（ABC茶社） |
 | `scripts/sync-themes.mjs` | 改了 `themes.json` 后运行，生成确认页的 `page/themes.js` 和模板里的 `shared/theme-presets.ts`、`src/styles/themes.css` |
-| `modules/` | 模块包（2026-10-18 起）：每个文件夹一个“一句话装进工作台”的模块，现在有 `news`（行业资讯）、`xhs`（小红书内容中心，进阶）；`catalog.json` 是模块目录（基础 / 进阶、lite / pro、另外发的去哪拿）；格式、接入点、进阶模块怎么做怎么装见 `modules/README.md` |
+| `modules/` | 模块包（2026-10-18 起）：每个文件夹一个“一句话装进工作台”的模块，现在有 `news`（行业资讯）、`accounts`（大客户管理，2026-12-09 起）、`xhs`（小红书内容中心，进阶）；`catalog.json` 是模块目录（基础 / 进阶、lite / pro、另外发的去哪拿）；格式、接入点、进阶模块怎么做怎么装见 `modules/README.md` |
 | `scripts/deploy/` | 上线手机版：`preflight`（装机检查）、`export_snapshot`（打码快照）、`build_page`（只读网页）、`check_dist`（上传前自检）、`qrcode`、`record`（云上文件夹和记录） |
 | [references/复述规则.md](references/复述规则.md) | 复述写什么、不写什么 |
 | [references/模块目录.md](references/模块目录.md) | 可选模块、推荐条件、预览数据、导航和提醒的定法 |

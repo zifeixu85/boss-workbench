@@ -11,8 +11,8 @@
 // 当前在哪一页由 resolveNav 统一算（地址最长的那项优先，全站只亮一项），外壳不要自己比地址。
 import {
   BellRing, BookHeart, BookOpen, CalendarDays, ChartNoAxesCombined, Clapperboard, Database, FileCog, FileUp, FolderKanban,
-  HandCoins, HeartHandshake, History, Inbox, LayoutDashboard, ListChecks, ListTodo, NotebookPen, Palette, 
-  ScanText, Settings, ShoppingBag, SquareKanban, Star, Store, Users, Video, Bot, type LucideIcon,
+  History, Inbox, LayoutDashboard, ListChecks, NotebookPen, Palette, 
+  Settings, ShoppingBag, Star, Store, Users, Video, Bot, type LucideIcon,
 } from 'lucide-react'
 import type { Overview } from '@/lib/types'
 import { MODULE_NAV } from './modules.nav.gen.ts'
@@ -52,15 +52,8 @@ const CORE_NAV: NavItem[] = [
   // 提醒（10-12 加）：服务端按规则算出来的提醒，角标是没读的条数
   { key: 'reminders', to: '/reminders', label: '提醒', icon: BellRing, section: '今日', sub: '任务与日程', module: 'reminders', badge: (o) => o.reminders_unread || undefined },
 
-  {
-    key: 'clients', to: '/clients', label: '客户与跟进', short: '客户', icon: Users, section: '客户', module: 'clients',
-    children: [
-      { to: '/clients', label: '客户列表', icon: Users, end: true }, { to: '/clients/pipeline', label: '跟进看板', icon: SquareKanban },
-      { to: '/clients/care', label: '关怀与回访', icon: HeartHandshake }, { to: '/clients/extract', label: '新材料提取', icon: ScanText },
-      { to: '/clients/follow', label: '跟进清单', icon: ListTodo }, { to: '/clients/receivables', label: '应收款', icon: HandCoins },
-    ],
-    badge: (o) => o.follow.dueCount || undefined, tone: 'warn',
-  },
+  // 联系人（2026-12-09 A梦 定）：核心只带基础的一页；看板、跟进清单、关怀、新材料提取、应收款搬进了“大客户管理”模块包，装上才出现在这个分区
+  { key: 'clients', to: '/clients', label: '联系人', icon: Users, section: '客户', module: 'clients', badge: (o) => o.follow.dueCount || undefined, tone: 'warn' },
 
   // 经营入口的角标也算上数据源的异常（2026-12-08：数据源并进经营，异常挂在经营上）
   { key: 'biz', to: '/biz', label: '经营汇总', short: '经营', icon: ChartNoAxesCombined, section: '经营', module: 'biz', badge: (o) => o.alerts?.filter((a) => a.module === 'biz' || a.module === 'data').length || undefined, tone: 'warn' },
@@ -220,7 +213,7 @@ export function sectionCount(items: NavItem[], o?: Overview) {
   return items.reduce((sum, n) => sum + (n.tone === 'warn' && !(n.countedIn && keys.has(n.countedIn)) ? n.badge?.(o) ?? 0 : 0), 0)
 }
 
-/** 组就是一个有子页面的模块（客户与跟进）时返回这个模块：它的角标挂在组名上 */
+/** 组就是一个有子页面的模块（大客户管理）时返回这个模块：它的角标挂在组名上 */
 export const groupModule = (g: NavGroup) => (g.items.length === 1 && g.items[0].children?.length ? g.items[0] : undefined)
 /** 页面那一行的角标：有子页面的模块，角标挂在组名上（groupModule），子页面不重复 */
 export const pageBadge = (p: NavPage, o?: Overview) => (o && !p.item.children?.length ? p.item.badge?.(o) : undefined)

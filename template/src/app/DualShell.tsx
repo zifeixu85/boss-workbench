@@ -71,7 +71,7 @@ function SideGroup({ g, activeId, open, onToggle, overview }: { g: NavGroup; act
     </div>
   )
   if (!g.label) return <div className="mb-2 last:mb-0">{list}</div>
-  // 组就是一个有子页面的模块（客户与跟进、小红书）：模块的角标显示在组名旁边
+  // 组就是一个有子页面的模块（大客户管理、小红书）：模块的角标显示在组名旁边
   const module = groupModule(g)
   const badge = module && overview ? module.badge?.(overview) : undefined
   const pending = overview ? sectionCount(g.items, overview) : 0

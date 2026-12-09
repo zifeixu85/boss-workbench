@@ -105,7 +105,7 @@ ${AUTOMATIONS_HELP}
 ${ASSISTANT_HELP}
 大客户（客户详情加深，E5）
   materials                          知识库收件箱里的新材料：是谁的、提取过没有
-  extract <收件箱文件> [--client 客户]  让 Codex 提取一份新材料（最多等 150 秒），结果“待确认”，到网页 /clients/extract 确认后才写入
+  extract <收件箱文件> [--client 客户]  让 Codex 提取一份新材料（最多等 150 秒），结果“待确认”，到网页 /clients/extract 确认后才写入（这一页在大客户管理模块里，没装先装：node scripts/module.mjs add accounts）
   stage <客户> <阶段> --reason 原因     改阶段（留新旧值和原因）。“考虑一下”不算往前走
   follow <客户> <日期|none> [--step 下一步] [--reason 原因]   改下次跟进，自动建 / 改 / 取消跟进待办
   promise-done <答应的事ID> --reason 怎么做到的            答应的事标已兑现

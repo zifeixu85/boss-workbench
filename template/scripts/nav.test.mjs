@@ -17,7 +17,7 @@ test('分区按顺序排，系统不占顶栏（“内容”分区留给装进�
   const biz = SECTIONS.find((s) => s.key === '经营')
   assert.deepEqual(biz.groups.map((g) => g.label), [null, '渠道', '数据'])
   assert.deepEqual(biz.groups.at(-1).pages.map((p) => p.label), ['数据源', '导入文件', '导入记录', '导入规则'])
-  assert.deepEqual(SECTIONS.find((s) => s.key === '客户').groups.map((g) => g.label), ['客户与跟进'])
+  assert.deepEqual(SECTIONS.find((s) => s.key === '客户').groups.map((g) => g.label), [null]) // 核心只带“联系人”一页；装了大客户管理才多一组
   // 分区入口 = 第一页
   assert.deepEqual(TOP_SECTIONS.map((s) => s.to), ['/', '/clients', '/biz', '/automations', '/kb'])
 })
@@ -25,10 +25,10 @@ test('分区按顺序排，系统不占顶栏（“内容”分区留给装进�
 test('每个地址只亮一页：子页面、详情页、老地址都落对', () => {
   assert.deepEqual(here('/'), ['今日', '驾驶舱'], '分区编号还是今日，显示成驾驶舱')
   assert.deepEqual(here('/todos'), ['今日', '驾驶舱 › 待办'])
-  assert.deepEqual(here('/clients'), ['客户', '客户 › 客户列表'])
-  assert.deepEqual(here('/clients/pipeline'), ['客户', '客户 › 跟进看板'])
-  assert.deepEqual(here('/clients/c_lantuo'), ['客户', '客户 › 客户列表'])
-  assert.deepEqual(here('/clients/key'), ['客户', '客户 › 客户列表'])
+  assert.deepEqual(here('/clients'), ['客户', '客户 › 联系人'])
+  assert.deepEqual(here('/clients/pipeline'), ['客户', '客户 › 联系人'], '看板在大客户管理模块包里，没装时落在联系人')
+  assert.deepEqual(here('/clients/c_lantuo'), ['客户', '客户 › 联系人'])
+  assert.deepEqual(here('/clients/key'), ['客户', '客户 › 联系人'])
   assert.deepEqual(here('/channel/tmall'), ['经营', '经营 › 天猫'])
   assert.deepEqual(here('/channel/nope'), ['经营', undefined])
   // 老地址照样能打开，落在经营下面
@@ -60,7 +60,7 @@ test('模块拿掉以后，空了的分区自动不显示（基础版：只有�
   assert.deepEqual(mobileTabs(basic).map((n) => n.key), ['today', 'projects', 'inbox', 'kb'])
 })
 
-test('手机底栏补位按分区：拿掉客户与跟进，空出的位置给还没有入口的分区（按分区顺序，这里是助理、资料），每个分区最多先占一个', () => {
+test('手机底栏补位按分区：拿掉联系人，空出的位置给还没有入口的分区（按分区顺序，这里是助理、资料），每个分区最多先占一个', () => {
   const noClients = NAV.filter((n) => n.key !== 'clients')
   const tabs = mobileTabs(noClients)
   assert.deepEqual(tabs.map((n) => n.key), ['today', 'biz', 'automations', 'kb'])
@@ -70,9 +70,9 @@ test('手机底栏补位按分区：拿掉客户与跟进，空出的位置给�
 })
 
 test('手机底栏的名字：今日 / 客户 / 经营，第四个按分区顺序补（基础版是自动任务；装了放在“内容”分区的模块就是它）', () => {
-  assert.deepEqual(mobileTabs().map((n) => n.short ?? n.label), ['驾驶舱', '客户', '经营', '自动任务'])
+  assert.deepEqual(mobileTabs().map((n) => n.short ?? n.label), ['驾驶舱', '联系人', '经营', '自动任务'])
   const withContent = [...NAV.slice(0, NAV.findIndex((n) => n.key === 'sources')), { key: 'content', to: '/content', label: '小红书', short: '内容', icon: NAV[0].icon, section: '内容', module: 'xhs' }, ...NAV.slice(NAV.findIndex((n) => n.key === 'sources'))]
-  assert.deepEqual(mobileTabs(withContent).map((n) => n.short ?? n.label), ['驾驶舱', '客户', '经营', '内容'])
+  assert.deepEqual(mobileTabs(withContent).map((n) => n.short ?? n.label), ['驾驶舱', '联系人', '经营', '内容'])
 })
 
 test('模块开关：关掉的模块从菜单里收起，分区空了就不显示（菜单项的 module 指向模块 id）', () => {
@@ -163,7 +163,7 @@ test('模块运行时给的菜单项（我关注的有几类出几页）：并�
   assert.equal(todos.badge, NAV.find((n) => n.key === 'todos').badge, '自己有角标的不被盖掉')
 })
 
-test('模块运行时的菜单项可以接管核心入口（replaces）：装了个人助理、知识库里有项目和客户，驾驶舱的“项目”、“客户与跟进”就不显示', async () => {
+test('模块运行时的菜单项可以接管核心入口（replaces）：装了个人助理、知识库里有项目和客户，驾驶舱的“项目”、“联系人”就不显示', async () => {
   const { withDynamicNav } = await import('../src/app/nav.ts')
   const icon = () => 'I'
   const extra = [

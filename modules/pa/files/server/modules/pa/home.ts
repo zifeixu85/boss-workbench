@@ -58,6 +58,9 @@ export function homeStats() {
  *  老页面的地址和数据库里的数据都留着，只是菜单里不显示、不再给 Codex 列 */
 const TAKES_OVER: Record<string, string> = { 项目: 'projects', 客户: 'clients' }
 
+/** 页面上怎么叫（2026-12-09 A梦 定）：知识库里的“客户”这一类信息比较基础，界面上叫“联系人”；类名、文件夹、地址都不变。和 src/features/pa/FocusPage.tsx 的 SHOWN 一致 */
+const SHOWN: Record<string, string> = { 客户: '联系人' }
+
 export const paHooks: ModuleHooks = {
   sessionTokenUsage: sessionUsage,
   projectTokenUsage: (paths) => Object.fromEntries(scopedUsage().projects.filter((p) => paths.includes(p.key)).map((p) => [p.key, p.usage])),
@@ -66,7 +69,7 @@ export const paHooks: ModuleHooks = {
   assistantPersonas: () => personaList(),
   stats: () => homeStats(),
   home: { 'pa-done': () => homeCards()['pa-done'], 'pa-waiting': () => homeCards()['pa-waiting'], 'pa-confirm': () => homeCards()['pa-confirm'] },
-  nav: () => focusClasses().classes.map((c) => ({ key: `focus-${c.name}`, to: `/focus/${encodeURIComponent(c.name)}`, label: c.name, icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}) })),
+  nav: () => focusClasses().classes.map((c) => ({ key: `focus-${c.name}`, to: `/focus/${encodeURIComponent(c.name)}`, label: SHOWN[c.name] ?? c.name, icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}) })),
   // “我的助理”导航上不放数字（2026-11-26 A梦：“大概率的操作，他不是在这里操作的”）；页面里的页签、驾驶舱的卡照旧有数
   note: () => {
     // 知识库撑不起我关注的、助理、报告里的某一页：先在驾驶舱说清（约定 v0.6 第 9.6 节），点了去看一屏的检测结果

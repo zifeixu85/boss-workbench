@@ -12,11 +12,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Failed } from '@/components/chart-kit'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
-import { toLocal } from './rules'
+import { toLocal } from '@/features/crm/rules'
 import { ExtractResult } from './ExtractResult'
 import { KbChanges } from './kb-changes'
 import { startPrepared, startRun } from './extract-api'
-import type { Extraction, Hint } from './types'
+import type { Extraction, Hint } from '@/features/crm/types'
 import { useIdentity } from '@/lib/identity'
 
 /** 标签颜色；“张总答应”这类（老板本人答应的，称呼按设置）用 答应 的颜色 */

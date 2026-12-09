@@ -42,6 +42,8 @@ export default function FocusPage() {
   if (!data) return <><PageHeader eyebrow="我关注的" title={name} /><PageBody className="grid gap-3"><Skeleton className="h-9 w-72" /><Skeleton className="h-72" /></PageBody></>
 
   const cls = data.class
+  // 页面上怎么叫（2026-12-09 A梦 定）：知识库的“客户”这一类在界面上叫“联系人”，类名、文件夹、地址不变；和 server/modules/pa/home.ts 的 SHOWN 一致
+  const shown = cls.name === '客户' ? '联系人' : cls.name
   // 分阶段的类（约定 10.2）：页签按阶段（未开始、进行中、已结束，再加未归类、没标），格子里显示自己的叫法
   const stages = data.stages
   // 不分阶段的类（案例）：页签按知识库登记里写的可选值排；对象上写了别的状态也列出来，最多 6 个
@@ -60,7 +62,7 @@ export default function FocusPage() {
   const byStage = stages ? Object.entries(cls.stageOf ?? {}).reduce<Record<string, string[]>>((m, [label, st]) => ({ ...m, [st]: [...(m[st] ?? []), label] }), {}) : null
   return (
     <>
-      <PageHeader eyebrow="我关注的" title={cls.name} desc={noStatus ? `知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}。这一页只读；要改，在对话里让助理改知识库。` : `知识库 ${cls.folder}/ 里的每一份文件是一个${cls.name}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
+      <PageHeader eyebrow="我关注的" title={shown} desc={noStatus ? `知识库 ${cls.folder}/ 里的每一份文件是一个${shown}。这一页只读；要改，在对话里让助理改知识库。` : `知识库 ${cls.folder}/ 里的每一份文件是一个${shown}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
       <PageBody className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {cls.name === '项目' && <Panel title="全部项目 AI 消耗"><TokenUsageSummary usage={sumTokenUsage(data.items.map((o) => o.token_usage))} inline /></Panel>}
         {!cls.confirmed && (
@@ -83,7 +85,7 @@ export default function FocusPage() {
         {items.length ? (
             <StickyTable>
                 <TableHeader><TableRow>
-                  <TableHead>{cls.name}</TableHead>{!noStatus && <TableHead>状态</TableHead>}
+                  <TableHead>{shown}</TableHead>{!noStatus && <TableHead>状态</TableHead>}
                   {cls.name === '项目' && <TableHead className="text-right" aria-sort={usageSort === 'usage-asc' ? 'ascending' : usageSort === 'usage-desc' ? 'descending' : 'none'}><button className="whitespace-nowrap font-medium" onClick={() => set('sort', usageSort === 'usage-desc' ? 'usage-asc' : 'usage-desc')}>AI 消耗{usageSort === 'usage-desc' ? ' ↓' : usageSort === 'usage-asc' ? ' ↑' : ' ↕'}</button></TableHead>}
                   {cls.fields.map((f) => <TableHead key={f} className="hidden sm:table-cell">{f}</TableHead>)}
                   <TableHead className="hidden lg:table-cell">现在</TableHead><TableHead className="hidden md:table-cell">AI 对话</TableHead>

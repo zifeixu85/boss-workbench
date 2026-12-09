@@ -41,7 +41,7 @@ test('整类没有一个对象写状态才算不分状态；空的一类、有�
   assert.equal(statusFree([]), false)
 })
 
-test('自定义的一类没写状态对照：登记不报问题，只在类上记一笔；写了就不记', () => {
+test('自定义的一类没写状态对照：登记不报问题，只在类上记一条；写了就不记', () => {
   const head = '## 我关注的\n\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n'
   const r = parseProfile(`${head}| 资料导航 | 08-Nav-Index | 已确认 | | | | |\n| 助理岗位 | 04-Projects/任务与运维 | 已确认 | *.md | | | 在岗=进行中 |\n| 关注模块 | 04-Projects | 已确认 | */README.md | | | |\n`)
   assert.deepEqual(r.problems, [])

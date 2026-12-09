@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { KbAdd, KbEdit, KbHeader } from './types'
-import { OwnerName } from './parts'
+import type { KbAdd, KbEdit, KbHeader } from '@/features/crm/types'
+import { OwnerName } from '@/features/crm/parts'
 
 export type KbChangeSet = {
   path: string; log_path?: string; line: string; new_section?: boolean; header: KbHeader[]; rows: string[]

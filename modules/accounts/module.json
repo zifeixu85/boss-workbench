@@ -1,0 +1,60 @@
+{
+  "id": "accounts",
+  "name": "大客户管理",
+  "version": "0.1.0",
+  "author": "A梦 (ameng)",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/zifeixu85/boss-workbench",
+  "tier": "基础",
+  "summary": "把大客户从线索管到复购：大客户列表、跟进看板（按客户 / 按商机）、跟进清单（按事看 / 按人看：每家现在该谁动）、关怀与回访、新材料提取、应收款。大客户就是联系人里标了“大客户”的那些，同一份数据",
+  "needs": ["clients"],
+  "nav": [
+    {
+      "key": "accounts", "to": "/clients/key", "label": "大客户管理", "short": "大客户", "icon": "Crown", "section": "客户",
+      "children": [
+        { "to": "/clients/key", "label": "大客户", "icon": "Crown", "end": true },
+        { "to": "/clients/pipeline", "label": "跟进看板", "icon": "SquareKanban" },
+        { "to": "/clients/follow", "label": "跟进清单", "icon": "ListTodo" },
+        { "to": "/clients/care", "label": "关怀与回访", "icon": "HeartHandshake" },
+        { "to": "/clients/extract", "label": "新材料提取", "icon": "ScanText" },
+        { "to": "/clients/receivables", "label": "应收款", "icon": "HandCoins" }
+      ]
+    }
+  ],
+  "pages": [
+    { "path": "clients/key", "file": "src/features/accounts/AccountsPage.tsx" },
+    { "path": "clients/pipeline", "file": "src/features/accounts/PipelinePage.tsx" },
+    { "path": "clients/follow", "file": "src/features/accounts/FollowPage.tsx" },
+    { "path": "clients/care", "file": "src/features/accounts/CarePage.tsx" },
+    { "path": "clients/extract", "file": "src/features/accounts/ExtractPage.tsx" },
+    { "path": "clients/receivables", "file": "src/features/accounts/ReceivablesPage.tsx" }
+  ],
+  "open": [
+    { "key": "accounts-by-person", "label": "大客户按人看：每家现在该谁动", "to": "/clients/follow?view=people" },
+    { "key": "accounts-deals", "label": "跟进看板按商机看（每笔在谈的单）", "to": "/clients/pipeline?view=deals" }
+  ],
+  "replaces": {
+    "files": [
+      "src/features/clients/ClientsPage.tsx", "src/features/clients/ClientCards.tsx", "src/features/clients/ClientTable.tsx", "src/features/clients/ColumnHead.tsx",
+      "src/features/clients/PipelinePage.tsx", "src/features/clients/DealsBoard.tsx", "src/features/clients/FollowPage.tsx",
+      "src/features/clients/ReceivablesPage.tsx", "src/features/clients/ReceivablesView.tsx",
+      "src/features/crm/CarePage.tsx", "src/features/crm/ExtractPage.tsx", "src/features/crm/ExtractResult.tsx", "src/features/crm/extract-run.tsx",
+      "src/features/crm/extract-parts.tsx", "src/features/crm/extract-api.ts", "src/features/crm/kb-changes.tsx", "src/features/crm/KeyAccountsPage.tsx"
+    ]
+  },
+  "server": {
+    "api": "server/modules/accounts/routes.ts#accountsRoutes",
+    "hooks": "server/modules/accounts/hooks.ts#accountsHooks",
+    "cli": { "file": "server/modules/accounts/cli.ts#accountsCli", "commands": ["accounts"] },
+    "read": [
+      { "command": "accounts", "what": "大客户一览：在跟几家，每家现在该谁动" },
+      { "command": "accounts-stuck", "what": "老板问“哪些客户卡着、该谁动”时用：按人列出大客户（该老板动的、该团队里谁动的、在等对方的），每家带下一步、约的日子、快到期的承诺" },
+      { "command": "accounts-who", "what": "某一家的负责人、在等谁、是不是大客户（args 写客户名）" }
+    ],
+    "write": [
+      { "command": "accounts-owner", "what": "改一家大客户的负责人（args：客户 人 --reason 原因）；留新旧值和原因" },
+      { "command": "accounts-waiting", "what": "标一家现在在等谁（args：客户 对方|人名|none --reason 原因）；老板说“报价发了等他回”这类话时用" },
+      { "command": "accounts-key", "what": "把一位联系人标成大客户或取消（args：客户 on|off --reason 原因）；先问老板" }
+    ]
+  }
+}

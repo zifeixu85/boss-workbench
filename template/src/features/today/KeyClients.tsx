@@ -1,4 +1,5 @@
 // 老板早上最想看的第 2 件：今天该跟进哪几家大客户、为什么（数据来自大客户模块 focus()）
+import { pageInstalled, pageOr } from '@/app/has-page'
 import { MessageSquarePlus } from 'lucide-react'
 import type { FocusClient } from '@/lib/types'
 import { daysFromToday, relDay, yuan } from '@/lib/format'
@@ -19,7 +20,7 @@ export function KeyClients({ items, total }: { items: FocusClient[]; total?: num
   const ov = useOverlay()
   const shown = items.slice(0, 5)
   return (
-    <Panel footer={<PanelMore to="/clients" total={total} shown={shown.length} unit="位客户" />} title="今天该跟进的大客户" desc="答应的事快到期、约好的日子到了、钱快到期" action={<GoLink to="/clients">客户</GoLink>} bodyClass="p-2">
+    <Panel footer={<PanelMore to={pageOr('/clients/key', '/clients')} total={total} shown={shown.length} unit="位客户" />} title="今天该跟进的大客户" desc="答应的事快到期、约好的日子到了、钱快到期" action={<GoLink to={pageOr('/clients/key', '/clients')}>{pageInstalled('/clients/key') ? '大客户' : '联系人'}</GoLink>} bodyClass="p-2">
       {shown.map((c) => (
         <div key={c.id} className="flex items-start gap-2 rounded-lg px-3 py-2.5 hover:bg-muted/60">
           <button className="min-w-0 flex-1 text-left" onClick={() => ov.openDetail('client', c.id)}>

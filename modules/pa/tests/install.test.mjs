@@ -242,7 +242,7 @@ test('装上个人助理：我关注的、进展、产出、报告、助理都�
   const ov = sh(process.execPath, ['-e', "import('./server/module-hooks.ts').then(async (h) => { await h.loadHooks(); const t = await import('./server/services/today.ts'); const o = t.overview(); console.log(JSON.stringify({ cards: o.cards, nav: o.nav_extra.map((n) => n.label), takes: o.nav_extra.map((n) => n.replaces ?? null), notes: o.module_notes.map((n) => n.title), badges: o.nav_badges, stats: o.home_stats })) })"])
   assert.equal(ov.code, 0, ov.out)
   const o = JSON.parse(ov.out.trim().split('\n').pop())
-  assert.deepEqual(o.nav, ['项目', '客户'])
+  assert.deepEqual(o.nav, ['项目', '联系人'], '客户这一类在菜单上叫联系人（类名、地址不变）')
   assert.deepEqual(o.takes, ['projects', 'clients'], '知识库里有项目、客户：接管基础版的同名入口')
   // 给 Codex 的页面清单也不列老的项目、客户页，project / client 编号入口保留，和 pa-object 共用详情
   const cap = json('capabilities')

@@ -25,7 +25,7 @@ import { StageDialog, type StageTarget } from '@/features/crm/dialogs'
 import { BOARD_COLUMNS, BOARD_MIN_COL, PARKED, toLocal } from '@/features/crm/rules'
 import type { ClientRow, Edit } from '@/features/crm/types'
 import { cn } from '@/lib/utils'
-import { CLIENT_TABS } from './ClientsPage'
+import { ACCOUNT_TABS as CLIENT_TABS } from './tabs'
 import { DealsBoard } from './DealsBoard'
 import { ColumnHead, FadeScroll } from './ColumnHead'
 

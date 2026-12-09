@@ -4,7 +4,7 @@ import { Code, Example, Rules, Section } from '../parts'
 import { useIdentity } from '@/lib/identity'
 
 const SIZES: { name: string; cls: string; sample: string; where: string }[] = [
-  { name: '页面标题', cls: 'font-heading text-[26px] font-semibold', sample: '客户与跟进', where: 'PageHeader 的标题；文章标题' },
+  { name: '页面标题', cls: 'font-heading text-[26px] font-semibold', sample: '大客户管理', where: 'PageHeader 的标题；文章标题' },
   { name: '大数字', cls: 'num font-heading text-[26px] font-semibold', sample: '25,559 元', where: 'Stat 指标卡的数值' },
   { name: '分节标题', cls: 'font-heading text-[18px] font-semibold', sample: '这周卖得怎么样', where: '正文里的 ## 小标题、本页的分节' },
   { name: '面板标题', cls: 'text-[15px] font-semibold', sample: '各平台昨天卖得怎么样？', where: 'Panel 的标题、抽屉里的分组名' },

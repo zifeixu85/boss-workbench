@@ -27,7 +27,7 @@ const CORE_MODULES: ModuleDef[] = [
   { id: 'projects', name: '项目', required: true },
   { id: 'inbox', name: '收件箱', required: true },
   { id: 'reminders', name: '提醒' },
-  { id: 'clients', name: '客户与跟进' },
+  { id: 'clients', name: '联系人' },
   { id: 'biz', name: '经营', needs: ['data'] },
   { id: 'data', name: '数据源与导入' },
   { id: 'kb', name: '知识库', required: true },

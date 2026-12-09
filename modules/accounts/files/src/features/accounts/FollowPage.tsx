@@ -1,26 +1,34 @@
-// 跟进清单：该联系的人 / 我在等别人 / 别人在等我
+// 跟进清单：按事看（该联系的人 / 我在等别人 / 别人在等我）和按人看（每家大客户现在该谁动，2026-12-09 加）
+import { useSearchParams } from 'react-router'
 import { MessageSquarePlus } from 'lucide-react'
 import { useApi } from '@/lib/api'
 import type { FollowUps } from '@/lib/types'
 import { relDay, shortDate } from '@/lib/format'
 import { useOverlay } from '@/app/overlay'
 import { PageHeader, PageBody, Panel, SubTabs } from '@/components/page'
-import { CLIENT_TABS } from './ClientsPage'
+import { ACCOUNT_TABS as CLIENT_TABS } from './tabs'
 import { StatusBadge } from '@/components/status'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ViewTabs } from '@/components/view-tabs'
+import { ByPerson } from './ByPerson'
+
+const VIEWS = [{ value: 'things', label: '按事看' }, { value: 'people', label: '按人看' }] as const
 
 export default function FollowPage() {
   const ov = useOverlay()
   const { data } = useApi<FollowUps>('/follow')
+  const [sp, setSp] = useSearchParams()
+  const view = sp.get('view') === 'people' ? 'people' : 'things'
   return (
     <>
-      <PageHeader eyebrow="客户" title="跟进清单" desc="三件事：到日子该联系的客户、我在等别人回复的、别人在等我交付的。写一条跟进之后，客户会从“该联系了”里移走。"
+      <PageHeader eyebrow="客户" title="跟进清单" desc="按事看：到日子该联系的客户、我在等别人回复的、别人在等我交付的。按人看：每家大客户现在该谁动。"
         actions={<Button onClick={() => ov.openNew('log')}><MessageSquarePlus />写一条跟进</Button>}>
         <SubTabs items={CLIENT_TABS} />
       </PageHeader>
-      <PageBody>
-        {!data ? <Skeleton className="h-80" /> : (
+      <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <ViewTabs label="怎么看" value={view} onChange={(v) => setSp(v === 'people' ? { view: 'people' } : {}, { replace: true })} items={[...VIEWS]} />
+        {view === 'people' ? <ByPerson /> : !data ? <Skeleton className="h-80" /> : (
           <div className="grid gap-5 lg:grid-cols-3">
             <Panel title="该联系了" desc={`${data.due.length} 位 · 按过期天数排序`} bodyClass="p-2">
               {data.due.map((c) => (

@@ -83,6 +83,8 @@ test('升级：先备份；不再带的旧文件拿掉、新版盖上去；老�
   assert.ok(readdirSync(r.backup).some((f) => f.startsWith('程序-')))
 }))
 
+const d2 = (file, sql) => { const d = new DatabaseSync(file); d.exec(sql); d.close() }
+
 test('老工作台在用“以前自带、现在是模块包”的功能：Skill 里有模块包就用；找不到就停下，什么都不改，--without 才继续', () => withEnv(makeOld('kb2'), (app) => {
   const db = join(app, '..', '数据', 'workbench.db')
   mkdirSync(dirname(db), { recursive: true })
@@ -91,6 +93,14 @@ test('老工作台在用“以前自带、现在是模块包”的功能：Skill
   d.close()
   const used = U.movedOutInUse(app, [{ id: 'xhs', name: '小红书内容中心', was: { module: 'content', tables: ['xhs_pieces', 'xhs_notes'] } }, { id: 'news', name: '行业资讯' }])
   assert.deepEqual(used.map((x) => [x.id, x.rows]), [['xhs', 2]])
+  // was.before（2026-12-09 大客户管理）：比这个版本老的工作台、表里有数据才算在用；已经是新版的，没装就是老板没要
+  d2(db, "CREATE TABLE deals (id TEXT); INSERT INTO deals VALUES ('d_1')")
+  const acc = [{ id: 'accounts', name: '大客户管理', was: { before: '0.10.0', tables: ['deals', 'orders'] } }]
+  assert.deepEqual(U.movedOutInUse(app, acc).map((x) => [x.id, x.rows]), [['accounts', 1]], '老版本（0.3.0）用过商机：要装')
+  assert.deepEqual(U.movedOutInUse(app, [{ ...acc[0], was: { ...acc[0].was, before: '0.3.0' } }]), [], '已经不比它老：不替老板装')
+  assert.deepEqual(U.movedOutInUse(app, [{ ...acc[0], was: { before: '0.10.0', tables: ['orders'] } }]), [], '没用过（表不在或是空的）：不装')
+  assert.equal(U.olderThan('0.9.13', '0.10.0'), true)
+  assert.equal(U.olderThan('0.10.0', '0.10.0'), false)
   // 小红书的模块包就在这个 Skill 的 modules/ 里：升级时直接找得到。
   // 装好的工作台（程序文件夹是模板的一份拷贝，旁边没有 Skill 的 modules/）里跑这份测试时这一句不适用，跳过
   // 指明用这份 Skill（这台电脑上另外装着一份老板工作台 Skill 时，不然会先找到那一份）

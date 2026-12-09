@@ -53,7 +53,7 @@ export function TopShell({ live }: { live: LiveState }) {
                   <DropdownMenuContent align="start" sideOffset={0} className="max-h-[min(70dvh,var(--radix-dropdown-menu-content-available-height))] w-56 overflow-y-auto"
                     onPointerEnter={() => hoverOpen(s.key)} onPointerLeave={hoverClose} onCloseAutoFocus={(e) => e.preventDefault()}>
                     {s.groups.map((g, i) => {
-                      // 组就是一个有子页面的模块（客户与跟进、小红书）：模块的角标挂在组名上
+                      // 组就是一个有子页面的模块（大客户管理、小红书）：模块的角标挂在组名上
                       const module = groupModule(g)
                       return (
                         <Fragment key={g.label ?? `_${i}`}>

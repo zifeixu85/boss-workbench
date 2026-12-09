@@ -1,5 +1,5 @@
 // 页面登记。每个页面按需加载（日历、图表这些大组件只在用到时下载）
-// 3 个业务模块的页面在各自的 features 文件夹里：经营 biz、数据源与导入 data、大客户 crm（客户列表和抽屉在 clients）
+// 3 个业务模块的页面在各自的 features 文件夹里：经营 biz、数据源与导入 data、联系人 clients（详情抽屉和大客户模块共用的零件在 clients、crm）
 // 装进来的模块（scripts/module.mjs add）的页面登记在 modules.routes.gen.tsx，不用改这里
 import { createBrowserRouter, Link } from 'react-router'
 import { AppShell, EmbedShell } from './AppShell'
@@ -17,15 +17,9 @@ const Reminders = page(() => import('@/features/reminders/RemindersPage')) // �
 const Kb = page(() => import('@/features/kb/KbPage'))
 const SettingsPage = page(() => import('@/features/settings/SettingsPage'))
 const Design = page(() => import('@/features/design/DesignPage'))
-// 客户与跟进（大客户模块）
-const Clients = page(() => import('@/features/clients/ClientsPage'))
-const Follow = page(() => import('@/features/clients/FollowPage'))
-const Pipeline = page(() => import('@/features/clients/PipelinePage'))
-const Receivables = page(() => import('@/features/clients/ReceivablesPage'))
+// 联系人（基础一页 + 详情）。看板、跟进清单、关怀、新材料提取、应收款在“大客户管理”模块包里，装上后登记在 modules.routes.gen.tsx
+const Clients = page(() => import('@/features/clients/ContactsPage'))
 const ClientPage = page(() => import('@/features/clients/ClientPage'))
-const KeyAccounts = page(() => import('@/features/crm/KeyAccountsPage'))
-const Care = page(() => import('@/features/crm/CarePage')) // 关怀与回访（E5）
-const Extract = page(() => import('@/features/crm/ExtractPage')) // 新材料提取（E5）
 // 经营
 const BizSummary = page(() => import('@/features/biz/BizSummaryPage'))
 const Channel = page(() => import('@/features/biz/ChannelPage'))
@@ -51,12 +45,6 @@ export const router = createBrowserRouter([
       { path: 'inbox', element: gate('inbox', <Inbox />) },
       { path: 'reminders', element: gate('reminders', <Reminders />) },
       { path: 'clients', element: gate('clients', <Clients />) },
-      { path: 'clients/follow', element: gate('clients', <Follow />) },
-      { path: 'clients/pipeline', element: gate('clients', <Pipeline />) },
-      { path: 'clients/key', element: gate('clients', <KeyAccounts />) },
-      { path: 'clients/care', element: gate('clients', <Care />) },
-      { path: 'clients/extract', element: gate('clients', <Extract />) },
-      { path: 'clients/receivables', element: gate('clients', <Receivables />) },
       { path: 'clients/:id', element: gate('clients', <ClientPage />) },
       { path: 'biz', element: gate('biz', <BizSummary />) },
       { path: 'channel/:id', element: gate('biz', <Channel />) },

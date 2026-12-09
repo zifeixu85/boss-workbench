@@ -106,7 +106,7 @@ test('模块收起来了：它的命令不读不写，清单里它的步骤也�
       await call('workbench_apply', { plan: { steps: [{ do: 'log', client: '锦川置业', text: '孙蕾来电' }] } }),
     ]) {
       assert.equal(r.result.isError, true)
-      assert.match(r.result.content[0].text, /“客户与跟进”这个模块现在收着/)
+      assert.match(r.result.content[0].text, /“联系人”这个模块现在收着/)
     }
     assert.ok(!(await call('workbench_read', { command: 'projects' })).result.isError, '开着的模块照常')
   } finally { toggleModules(['clients'], [], 'Codex') }

@@ -28,15 +28,15 @@ const tea = {
   open: [{ key: 'gifts-order', label: '某一张订单', to: '/gifts?order={id}', id: '订单号' }, { key: 'gifts-board', label: '排产看板', to: '/gifts/board' }],
 }
 const nav: Nav[] = [...NAV, { key: 'gifts', to: '/gifts', label: '茶礼订单', section: '经营', module: 'gifts' }]
-const input = { nav, modules: [tea], moduleNames: { gifts: '茶礼订单', biz: '经营', clients: '客户与跟进' } }
+const input = { nav, modules: [tea], moduleNames: { gifts: '茶礼订单', biz: '经营', clients: '联系人' } }
 
 test('页面清单从菜单来：没有子页面的用菜单的 key，有子页面的每页一条，第一页沿用模块的 key', () => {
   const pages = pagesFromNav(NAV)
   const by = (key: string) => pages.find((p) => p.key === key)
   assert.deepEqual(by('projects'), { key: 'projects', title: '项目', trail: '今日 › 项目', to: '/projects', module: 'projects' })
   assert.equal(by('today')?.to, '/')
-  assert.equal(by('clients')?.trail, '客户 › 客户列表')
-  assert.equal(by('clients-pipeline')?.to, '/clients/pipeline')
+  assert.equal(by('clients')?.trail, '客户 › 联系人')
+  assert.equal(by('clients-pipeline'), undefined, '看板在大客户管理模块包里，核心菜单没有')
   assert.equal(by('ch-tmall')?.to, '/channel/tmall')
   assert.equal(new Set(pages.map((p) => p.key)).size, pages.length, 'key 不重复')
   assert.equal(new Set(pages.map((p) => p.to)).size, pages.length, '地址不重复')
@@ -65,7 +65,7 @@ test('模块收起来：它的页面、对象、命令都不列，单独写在 o
   assert.ok(!c.read.some((x) => ['clients', 'biz', 'gifts'].includes(x.command)))
   assert.ok(!c.write.some((x) => ['log', 'stage', 'gifts-add'].includes(x.command)))
   assert.ok(c.write.some((x) => x.command === 'project-set'))
-  assert.ok(c.off.includes('茶礼订单（gifts）') && c.off.includes('客户与跟进（clients）'))
+  assert.ok(c.off.includes('茶礼订单（gifts）') && c.off.includes('联系人（clients）'))
 })
 
 test('侧边栏地址：embed=1 放最前面，原来的参数留着，不重复加', () => {
@@ -82,8 +82,9 @@ test('打开页面：key、名字、地址、“分区 › 页面”都认；对
   const open = (page: string) => resolveOpen({ page }, input)
   assert.equal(open('projects').path, '/projects?embed=1')
   assert.equal(open('待办').path, '/todos?embed=1')
-  assert.equal(open('/clients/pipeline').path, '/clients/pipeline?embed=1')
-  assert.equal(open('客户 › 应收款').key, 'clients-receivables')
+  assert.equal(open('/clients').path, '/clients?embed=1')
+  assert.equal(open('客户 › 联系人').key, 'clients')
+  assert.throws(() => open('/clients/pipeline'), /没有“\/clients\/pipeline”这个页面/, '没装大客户管理就没有看板')
   assert.equal(open('gifts-board').path, '/gifts/board?embed=1')
   assert.throws(() => open('不存在的页'), (e: Error) => e instanceof OpenError && /没有“不存在的页”这个页面/.test(e.message))
   assert.throws(() => resolveOpen({}, input), /告诉我打开什么/)
@@ -108,7 +109,7 @@ test('打开对象：核心对象先核对再给地址（项目页带 ?embed=1&p
 
 test('模块收着的页面和对象不打开，告诉怎么打开模块开关', () => {
   const closed = { ...input, enabled: ['today', 'tasks', 'projects', 'inbox', 'kb', 'settings'] }
-  assert.throws(() => resolveOpen({ page: 'clients' }, closed), /“客户与跟进”这个模块现在收着[\s\S]*modules --on clients/)
+  assert.throws(() => resolveOpen({ page: 'clients' }, closed), /“联系人”这个模块现在收着[\s\S]*modules --on clients/)
   assert.throws(() => resolveOpen({ target: { kind: 'gifts-order', id: '1' } }, closed), /modules --on gifts/)
   assert.equal(resolveOpen({ page: 'projects' }, closed).path, '/projects?embed=1')
 })

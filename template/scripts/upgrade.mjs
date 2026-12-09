@@ -62,6 +62,14 @@ function queryDb(db, sql) {
   try { return JSON.parse(r.stdout) } catch { return null }
 }
 
+/** 版本号 a 比 b 老（只比数字三段） */
+export function olderThan(a, b) {
+  const n = (v) => String(v ?? '').split('.').map((x) => Number.parseInt(x, 10) || 0)
+  const [x, y] = [n(a), n(b)]
+  for (let i = 0; i < 3; i += 1) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0)
+  return false
+}
+
 /** 模块目录里“以前自带、现在是模块包”的，这个工作台在不在用：表里有数据，或者模块开关里明写着开它 */
 export function movedOutInUse(app, list) {
   const { db } = placesOf(app)
@@ -69,10 +77,13 @@ export function movedOutInUse(app, list) {
   const stored = queryDb(db, "SELECT value FROM settings WHERE key = 'modules'")?.[0]?.value ?? null
   const listed = stored ? String(stored).split(/[\s,，、]+/) : []
   const out = []
+  const from = readJson(join(app, 'package.json'), {}).version ?? '0.0.0'
   for (const x of list) {
     if (!x.was) continue
+    // was.before：这个版本以前它才是模板自带的。已经是新版的工作台，没装就是老板没要，不再替他装
+    if (x.was.before && !olderThan(from, x.was.before)) continue
     const rows = (x.was.tables ?? []).reduce((n, t) => n + (queryDb(db, `SELECT COUNT(*) AS n FROM ${t.replace(/[^A-Za-z0-9_]/g, '')}`)?.[0]?.n ?? 0), 0)
-    if (rows > 0 || listed.includes(x.was.module)) out.push({ ...x, rows })
+    if (rows > 0 || (x.was.module && listed.includes(x.was.module))) out.push({ ...x, rows })
   }
   return out
 }

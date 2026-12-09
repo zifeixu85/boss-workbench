@@ -4,7 +4,7 @@ import { PageHeader, SubTabs } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { useOverlay } from '@/app/overlay'
 import { ReceivablesView } from './ReceivablesView'
-import { CLIENT_TABS } from './ClientsPage'
+import { ACCOUNT_TABS as CLIENT_TABS } from './tabs'
 
 export default function ReceivablesPage() {
   const ov = useOverlay()

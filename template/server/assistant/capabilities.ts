@@ -61,7 +61,7 @@ export function commandModule(command: string, mods: readonly ModuleCommands[]):
   const core = (CORE_READ as CommandTable)[command] ?? (CORE_WRITE as CommandTable)[command]
   return core ? core[0] : mods.find((m) => m.read?.includes(command) || m.write?.includes(command))?.id
 }
-/** 一张清单（apply）里的步骤归哪个模块开关：客户往来、答应的事、阶段、跟进都是“客户与跟进”的 */
+/** 一张清单（apply）里的步骤归哪个模块开关：客户往来、答应的事、阶段、跟进都是“联系人”（clients）的 */
 export const APPLY_STEP_MODULE: Record<string, string> = { log: 'clients', promise: 'clients', stage: 'clients', follow: 'clients' }
 
 /** 要先问老板、他点头才写的命令（报价、承诺、阶段这类） */

@@ -62,6 +62,23 @@
     "src/features/content/studio/Workspace.tsx",
     "src/features/content/tabs.ts",
     "src/features/content/types.ts",
-    "src/features/today/XhsToday.tsx"
+    "src/features/today/XhsToday.tsx",
+    "src/features/clients/ClientsPage.tsx",
+    "src/features/clients/ClientCards.tsx",
+    "src/features/clients/ClientTable.tsx",
+    "src/features/clients/ColumnHead.tsx",
+    "src/features/clients/PipelinePage.tsx",
+    "src/features/clients/DealsBoard.tsx",
+    "src/features/clients/FollowPage.tsx",
+    "src/features/clients/ReceivablesPage.tsx",
+    "src/features/clients/ReceivablesView.tsx",
+    "src/features/crm/CarePage.tsx",
+    "src/features/crm/ExtractPage.tsx",
+    "src/features/crm/ExtractResult.tsx",
+    "src/features/crm/extract-run.tsx",
+    "src/features/crm/extract-parts.tsx",
+    "src/features/crm/extract-api.ts",
+    "src/features/crm/kb-changes.tsx",
+    "src/features/crm/KeyAccountsPage.tsx"
   ]
 }

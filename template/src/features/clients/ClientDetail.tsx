@@ -12,6 +12,7 @@ import { useApi } from '@/lib/api'
 import { daysFromToday, shortDate, wan } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useOverlay } from '@/app/overlay'
+import { pageInstalled } from '@/app/has-page'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -64,7 +65,7 @@ export function ClientActions({ id, withPageLink = true }: { id: string; withPag
           <DropdownMenuItem onSelect={() => ov.openNew('todo', { for: id })}><ListPlus />加一条待办</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => ov.openNew('event', { for: id })}><CalendarPlus />约个时间</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => ov.openNew('clientEdit', { for: id })}><Pencil />编辑资料</DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/clients/extract"><FileSearch />从新材料提取</Link></DropdownMenuItem>
+          {pageInstalled('/clients/extract') && <DropdownMenuItem asChild><Link to="/clients/extract"><FileSearch />从新材料提取</Link></DropdownMenuItem>}
           {withPageLink && <DropdownMenuItem asChild><Link to={`/clients/${id}`}><ExternalLink />整页打开</Link></DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -134,6 +135,8 @@ export function ClientBody({ d }: { d?: ClientProfile }) {
   }
   // 桌面 3 × 2；手机先露 4 格（2 × 2），“展开”再看来源和累计消费
   const order = mobile ? [facts.who, facts.stage, facts.follow, facts.last, ...(more ? [facts.src, facts.spent] : [])] : [facts.who, facts.stage, facts.follow, facts.src, facts.spent, facts.last]
+  // 负责人、在等谁：这两列是装了大客户的页面才加的，没装就没有
+  const who = c as { owner?: string | null; waiting_on?: string | null }
   const flags = s.flags.filter((x) => x !== '有新材料' || !s.materials.length) // 有新材料只在蓝条里说一次
   return (
     <div>
@@ -150,9 +153,11 @@ export function ClientBody({ d }: { d?: ClientProfile }) {
             {!partner && <span><span className="text-muted-foreground">累计 </span><span className="num font-medium">{spentText}</span></span>}
           </div>
         )}
-        {(c.next_step || flags.length > 0) && (
+        {(c.next_step || flags.length > 0 || who.owner || who.waiting_on) && (
           <div className="mt-px flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-surface-2/70 px-4 py-2.5 text-[13px]">
             {c.next_step && <span className="min-w-0"><span className="text-muted-foreground">下一步：</span>{c.next_step}</span>}
+            {who.owner && <span><span className="text-muted-foreground">负责人：</span>{who.owner}</span>}
+            {who.waiting_on && <span><span className="text-muted-foreground">在等：</span>{who.waiting_on}</span>}
             <FlagChips flags={flags} className="ml-auto" />
           </div>
         )}

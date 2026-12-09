@@ -1,4 +1,4 @@
-// 客户列表：一排状态页签；搜索、“只看大客户”开关、范围（在跟 / 暂停流失 / 伙伴）和排序在第二排；表格或卡片（这一排最右端两个图标）。归属：大客户模块
+// 大客户列表（2026-12-09 从模板的“客户与跟进”搬进模块包；联系人里标了大客户的那些，同一张 clients 表）：一排状态页签；搜索、“只看大客户”开关、范围（在跟 / 暂停流失 / 伙伴）和排序在第二排；表格或卡片（这一排最右端两个图标）。归属：大客户模块
 // 第二轮：一页只留一排页签（原来三组）；“在谈”只算真谈过的单，按去年估的复购单独写；排序“按下次跟进”严格按日期；手机默认卡片，筛选收进弹层；出错时不显示 0。
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -6,7 +6,6 @@ import { FileSearch, LayoutGrid, ListFilter, Search, Table2, UserPlus } from 'lu
 import { useApi } from '@/lib/api'
 import { NBSP, wan } from '@/lib/format'
 import { useOverlay } from '@/app/overlay'
-import { NAV } from '@/app/nav'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { PageHeader, PageBody, SubTabs } from '@/components/page'
 import { Choice } from '@/components/form'
@@ -23,7 +22,7 @@ import type { ClientRow } from '@/features/crm/types'
 import { ClientCards } from './ClientCards'
 import { ClientTable } from './ClientTable'
 
-export const CLIENT_TABS = NAV.find((n) => n.key === 'clients')!.children!
+import { ACCOUNT_TABS as CLIENT_TABS } from './tabs'
 
 const SCOPES = [{ value: 'active', label: '在跟的客户' }, { value: 'parked', label: '暂停、流失的' }, { value: 'partner', label: '合作伙伴' }] as const
 type Scope = (typeof SCOPES)[number]['value']
@@ -39,7 +38,7 @@ const SORT_BY: Record<string, (a: ClientRow, b: ClientRow) => number> = {
   year: (a, b) => b.spent_year - a.spent_year,
 }
 
-export default function ClientsPage() {
+export default function AccountsPage() {
   const ov = useOverlay()
   const mobile = useIsMobile()
   const { data = [], isLoading, error, refetch } = useApi<ClientRow[]>('/crm/clients')
@@ -48,7 +47,7 @@ export default function ClientsPage() {
   const view = sp.get('view') === 'cards' || sp.get('view') === 'table' ? sp.get('view')! : mobile ? 'cards' : 'table'
   const status = (STATUS_GROUPS.find((g) => g.value === sp.get('status'))?.value ?? 'all') as StatusGroup
   const scope = (SCOPES.find((s) => s.value === sp.get('scope'))?.value ?? 'active') as Scope
-  const keyOnly = sp.get('key') === '1' || sp.get('scope') === 'key'
+  const keyOnly = sp.get('key') !== '0' // 这一页默认只看大客户；关掉开关（key=0）连普通联系人一起看
   const sort = sp.get('sort') ?? 'follow'
   const setParam = (k: string, v: string | null, def: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v === def || v === null) n.delete(k); else n.set(k, v); if (k === 'key' && p.get('scope') === 'key') n.delete('scope'); return n }, { replace: true })
   const base = useMemo(() => data.filter((c) => inScope(c, scope) && (!keyOnly || c.key_account === 1)), [data, scope, keyOnly])
@@ -70,7 +69,7 @@ export default function ClientsPage() {
 
   const desc = error ? '没取到客户数据。确认本地服务开着，再点下面的“重试”。'
     : isLoading ? '读取中…'
-      : <>在跟的客户 {active.length} 位，其中大客户 {keys.length} 位。在谈 {wan(Math.round(talked * 10) / 10)}{est > 0 && <>；另有按去年估的复购约 {wan(Math.round(est * 10) / 10)}，还没开口</>}。
+      : <>在跟的大客户 {keys.length} 位（联系人一共 {active.length} 位）。在谈 {wan(Math.round(talked * 10) / 10)}{est > 0 && <>；另有按去年估的复购约 {wan(Math.round(est * 10) / 10)}，还没开口</>}。
         {quiet.length > 0 && <> {quiet.length} 位太久没联系。</>}
         {fresh.length > 0 && <> <Link to={extractLink} className="text-primary hover:underline">{fresh.map((c) => c.name).join('、')}有新材料没整理</Link>。</>}
         {parked.length > 0 && <span className="text-muted-foreground/80"> 另有暂停、流失的 {parked.length} 位不在里面。</span>}</>
@@ -84,16 +83,16 @@ export default function ClientsPage() {
   )
   const keySwitch = (
     <label className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-1 text-[13px]">
-      <Switch checked={keyOnly} onCheckedChange={(v) => setParam('key', v ? '1' : null, null)} aria-label="只看大客户" />只看大客户
+      <Switch checked={keyOnly} onCheckedChange={(v) => setParam('key', v ? null : '0', null)} aria-label="只看大客户" />只看大客户
     </label>
   )
   const scopePick = <div className="w-36"><Choice value={scope} onChange={(v) => setParam('scope', v ?? 'active', 'active')} options={SCOPES} /></div>
   const sortPick = <div className="w-36"><Choice value={sort} onChange={(v) => setParam('sort', v ?? 'follow', 'follow')} options={SORTS} /></div>
-  const filtered = keyOnly || scope !== 'active' || sort !== 'follow'
+  const filtered = !keyOnly || scope !== 'active' || sort !== 'follow'
 
   return (
     <>
-      <PageHeader eyebrow="客户" title="客户与跟进" desc={desc}
+      <PageHeader eyebrow="客户" title="大客户" desc={desc}
         actions={<>
           {fresh.length > 0 && <Button variant="outline" asChild><Link to={extractLink}><FileSearch />整理新材料</Link></Button>}
           <Button onClick={() => ov.openNew('client')}><UserPlus />新建客户</Button>
