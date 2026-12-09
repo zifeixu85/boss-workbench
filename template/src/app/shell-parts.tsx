@@ -284,17 +284,23 @@ export function MobileTabs({ overview }: { overview?: Overview }) {
             {sections.map((s) => (
               <section key={s.key} className="mb-3 last:mb-0">
                 <h3 className="px-1 pb-1 text-[12px] font-medium tracking-wide text-muted-foreground">{s.label}</h3>
-                <div className="grid grid-cols-4 gap-1">
-                  {s.pages.map((p) => {
-                    const on = p.id === r.page?.id
-                    return (
-                      <Link key={p.id} to={p.to} aria-current={on ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1.5 rounded-xl p-2 text-xs', on ? 'font-medium text-primary' : 'hover:bg-muted')}>
-                        <span className={cn('grid size-10 place-items-center rounded-xl', on ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground')}><p.icon className="size-5" /></span>
-                        <span className="w-full truncate text-center">{p.label}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
+                {/* 按分组排，有组名的出一行小字（0.12.2：项目的类别和后面的联系人不再挤在同一格里） */}
+                {s.groups.map((g, i) => (
+                  <div key={g.label ?? `_${i}`}>
+                    {g.label && s.groups.length > 1 && <div className="px-1 pt-1 text-[11px] text-muted-foreground/80">{g.label}</div>}
+                    <div className="grid grid-cols-4 gap-1">
+                      {g.pages.map((p) => {
+                        const on = p.id === r.page?.id
+                        return (
+                          <Link key={p.id} to={p.to} aria-current={on ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1.5 rounded-xl p-2 text-xs', on ? 'font-medium text-primary' : 'hover:bg-muted')}>
+                            <span className={cn('grid size-10 place-items-center rounded-xl', on ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground')}><p.icon className="size-5" /></span>
+                            <span className="w-full truncate text-center">{p.label}</span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
               </section>
             ))}
           </nav>
