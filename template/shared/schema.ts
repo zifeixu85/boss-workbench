@@ -165,7 +165,7 @@ export const settingsInput = z.object({
   kb_name: z.string().trim().max(12).optional(),
   /** 今日页顶上的重点卡（shared/home.ts 的 id，逗号隔开；空 = 默认） */
   home: z.string().trim().max(80).optional(),
-  /** 只改内容（content）还是放开改（open）：server/services/edit-mode.ts。搭建时默认 content */
+  /** 只改内容（content）还是放开改（open）：server/services/edit-mode.ts。默认 open（没写过也算 open） */
   edit_mode: z.enum(['content', 'open']).optional(),
   /** AI 助手开关（设置页）：'0' 关；没设过 = 开（本机 Codex 能用时） */
   assistant_on: z.enum(['0', '1']).optional(),

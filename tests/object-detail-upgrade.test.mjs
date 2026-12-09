@@ -38,23 +38,23 @@ test('临时旧实例升级：核心 + pa 一起换，业务行和知识库原�
   const old = JSON.parse(readFileSync(manifest,'utf8')); old.version='0.5.2'; put(manifest, JSON.stringify(old))
   put(join(app,'src/features/pa/ObjectSheet.tsx'), '// 模拟旧详情，升级前备份中应保留\n')
   rmSync(join(app,'src/components/object-detail-tabs.tsx'))
-  // 正是验收遇到的组合：旧模板 + 旧 PA + content 模式，必须在覆盖模板前整体停下。
+  // 旧模板 + 旧 PA + “只改内容”（2026-12-09 起默认放开）：升级不再停下，预演先说会放开且什么都不改，真正升级时放开。
   const lockedDb = new DatabaseSync(db)
-  lockedDb.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('edit_mode','content')").run(); lockedDb.close()
+  lockedDb.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('edit_mode','content')").run()
+  lockedDb.prepare("DELETE FROM _migrations WHERE name LIKE '%改动开关放开%'").run(); lockedDb.close() // 旧库：放开的迁移还没跑过
   const protectedFiles = [db, join(app,'package.json'), join(app,'modules.lock.json'), join(app,'src/features/pa/ObjectSheet.tsx'), join(kb,'项目/晨光样品.md')]
   const lockedBytes = protectedFiles.map((p) => readFileSync(p))
-  for (const check of [true, false]) {
-    const r = spawnSync(process.execPath, [join(template,'scripts/upgrade.mjs'),'--app',app,...(check ? ['--check'] : []),'--no-install','--no-restart'], {cwd:app,env,encoding:'utf8'})
-    assert.equal(r.status, 1)
-    assert.match(r.stderr, /只改内容[\s\S]*整体停下[\s\S]*工作台放开改页面/)
-    protectedFiles.forEach((p,i) => assert.deepEqual(readFileSync(p), lockedBytes[i], p))
-  }
-  const unlockedDb = new DatabaseSync(db)
-  unlockedDb.prepare("UPDATE settings SET value='open' WHERE key='edit_mode'").run(); unlockedDb.close()
   const preview = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--check')
   assert.ok(preview.includes(`从 0.4.1 换成 ${coreVersion}`), preview)
+  assert.match(preview, /只改内容[\s\S]*放开/)
+  protectedFiles.forEach((p,i) => assert.deepEqual(readFileSync(p), lockedBytes[i], `预演不改 ${p}`))
   const result = run(join(template,'scripts/upgrade.mjs'),'--app',app,'--no-install','--no-restart')
   assert.ok(result.includes(`0.5.2 → ${paVersion}`), result)
+  assert.match(result, /已经放开/)
+  assert.ok(result.includes('数据库 ') && /workbench-升级前-/.test(result), result)
+  for (const f of ['AGENTS.md', 'CLAUDE.md']) assert.equal(readFileSync(join(app, f), 'utf8'), readFileSync(join(template, f), 'utf8'), `${f} 跟着升级带进来`)
+  const openedDb = new DatabaseSync(db)
+  assert.equal(openedDb.prepare("SELECT value FROM settings WHERE key='edit_mode'").get().value, 'open'); openedDb.close()
   assert.equal(JSON.parse(readFileSync(join(app, 'package.json'), 'utf8')).version, coreVersion)
   assert.equal(JSON.parse(readFileSync(join(app, 'modules.lock.json'), 'utf8')).modules.pa.version, paVersion)
   assert.match(readFileSync(join(app,'src/features/pa/ObjectSheet.tsx'),'utf8'), /ObjectDetail/)
