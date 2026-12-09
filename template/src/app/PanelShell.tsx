@@ -20,7 +20,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   const { settings, overview } = useShellData()
   const { pathname, search } = useLocation()
   const { sections } = useNav()
-  const page = resolveNav(pathname, sections).page
+  const page = resolveNav(pathname, sections, search).page
   const business = settings?.business ?? '工作台'
   const footer = (
     <a href={fullUrl(pathname, search)} target="_blank" rel="noopener" className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground">

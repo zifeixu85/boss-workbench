@@ -19,12 +19,12 @@ const itemCls = (active: boolean) => cn('relative inline-flex h-14 items-center 
 export function TopShell({ live }: { live: LiveState }) {
   const { settings, overview } = useShellData()
   const [searchOpen, setSearchOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const go = useNavigate()
   useHotkeys(() => setSearchOpen(true))
   // 菜单经 useNav 取：关掉的模块不出现，空了的分区不显示
   const { sections, top } = useNav()
-  const { section: current, page } = resolveNav(pathname, sections)
+  const { section: current, page } = resolveNav(pathname, sections, search)
   const business = settings?.business ?? '工作台'
   // 悬停展开：同一时间只开一个；离开分区和下拉 150ms 后收起（从分区挪到下拉的路上不会收）
   const [openKey, setOpenKey] = useState<string | null>(null)

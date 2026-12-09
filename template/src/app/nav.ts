@@ -22,6 +22,8 @@ import { MODULE_NAV } from './modules.nav.gen.ts'
 export type NavSectionKey = '今日' | '我关注的' | '客户' | '经营' | '内容' | '我的助理' | '数据' | '资料' | '系统'
 /** 模块的一个子页面。icon 不写就用模块的图标 */
 export type NavChild = { to: string; label: string; icon?: LucideIcon; end?: boolean }
+/** 运行时给的子入口（项目的类别，2026-12-09）：地址可以带参数（/projects?g=客户），当前在哪一个看网址参数 */
+export type NavChildLink = { to: string; label: string; end?: boolean; count?: number }
 export type NavItem = {
   key: string; to: string; label: string; short?: string; icon: LucideIcon
   /** 放进哪个分区 */
@@ -36,6 +38,8 @@ export type NavItem = {
   countedIn?: string
   /** 归哪个模块开关（id 见 shared/modules.ts；程序里没有模块开关时不起作用）。关掉的模块，它的菜单项不出现 */
   module?: string
+  /** 子页面是运行时按数据给的（项目的类别）：搜索、提示里的位置名带上模块名（“驾驶舱 › 项目 › 客户”） */
+  childTrail?: boolean
 }
 
 /** 某个渠道的经营异常条数（菜单角标用） */
@@ -99,7 +103,19 @@ export const navWithModules = (on: (id: string) => boolean, nav: NavItem[] = NAV
  *  比如“我关注的”有几类出几页。icon 是 lucide 图标名，只认 nav-icons.ts 里登记的，不认识的用文件夹图标 */
 export type DynamicNav = { key: string; to: string; label: string; icon?: string; section: NavSectionKey; sub?: string; module: string; badge?: number; tone?: 'warn' | 'quiet'
   /** 接管哪个核心入口（菜单项 key）：这一页出现时那一项就不显示（2026-11-24：装了个人助理，项目、客户只从“我关注的”进，A梦 定） */
-  replaces?: string }
+  replaces?: string
+  /** 子入口（项目的类别）：有了这一项就变成一组，下面每个子入口一行 */
+  children?: NavChildLink[] }
+
+/** 运行时的子入口挂到菜单项上：没有、空的就原样返回（不改原来的对象） */
+const withLinks = (n: NavItem, links: NavChildLink[] | undefined): NavItem =>
+  (links?.length ? { ...n, childTrail: true, children: links.map((c) => ({ to: c.to, label: c.label, ...(c.end ? { end: true } : {}) })) } : n)
+
+/** 核心菜单项的子入口（/api/overview 的 nav_children，键是菜单项 key）：项目有两个以上类别时是“全部项目 + 各类别” */
+export function withChildren(nav: NavItem[], children: Record<string, NavChildLink[]> | undefined): NavItem[] {
+  if (!children) return nav
+  return nav.map((n) => withLinks(n, children[n.key]))
+}
 
 /** 把运行时的菜单项并进菜单：同一个模块的排在它固定菜单项后面；模块没有固定菜单项的排在知识库前面。key 重复的不加 */
 export function withDynamicNav(nav: NavItem[], extra: DynamicNav[], icon: (name?: string) => LucideIcon): NavItem[] {
@@ -107,7 +123,7 @@ export function withDynamicNav(nav: NavItem[], extra: DynamicNav[], icon: (name?
   let out = nav.filter((n) => !taken.has(n.key))
   for (const d of extra) {
     if (out.some((n) => n.key === d.key) || !SECTION_META.some((m) => m.key === d.section)) continue
-    const item: NavItem = { key: d.key, to: d.to, label: d.label, icon: icon(d.icon), section: d.section, module: d.module, ...(d.sub ? { sub: d.sub } : {}), ...(d.badge ? { badge: () => d.badge, tone: d.tone ?? 'quiet' } : {}) }
+    const item: NavItem = withLinks({ key: d.key, to: d.to, label: d.label, icon: icon(d.icon), section: d.section, module: d.module, ...(d.sub ? { sub: d.sub } : {}), ...(d.badge ? { badge: () => d.badge, tone: d.tone ?? 'quiet' } : {}) }, d.children)
     const last = out.findLastIndex((n) => n.module === d.module)
     const at = last >= 0 ? last + 1 : Math.max(out.findIndex((n) => n.key === 'kb'), 0)
     out = [...out.slice(0, at), item, ...out.slice(at)]
@@ -172,21 +188,33 @@ export const TOP_SECTIONS = SECTIONS.filter((s) => !s.hidden)
 
 export type NavResolution = { section?: NavSection; page?: NavPage }
 
-/** 匹配得分：-1 = 不匹配；地址完全相同多 1 分；'/' 只认首页本身；end = 只认自己，不认下一层 */
-function score(pathname: string, to: string, end?: boolean) {
+/** 地址里的中文转没转码都认（/focus/项目 和 /focus/%E9%A1%B9%E7%9B%AE 是同一页） */
+const plain = (path: string) => { try { return decodeURI(path) } catch { return path } }
+
+/** 匹配得分：-1 = 不匹配；地址完全相同多 1 分；'/' 只认首页本身；end = 只认自己，不认下一层。
+ *  菜单地址带参数的（/projects?g=客户，项目的类别）：路径要相同、它写的每个参数都对得上才算，比不带参数的那一页多半分；别的参数（view、embed）不管 */
+function score(pathname: string, to: string, end?: boolean, search = '') {
+  const [path, query] = to.split('?')
+  if (query !== undefined) {
+    if (plain(pathname) !== plain(path)) return -1
+    const now = new URLSearchParams(search)
+    for (const [k, v] of new URLSearchParams(query)) if (now.get(k) !== v) return -1
+    return plain(path).length + 1.5
+  }
   if (to === '/') return pathname === '/' ? 1 : -1
-  if (pathname === to) return to.length + 1
-  return !end && pathname.startsWith(`${to}/`) ? to.length : -1
+  const at = plain(pathname), target = plain(to)
+  if (at === target) return target.length + 1
+  return !end && at.startsWith(`${target}/`) ? target.length : -1
 }
 
 /** 当前地址落在哪个分区、哪一页。全站只选一页（得分最高的，同分取菜单里靠前的）；
  *  详情页、老地址不在任何页面上时，落在所属模块的首页（客户详情 /clients/xxx → 客户列表）；再找不到就按第一段地址归到分区 */
-export function resolveNav(pathname: string, sections: NavSection[] = SECTIONS): NavResolution {
+export function resolveNav(pathname: string, sections: NavSection[] = SECTIONS, search = ''): NavResolution {
   const pages = sections.flatMap((s) => s.pages)
   let page: NavPage | undefined
   let best = -1
   for (const p of pages) {
-    const s = score(pathname, p.to, p.end)
+    const s = score(pathname, p.to, p.end, search)
     if (s > best) { best = s; page = p }
   }
   if (!page) {
@@ -224,6 +252,8 @@ export const sectionLabel = (key: NavSectionKey) => SECTION_META.find((m) => m.k
 
 export function pageTrail(p: NavPage) {
   const s = sectionLabel(p.item.section)
+  // 项目的类别：带上“项目”，不然“驾驶舱 › 客户”看不出是哪儿的；第一个子入口（“全部项目”）自己就说清了
+  if (p.item.childTrail && p.to !== p.item.children?.[0]?.to) return `${s} › ${p.item.label} › ${p.label}`
   return s === p.label ? p.label : `${s} › ${p.label}`
 }
 

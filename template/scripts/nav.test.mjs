@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { NAV, SECTIONS, TOP_SECTIONS, activeTab, mobileTabs, navWithModules, pageTrail, resolveNav, sectionCount, sectionsOf } from '../src/app/nav.ts'
+import { NAV, SECTIONS, TOP_SECTIONS, activeTab, mobileTabs, navWithModules, pageTrail, resolveNav, sectionCount, sectionsOf, withChildren, withDynamicNav } from '../src/app/nav.ts'
 
 const here = (path) => {
   const r = resolveNav(path)
@@ -185,4 +185,69 @@ test('驾驶舱：待办、日程、提醒收进一组“任务与日程”，�
   const s = SECTIONS.find((x) => x.key === '今日')
   assert.equal(s.label, '驾驶舱')
   assert.deepEqual(s.groups.map((g) => [g.label, g.items.map((n) => n.label)]), [[null, ['驾驶舱', '项目', '收件箱']], ['任务与日程', ['待办', '日程', '提醒']]])
+})
+
+// ───── 项目类别的子入口（2026-12-09）：类别从知识库来，跟着 /api/overview 的 nav_children（核心的“项目”）或运行时菜单项的 children（“我关注的 › 项目”）进菜单
+const KIDS = [
+  { to: '/projects', label: '全部项目', end: true, count: 9 },
+  { to: '/projects?g=%E5%AE%A2%E6%88%B7', label: '客户', count: 7 },
+  { to: '/projects?g=%E5%86%85%E5%AE%B9', label: '内容', count: 2 },
+]
+
+test('项目类别：有子入口时“项目”变成一组，下面是全部项目和各类别；没有子入口时和原来一样', () => {
+  const plain = sectionsOf(withChildren(NAV, undefined)).find((s) => s.key === '今日')
+  assert.deepEqual(plain.groups[0].pages.map((p) => p.label), ['驾驶舱', '项目', '收件箱'])
+  assert.deepEqual(sectionsOf(withChildren(NAV, { projects: [] })).find((s) => s.key === '今日').groups[0].pages.map((p) => p.label), ['驾驶舱', '项目', '收件箱'], '空的不算')
+  const today = sectionsOf(withChildren(NAV, { projects: KIDS, 'no-such': KIDS })).find((s) => s.key === '今日')
+  assert.deepEqual(today.groups.map((g) => g.label), [null, '项目', null, '任务与日程'])
+  assert.deepEqual(today.groups[1].pages.map((p) => p.label), ['全部项目', '客户', '内容'])
+  assert.deepEqual(today.groups[1].pages.map((p) => p.to), KIDS.map((k) => k.to))
+  // 搜索、提示里带上“项目”，不然“驾驶舱 › 客户”看不出是项目的类别
+  assert.equal(pageTrail(today.groups[1].pages[1]), '驾驶舱 › 项目 › 客户')
+  assert.equal(pageTrail(today.groups[1].pages[0]), '驾驶舱 › 全部项目')
+  // 类别名里正好带“项目”两个字的（课程项目），照样带上“项目”这一层
+  const named = sectionsOf(withChildren(NAV, { projects: [KIDS[0], { to: '/projects?g=x', label: '课程项目' }, KIDS[2]] })).find((s) => s.key === '今日')
+  assert.equal(pageTrail(named.groups[1].pages[1]), '驾驶舱 › 项目 › 课程项目')
+  // 原来的菜单项没被改（不可变）
+  assert.equal(NAV.find((n) => n.key === 'projects').children, undefined)
+})
+
+test('项目类别：当前在哪一类看网址参数 g，全站还是只亮一项；别的参数（view、project、embed）不影响', () => {
+  const sections = sectionsOf(withChildren(NAV, { projects: KIDS }))
+  const at = (path, search) => resolveNav(path, sections, search).page?.label
+  assert.equal(at('/projects', ''), '全部项目')
+  assert.equal(at('/projects', '?view=list'), '全部项目')
+  assert.equal(at('/projects', '?g=%E5%AE%A2%E6%88%B7'), '客户')
+  assert.equal(at('/projects', '?view=list&g=%E5%86%85%E5%AE%B9&embed=1'), '内容')
+  assert.equal(at('/projects', '?g=%E6%B2%A1%E8%BF%99%E7%B1%BB'), '全部项目', '菜单里没有的类别落在全部项目')
+  assert.equal(at('/projects'), '全部项目', '不传参数和原来一样')
+  assert.equal(at('/todos', '?g=%E5%AE%A2%E6%88%B7'), '待办')
+  assert.equal(resolveNav('/projects', sections, '?g=%E5%AE%A2%E6%88%B7').section.key, '今日')
+  // 手机底栏、简单导航按模块亮：在哪一类都亮“项目”
+  assert.equal(resolveNav('/projects', sections, '?g=%E5%AE%A2%E6%88%B7').page.item.key, 'projects')
+})
+
+test('项目类别：模块运行时给的菜单项（我关注的 › 项目）也能带子入口，接管核心“项目”后只出它那一组', () => {
+  const to = '/focus/%E9%A1%B9%E7%9B%AE'
+  const dyn = [{ key: 'focus-项目', to, label: '项目', section: '我关注的', module: 'pa', replaces: 'projects',
+    children: [{ to, label: '全部项目', end: true }, { to: `${to}?g=%E8%AF%BE%E7%A8%8B`, label: '课程' }, { to: `${to}?more=1`, label: '更多（3 类）' }] }]
+  const nav = withChildren(withDynamicNav(NAV, dyn, () => NAV[0].icon), { projects: KIDS })
+  const sections = sectionsOf(nav)
+  assert.equal(nav.some((n) => n.key === 'projects'), false)
+  const focus = sections.find((s) => s.key === '我关注的')
+  assert.deepEqual(focus.groups.map((g) => g.label), ['项目'])
+  assert.deepEqual(focus.pages.map((p) => p.label), ['全部项目', '课程', '更多（3 类）'])
+  assert.equal(resolveNav('/focus/项目', sections, '?g=%E8%AF%BE%E7%A8%8B&o=x').page.label, '课程', '地址里的中文没转码也认')
+  assert.equal(resolveNav(to, sections, '?more=1&g=%E5%86%85%E5%AE%B9').page.label, '更多（3 类）')
+  assert.equal(resolveNav(to, sections, '?o=06%2Fa.md').page.label, '全部项目')
+  assert.equal(pageTrail(focus.pages[1]), '我关注的 › 项目 › 课程')
+})
+
+test('四种导航都把网址参数交给 resolveNav（不然点了类别，亮的还是全部项目）', () => {
+  for (const f of ['ComplexShell.tsx', 'DualShell.tsx', 'TopShell.tsx', 'SimpleShell.tsx', 'PanelShell.tsx', 'shell-parts.tsx']) {
+    const src = readFileSync(new URL(`../src/app/${f}`, import.meta.url), 'utf8')
+    const calls = [...src.matchAll(/resolveNav\(([^)]*)\)/g)].map((m) => m[1])
+    assert.ok(calls.length > 0, f)
+    for (const c of calls) assert.match(c, /search/, `${f}：resolveNav(${c})`)
+  }
 })

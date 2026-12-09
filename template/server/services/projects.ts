@@ -6,6 +6,7 @@ import { moduleHooks } from '../module-hooks.ts'
 import { isOn } from './modules.ts'
 import type { TokenUsage } from '../../shared/token-usage.ts'
 import { findDoc } from './kb.ts'
+import { projectCategory, withCategory } from './project-category.ts'
 
 export type Risk = { level: '高' | '中'; text: string }
 export type Milestone = { id: string; project_id: string; date: string; title: string; status: string; note: string | null; sort: number }
@@ -56,7 +57,8 @@ export function listProjects() {
   for (const m of moduleHooks()) if (isOn(m.module) && m.hooks.projectTokenUsage) {
     try { usage = { ...usage, ...m.hooks.projectTokenUsage(paths) } } catch { /* 用量不可用时留空，不影响项目列表 */ }
   }
-  return rows.map((p) => {
+  // 类别（2026-12-09）：从挂的知识库文件现读，字段优先、文件夹兜底，都没有是“未分类”（shared/category.ts）
+  return withCategory(rows).map((p) => {
     const miles = milestonesOf(p.id)
     const next = miles.find((m) => m.status !== '完成') ?? null
     return { ...p, token_usage: p.kb_path ? usage[p.kb_path] : undefined, risks: projectRisks(p, miles, t), milestones: miles, next_milestone: next, milestones_done: miles.filter((m) => m.status === '完成').length }
@@ -69,7 +71,7 @@ export function getProject(id: string, fullAgenda = false) {
   const pid = p.id
   const miles = milestonesOf(pid)
   return {
-    project: { ...p, risks: projectRisks(p, miles) },
+    project: { ...p, risks: projectRisks(p, miles), category: projectCategory(p.kb_path, p.name).name },
     milestones: miles,
     kb_note: findDoc(p.kb_path, p.name),
     todos: all("SELECT * FROM todos WHERE project_id = :pid ORDER BY status = '完成', COALESCE(due,'9999')", { pid }),

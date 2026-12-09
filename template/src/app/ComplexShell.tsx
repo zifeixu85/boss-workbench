@@ -150,7 +150,7 @@ function Crumbs({ section, page, groups }: { section?: NavSection; page?: NavPag
 
 export function ComplexShell({ live }: { live: LiveState }) {
   const { settings, overview } = useShellData()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [collapsed, setCollapsed] = useState(read)
   const [shut, setShut] = useState(readGroups)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -162,7 +162,7 @@ export function ComplexShell({ live }: { live: LiveState }) {
     return next
   })
   const { sections, top } = useNav()
-  const { section, page } = resolveNav(pathname, sections)
+  const { section, page } = resolveNav(pathname, sections, search)
   const business = settings?.business ?? '工作台'
   const todayCount = overview?.todos.today.length ?? 0
   // 宽栏：lg 以上且没收起；否则是图标栏（md 到 lg 之间一直是图标栏）

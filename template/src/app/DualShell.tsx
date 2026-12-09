@@ -147,13 +147,13 @@ function SideBar({ section, activeId, overview, collapsed, onToggle }: { section
 
 export function DualShell({ live }: { live: LiveState }) {
   const { settings, overview } = useShellData()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [collapsed, setCollapsed] = useState(read)
   const [searchOpen, setSearchOpen] = useState(false)
   useHotkeys(() => setSearchOpen(true))
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem(KEY, c ? '0' : '1') } catch { /* 隐私模式 */ } return !c })
   const { sections, top } = useNav()
-  const { section, page } = resolveNav(pathname, sections)
+  const { section, page } = resolveNav(pathname, sections, search)
   const hasSide = !!section && section.pages.length > 1
   const business = settings?.business ?? '工作台'
   const todayCount = overview?.todos.today.length ?? 0

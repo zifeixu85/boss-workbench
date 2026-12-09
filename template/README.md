@@ -133,7 +133,7 @@ node server/seed/index.ts --only biz # 只重灌一个模块（biz、data、crm-
 
 | 模块 | 网址 | 网页 | 服务端 | 数据库升级文件 |
 |---|---|---|---|---|
-| 基础版（每个工作台都有，关不掉）：今日、项目、收件箱、知识库、设置（我的资料、配色、导航、模块、提醒、页面里的 AI 助手开关）；日程、待办（tasks）2026-12-01 起可选，能在设置里开关；组件规范给开发看 | `/` `/calendar` `/todos` `/projects` `/inbox` `/kb` `/settings` `/design` | `src/features/today` 等 | `server/services/`、`server/routes.ts` | `001_init.sql` |
+| 基础版（每个工作台都有，关不掉）：今日、项目（0.11.0 起带类别：`/api/projects` 每个项目多 `category`、`category_from`，口径在 `shared/category.ts`，从 `kb_path` 指的知识库文件现读、不存数据库；有两个以上类别时 `/api/overview` 的 `nav_children.projects` 给导航子入口，项目页用 `?g=<类别>` 筛）、收件箱、知识库、设置（我的资料、配色、导航、模块、提醒、页面里的 AI 助手开关）；日程、待办（tasks）2026-12-01 起可选，能在设置里开关；组件规范给开发看 | `/` `/calendar` `/todos` `/projects` `/inbox` `/kb` `/settings` `/design` | `src/features/today` 等 | `server/services/`、`server/routes.ts` | `001_init.sql` |
 | 接进 Codex（本地 Codex 插件；`?embed=1` 侧边栏模式不显示导航，给 Codex 右侧面板用） | 任何页面加 `?embed=1`；命令 `capabilities`、`open` | `src/app/AppShell.tsx`（`useEmbed`） | `server/assistant/`（`mcp.ts` 工具、`capabilities.ts`、`cli.ts`、`launch.ts`）、`scripts/codex-plugin.mjs`、`scripts/codex-check.mjs` | — |
 | 页面里的 AI 助手（每页右边的对话栏，调本机 Codex；默认关） | 设置页“AI 助手”打开后 ⌘J | `src/features/assistant` | `server/assistant/`（`runner.ts` 调 Codex、`service.ts`） | `019_ai助手.sql` |
 | 公共：提醒（规则、浏览器通知、电脑系统通知） | `/reminders`；设置页“提醒” | `src/features/reminders`、`src/lib/reminders.ts` | `server/reminders/` | `016_reminders.sql` |

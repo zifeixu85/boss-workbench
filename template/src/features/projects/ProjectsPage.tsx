@@ -2,14 +2,20 @@
 //   卡片（默认）：一项目一张小卡，只看阶段、下一个关键日子、下一步、里程碑进度；
 //   列表：一行一个项目，横着比；
 //   时间线：原来的大卡，想达到什么、整条里程碑、下一步、在等谁、风险都在。点开都在抽屉里改。视图记在地址栏 ?view=
+// 类别（2026-12-09）：项目有两个以上类别时多一排“按类别看”，筛选记在地址栏 ?g=<类别名>；左侧导航“项目”下面的子入口点的也是这个地址。
+// 左侧导航已经把类别都列出来时（复杂 / 双层 / 顶部导航，类别没多到收进“更多”），电脑上这一排不重复出，只在手机上出（规范：导航有子页面时页内不再放 Tab）。
+// 类别从知识库的项目文件来（开头字段优先、所在的分组文件夹兜底，都没有是“未分类”），名字照知识库里的用。只有一个类别时这一排不出现。
 import { TokenUsageSummary } from '@/components/token-usage'
 import { sumTokenUsage } from '@shared/token-usage'
+import { CATEGORY_PARAM, UNCATEGORIZED, categoryCounts, categoryOrder } from '@shared/category'
 import { useSearchParams } from 'react-router'
 import { FolderPlus, LayoutGrid, List, Route, TriangleAlert } from 'lucide-react'
 import { useApi } from '@/lib/api'
 import type { Milestone, Project } from '@/lib/types'
 import { dateWithRel, daysFromToday, relDay, shortDate, wan } from '@/lib/format'
 import { useOverlay } from '@/app/overlay'
+import { useNav } from '@/app/nav-sections'
+import { useNavMode } from '@/app/nav-mode'
 import { PageHeader, PageBody, Panel } from '@/components/page'
 import { StatusBadge } from '@/components/status'
 import { EmptyNote } from '@/components/chart-kit'
@@ -81,7 +87,7 @@ function ProjectTile({ p }: { p: Project }) {
 }
 
 /** 列表：一行一个项目，横着比阶段、关键日子、下一步、截止和风险 */
-function ProjectList({ rows }: { rows: Project[] }) {
+function ProjectList({ rows, showCategory }: { rows: Project[]; showCategory: boolean }) {
   const ov = useOverlay()
   return (
     <StickyTable>
@@ -94,7 +100,7 @@ function ProjectList({ rows }: { rows: Project[] }) {
           <TableRow key={p.id} className="cursor-pointer" onClick={() => ov.openDetail('project', p.id)}>
             <TableCell className="max-w-[220px] pl-4">
               <div className="flex min-w-0 items-center gap-1.5"><button className="truncate text-left font-medium" onClick={(e) => { e.stopPropagation(); ov.openDetail('project', p.id) }}>{p.name}</button>{p.risks.length > 0 && <TriangleAlert className="size-3.5 shrink-0 text-danger" aria-label={`${p.risks.length} 处风险`} />}</div>
-              {p.client_name && <div className="truncate text-xs text-muted-foreground">{p.client_name}</div>}
+              {(p.client_name || showCategory) && <div className="truncate text-xs text-muted-foreground">{[showCategory ? p.category ?? UNCATEGORIZED : '', p.client_name].filter(Boolean).join(' · ')}</div>}
             </TableCell>
             <TableCell><StatusBadge value={p.stage} /></TableCell>
             <TableCell className="max-w-[240px]"><NextMilestone p={p} className="block truncate text-[13px]" /></TableCell>
@@ -150,22 +156,34 @@ export default function ProjectsPage() {
   const [sp, setSp] = useSearchParams()
   const view: View = sp.get('view') === 'list' ? 'list' : sp.get('view') === 'timeline' ? 'timeline' : 'cards'
   const { data = [], isLoading } = useApi<Project[]>('/projects')
+  // 导航里是不是已经把类别列全了：有类别的子入口、没有“更多”，而且不是只列模块的简单导航
+  const navKids = useNav().nav.find((n) => n.key === 'projects')?.children ?? []
+  const listedInNav = useNavMode() !== 'simple' && navKids.some((c) => c.to.includes(`?${CATEGORY_PARAM}=`)) && !navKids.some((c) => c.to.includes('more=1'))
   const totalUsage = sumTokenUsage([...new Map(data.filter((p) => p.kb_path).map((p) => [p.kb_path, p.token_usage])).values()])
-  const going = data.filter((p) => p.stage !== '已完成')
+  const allGoing = data.filter((p) => p.stage !== '已完成')
+  // 类别：至少两个才分。地址里的类别不在了（知识库里改了名、项目都做完了）就按全部看，不留一张空页
+  const counts = categoryCounts(allGoing.map((p) => p.category ?? UNCATEGORIZED))
+  const asked = sp.get(CATEGORY_PARAM)
+  const category = counts && asked && counts[asked] ? asked : null
+  const going = category ? allGoing.filter((p) => (p.category ?? UNCATEGORIZED) === category) : allGoing
   const risky = going.filter((p) => p.risks.length)
+  // 换视图、换类别都只改自己的参数，别的（embed=1、project=…、从导航“更多”进来的 more=1）照带
+  const setParam = (key: string, value: string | null) => setSp((prev) => { const next = new URLSearchParams(prev); if (value === null) next.delete(key); else next.set(key, value); return next }, { replace: true })
   return (
     <>
-      <PageHeader eyebrow="驾驶舱" title="项目" desc={`进行中 ${going.length} 个，其中 ${risky.length} 个有风险。风险由规则自动算：${RULES.join('、')}。`}
+      <PageHeader eyebrow="驾驶舱" title={category ? `项目 · ${category}` : '项目'} desc={`${category ? `“${category}”这一类` : ''}进行中 ${going.length} 个，其中 ${risky.length} 个有风险。风险由规则自动算：${RULES.join('、')}。`}
         actions={<Button onClick={() => ov.openNew('project')}><FolderPlus />新建项目</Button>} />
       <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <Panel title="全部项目 AI 消耗" desc="含已完成项目；按知识库项目归属汇总，不含未归类对话。"><TokenUsageSummary usage={totalUsage} inline /></Panel>
+        {counts && <ViewTabs label="按类别看" className={cn(listedInNav && 'md:hidden')} value={category ?? ''} onChange={(v) => setParam(CATEGORY_PARAM, v === '' ? null : v)}
+          items={[{ value: '', label: '全部项目', count: allGoing.length }, ...categoryOrder(counts).map((c) => ({ value: c, label: c, count: counts[c] }))]} />}
         <div className="flex flex-wrap items-center gap-2">
           {risky.length > 0 && <p className="flex min-w-0 items-center gap-2 text-sm"><TriangleAlert className="size-4 shrink-0 text-danger" /><span className="min-w-0">要留意的坎：{risky.map((p) => p.next_milestone ? `${p.name}（${shortDate(p.next_milestone.date)} ${p.next_milestone.title}）` : p.name).join('；')}</span></p>}
-          <ViewTabs className="ml-auto" value={view} onChange={(v) => setSp({ view: v }, { replace: true })} items={VIEWS} />
+          <ViewTabs className="ml-auto" value={view} onChange={(v) => setParam('view', v)} items={VIEWS} />
         </div>
         {isLoading && <><Skeleton className="h-40" /><Skeleton className="h-40" /></>}
         {view === 'cards' && going.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{going.map((p) => <ProjectTile key={p.id} p={p} />)}</div>}
-        {view === 'list' && going.length > 0 && <ProjectList rows={going} />}
+        {view === 'list' && going.length > 0 && <ProjectList rows={going} showCategory={!!counts && !category} />}
         {view === 'timeline' && going.map((p) => <ProjectCard key={p.id} p={p} />)}
         {!isLoading && !going.length && <EmptyNote>还没有进行中的项目。新品上市、春节预售、办一场活动这种要好几步推进的事，建成项目来跟。</EmptyNote>}
       </PageBody>

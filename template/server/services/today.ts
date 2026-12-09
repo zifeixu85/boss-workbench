@@ -10,6 +10,7 @@ import { type Actor, NotFound, today, addDays, daysBetween, dayOf } from './comm
 import { listClients, escapeLike } from './clients.ts'
 import { identity } from './identity.ts'
 import { listProjects } from './projects.ts'
+import { projectNavChildren } from './project-category.ts'
 import { listEvents, listTodos } from './schedule.ts'
 import { cashSummary, listReceivables } from './money.ts'
 import * as biz from '../modules/biz/service.ts'
@@ -67,7 +68,8 @@ export function overview() {
   const weekTodos = todos.filter((x) => !isToday(x) && x.due && x.due > t && x.due <= addDays(t, 7))
   const events = listEvents(t, `${addDays(t, 1)}T00:00`)
   const upcoming = listEvents(`${addDays(t, 1)}`, `${addDays(t, 7)}T23:59`)
-  const risks = listProjects().filter((p) => p.risks.length)
+  const allProjects = listProjects()
+  const risks = allProjects.filter((p) => p.risks.length)
   // 模块开关（shared/modules.ts）：没打开的模块不算、不显示，命令行 today 也一样
   const on = new Set(enabledModules())
   const fuAll = followUps()
@@ -105,7 +107,7 @@ export function overview() {
   for (const e of hookErrors()) moduleErrors.push(e)
   const dueRecs = listReceivables().filter((r) => r.status === '7天内到期')
   // 基础版的两张重点卡：项目推进到哪、收件箱等你看的（2026-10-15）
-  const active = listProjects().filter((p) => p.stage !== '已完成' && p.stage !== '暂停')
+  const active = allProjects.filter((p) => p.stage !== '已完成' && p.stage !== '暂停')
   const openInbox = (listInbox() as { done_at: string | null }[]).filter((n) => !n.done_at)
   const homeSetting = get<{ value: string }>("SELECT value FROM settings WHERE key = 'home'")?.value
   // 驾驶舱顶上那一排数（2026-11-24）：核心给今天的待办、日程，装进来的模块再各给几个（最多 6 个）
@@ -117,7 +119,10 @@ export function overview() {
     date: t,
     // 演示日期（示例库）：页面在日期旁标“演示日期，按知识库里的 demo_date”用；真实日期时都是 null
     ...demoInfo(),
-    sales, alerts, key_clients: keyClients, key_clients_count: allKeyClients.length, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges, module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
+    sales, alerts, key_clients: keyClients, key_clients_count: allKeyClients.length, cards, module_today: moduleToday, nav_extra: navExtra, nav_badges: navBadges,
+    // 核心菜单项的子入口（2026-12-09）：键是菜单项 key。项目有两个以上类别时给“全部项目 + 各类别”，否则是空的、导航保持原样
+    nav_children: { projects: safe('项目类别', () => projectNavChildren(allProjects), []) },
+    module_notes: moduleNotes, home_stats: [...coreStats, ...moduleStats].slice(0, 6), module_errors: [...moduleErrors],
     // 待办与日程收起来时（2026-12-01 起可选）不放“现在最该处理的一件事”：它是一条待办，点开要去待办页
     headline: top && on.has('tasks') ? { id: top.id, title: top.title, due: top.due, due_time: top.due_time } : null,
     events, upcoming,

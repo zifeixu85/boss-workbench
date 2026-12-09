@@ -18,6 +18,8 @@ export type Project = {
   id: string; name: string; client_id: string | null; client_name: string | null; stage: string; contract: number | null
   next_step: string | null; waiting_on: string | null; due: string | null; risk: string | null; updated_at: string; outstanding: number; risks: Risk[]
   owner: string | null; goal: string | null; budget: number | null; kb_path: string | null
+  /** 类别：知识库项目文件开头的字段优先，所在的分组文件夹兜底，都没有是“未分类” */
+  category?: string; category_from?: '字段' | '文件夹' | ''
   milestones?: Milestone[]; next_milestone?: Milestone | null; milestones_done?: number
 }
 /** 知识库里某篇文档的位置：path 是找到的，expected 是档案里记的（可能还没建） */
@@ -100,6 +102,8 @@ export type Overview = {
   /** 模块运行时给的菜单项、角标、今日页上的一段话（server.hooks 的 nav / badges / note，2026-11-24） */
   nav_extra?: import('@/app/nav').DynamicNav[]
   nav_badges?: Record<string, number>
+  /** 核心菜单项的子入口（键是菜单项 key）：项目有两个以上类别时是“全部项目 + 各类别” */
+  nav_children?: Record<string, import('@/app/nav').NavChildLink[]>
   home_stats?: { module: string; label: string; value: number; display?: string; unit?: string; hint?: string; tone?: 'ok' | 'warn'; to?: string; spark?: number[]; ranges?: { key: string; label: string; value: number; display?: string; unit?: string; hint?: string; spark?: number[] }[] }[]
   module_notes?: { module: string; name: string; title: string; lines: string[]; by?: string; foot?: string; to?: string }[]
   module_today?: { module: string; name: string; title: string; lines: string[]; brief?: string | null }[]

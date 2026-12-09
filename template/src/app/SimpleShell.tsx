@@ -17,11 +17,11 @@ import { cn } from '@/lib/utils'
 export function SimpleShell({ live }: { live: LiveState }) {
   const { settings, overview } = useShellData()
   const [searchOpen, setSearchOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useHotkeys(() => setSearchOpen(true))
   // 菜单经 useNav 取：关掉的模块不出现，空了的分区不显示
   const { sections, top } = useNav()
-  const activeItem = resolveNav(pathname, sections).page?.item
+  const activeItem = resolveNav(pathname, sections, search).page?.item
   return (
     <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[76px_minmax(0,1fr)] lg:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-sidebar-border bg-sidebar px-3.5 pt-5 pb-4 text-sidebar-foreground md:flex">

@@ -211,10 +211,10 @@ export function UserMenu({ settings, compact, wide }: { settings?: Settings; com
 /** 汉堡菜单：手机上（设置里选了抽屉导航）用；Codex 右边面板里也用它（always：宽屏也显示；footer：菜单底部再放点东西） */
 export function MobileMenuButton({ overview, business, always, footer }: { overview?: Overview; business: string; always?: boolean; footer?: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useEffect(() => setOpen(false), [pathname])
   const { sections } = useNav()
-  const activeId = resolveNav(pathname, sections).page?.id
+  const activeId = resolveNav(pathname, sections, search).page?.id
   return (
     <>
       <Button variant="ghost" size="icon" aria-label="打开菜单" onClick={() => setOpen(true)} className={always ? undefined : 'md:hidden'}><Menu /></Button>
@@ -255,10 +255,10 @@ export function MobileMenuButton({ overview, business, always, footer }: { overv
  *  在分区里任何一页，这个分区的入口都亮；当前页不在底栏的分区里（知识库、设置）时亮“更多” */
 export function MobileTabs({ overview }: { overview?: Overview }) {
   const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useEffect(() => setOpen(false), [pathname])
   const { nav, sections } = useNav()
-  const r = resolveNav(pathname, sections)
+  const r = resolveNav(pathname, sections, search)
   const tabs = mobileTabs(nav)
   const current = activeTab(tabs, r)
   const moreOn = !current && !!r.section
