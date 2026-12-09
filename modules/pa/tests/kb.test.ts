@@ -343,3 +343,20 @@ test('文件夹式的对象入口文件不叫 README 也取文件夹名；“名
   const o = parseObject('---\n名称: 旧名字\n---\n\n## 现在\n在做\n', '12-Products/远帆工作台/_INDEX.md', undefined, false, { name: '产品', folder: '12-Products', statuses: [], stageOf: {}, nameFrom: '上一级文件夹' } as never)
   assert.equal(o.name, '远帆工作台')
 })
+
+test('只记录的类（0.11.1）：登记里“状态字段”写“不用”——没有状态叫法、不催状态对照；对象不读状态、不报缺状态；“无”“没有”也认', () => {
+  const md = `# 登记\n\n## 我关注的\n\n| 类型 | 文件夹 | 确认 | 文件怎么认 | 名称取自 | 状态字段 | 状态对照 |\n|---|---|---|---|---|---|---|\n| 项目 | 工作 | 已确认 | */*/README.md |  | 不用 |  |\n| 知识与研究 | 知识与研究 | 待确认 | *.md；*/*.md |  | 无 |  |\n| 客户 | 客户 | 已确认 |  |  |  |  |\n`
+  const p = parseProfile(md)
+  assert.deepEqual(p.problems, [])
+  const [proj, know, client] = p.classes
+  assert.deepEqual([proj.statusOff, proj.statuses, proj.stageOf], [true, [], {}])
+  assert.deepEqual([know.statusOff, know.needsStatusMap ?? false], [true, false])
+  assert.equal(client.statusOff ?? false, false)
+  // 开头写全了别的字段、只是没写状态：不算缺字段；就算写了状态也不读（这一类不看状态）
+  const o = parseObject('---\n类型: 项目\n名称: 公众号周更\n状态: 进行中\n更新: 2026-12-01\n确认: 已确认\n隐私: 内部\n来源:\n  - 口述\n---\n\n## 现在\n在写。\n', '工作/内容创作/公众号周更/README.md', undefined, false, proj)
+  assert.equal(o.status, '')
+  assert.deepEqual(o.missing, [])
+  assert.deepEqual(o.warnings, [])
+  const bare = parseObject('---\n类型: 项目\n名称: 视频号试水\n更新: 2026-12-01\n确认: 已确认\n隐私: 内部\n来源:\n  - 口述\n---\n', '工作/内容创作/视频号试水/README.md', undefined, false, proj)
+  assert.deepEqual(bare.missing, [], '不催这一类写状态')
+})

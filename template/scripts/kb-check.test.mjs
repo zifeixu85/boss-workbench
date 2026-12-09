@@ -259,3 +259,27 @@ test('知识库档案“位置”表里登记了“小红书稿件”（小红�
   const r = checkKb(root)
   assert.ok(!/小红书稿件/.test(checkText(r)), checkText(r))
 })
+
+test('没认进任何一类的最外层文件夹（0.11.1）：各说原因和怎么办；位置和登记的类所在的文件夹不列；都认进去了是空的', () => {
+  const profile = '## 位置\n\n| 是什么 | 在哪 |\n|---|---|\n| 关于我 | 全局 |\n| 原件 | data/原始资料 |\n\n## 我关注的\n\n| 类型 | 文件夹 | 确认 | 文件怎么认 |\n|---|---|---|---|\n| 项目 | 工作 | 已确认 | */*/README.md |\n| 知识与研究 | 知识与研究 | 待确认 | *.md；*/*.md |\n'
+  const root = kb({
+    '知识库档案.md': profile, '全局/关于我.md': '# 我', 'data/原始资料/': '', '工作/产品/甲/README.md': '# 甲', '知识与研究/观点/定价.md': '# 定价',
+    '规范/信息通道.md': '# 规矩', '归档/已结束事项/乙/README.md': '# 乙', '灵感碎片/a.txt': 'x', '空文件夹/': '', '读书会/第一期.md': '# 一', '读书会/第二期.md': '# 二', '工作台/数据/x.md': '# x', '.obsidian/app.json': '{}',
+  })
+  const r = checkKb(root)
+  const by = Object.fromEntries(r.unclaimed.map((u) => [u.folder, u.why]))
+  assert.deepEqual(Object.keys(by).sort(), ['归档', '灵感碎片', '空文件夹', '规范', '读书会'].sort())
+  assert.match(by['规范'], /规矩/)
+  assert.match(by['归档'], /归档/)
+  assert.match(by['灵感碎片'], /没有 \.md/)
+  assert.match(by['空文件夹'], /空的/)
+  assert.match(by['读书会'], /2 份笔记.*把 读书会 登记成一类/)
+  assert.match(checkText(r), /没认进任何一类的最外层文件夹：\n- /)
+  const old = Object.fromEntries(checkKb(kb({ '知识库档案.md': PROFILE, '02-项目/a.md': 'x', '10-客户/b.md': 'x', '00-收件箱/x.md': 'x', '01-AI协作/建库记录.md': 'x', '03-生意/定价.md': 'x' })).unclaimed.map((u) => [u.folder, u.why]))
+  assert.equal(old['00-收件箱'], undefined, '收件箱是登记的位置，不列')
+  assert.match(old['01-AI协作'], /知识库工具自己用/)
+  assert.match(old['03-生意'], /背景/)
+  const clean = checkKb(kb({ '知识库档案.md': profile, '全局/关于我.md': '# 我', 'data/原始资料/': '', '工作/产品/甲/README.md': '# 甲', '知识与研究/观点/定价.md': '# 定价' }))
+  assert.deepEqual(clean.unclaimed, [])
+  assert.doesNotMatch(checkText(clean), /没认进任何一类/)
+})

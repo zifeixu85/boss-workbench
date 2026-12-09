@@ -67,15 +67,24 @@ const SHOWN: Record<string, string> = { 客户: '联系人' }
  *  只给项目这一类；类别很多时导航只列前几个，其余收进“更多”（category.ts 的 NAV_CATEGORY_MAX）。
  *  每次算今日概况都调：用 allObjects 的缓存（认文件修改时间），不重读文件。读不了就当没有 */
 function projectChildren(cls: FocusClass, to: string) {
-  if (cls.name !== '项目') return []
-  try { return categoryNav(to, categoryCounts(allObjects().filter((x) => x.cls.name === cls.name).map((x) => categoryOfObject(cls, x.object).name)), '全部项目') } catch { return [] }
+  // 项目，和只记录的类（财务与资产、知识与研究：下面一层文件夹就是它的类别）
+  if (cls.name !== '项目' && !cls.statusOff) return []
+  try { return categoryNav(to, categoryCounts(allObjects().filter((x) => x.cls.name === cls.name).map((x) => categoryOfObject(cls, x.object).name)), cls.name === '项目' ? '全部项目' : '全部') } catch { return [] }
 }
 
+/**
+ * “我关注的”有几类出几页。装了个人助理，驾驶舱下不再出基础版“项目”（0.11.1，A梦 2026-12-09 定）：
+ * 有一类叫“项目”的由它接管；类都不叫“项目”（自定义的类目）的，第一类顺带把基础版“项目”藏掉；
+ * 一类都没认出来的，原位置换成“还没认出项目”，点进去是知识库检测，说清缺什么、对 AI 说哪一句。
+ */
 function focusNavItems() {
-  return focusClasses().classes.map((c) => {
+  const classes = focusClasses().classes
+  if (!classes.length) return [{ key: 'focus-none', to: '/kb-check', label: '还没认出项目', icon: 'FolderKanban', section: '今日', replaces: 'projects' }]
+  const hasProject = classes.some((c) => c.name === '项目')
+  return classes.map((c, i) => {
     const to = `/focus/${encodeURIComponent(c.name)}`
     const children = projectChildren(c, to)
-    return { key: `focus-${c.name}`, to, label: SHOWN[c.name] ?? c.name, icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}), ...(children.length ? { children } : {}) }
+    return { key: `focus-${c.name}`, to, label: SHOWN[c.name] ?? c.name, icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}), ...(!hasProject && i === 0 ? { hides: ['projects'] } : {}), ...(children.length ? { children } : {}) }
   })
 }
 

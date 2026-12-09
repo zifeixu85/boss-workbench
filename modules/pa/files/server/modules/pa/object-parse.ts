@@ -60,8 +60,8 @@ export function parseObject(md: string, path: string, parts?: Record<string, str
   // 不报缺字段、不报写法要改；“现在”“下一步”读不到就留空，页面上不显示那一块（约定 9.4）
   const own = !type
   const statusField = cls?.statusField || '状态'
-  const status = str(meta[statusField])
-  const missing = own ? [] : REQUIRED.filter((k) => !str(meta[k === '状态' ? statusField : k])).map((k) => k === '状态' ? statusField : k)
+  const status = cls?.statusOff ? '' : str(meta[statusField])
+  const missing = own ? [] : REQUIRED.filter((k) => !(k === '状态' && cls?.statusOff) && !str(meta[k === '状态' ? statusField : k])).map((k) => k === '状态' ? statusField : k)
   const visibleWarnings = own ? [] : warnings
   if (cls && status && stageOf(cls, status) === UNMATCHED) visibleWarnings.push(`状态“${status}”在对照表里没有对应的阶段；请到 ${cls.statusLocation || `AGENTS.md 里的登记“我关注的”中“${cls.name}”这一行`}，在“状态对照”里补上或改正“${status}=未开始 / 进行中 / 已结束”（先确认它算哪个阶段）。`)
   return {

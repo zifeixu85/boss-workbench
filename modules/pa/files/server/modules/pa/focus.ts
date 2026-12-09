@@ -50,7 +50,7 @@ export function focusList(name: string) {
   for (const o of items) counts[o.status || '没写状态'] = (counts[o.status || '没写状态'] ?? 0) + 1
   // 按阶段数（不分阶段的类没有这一项）：三个阶段、未归类、没标
   // 整类没有一个对象写了状态（资料导航、岗位说明）：不分阶段，页面不出状态列，也不逐个标“没写状态”
-  const status_free = statusFree(items.map((i) => i.status))
+  const status_free = !!cls.statusOff || statusFree(items.map((i) => i.status))
   const staged = !status_free && Object.keys(cls.stageOf ?? {}).length > 0
   const stages = staged ? Object.fromEntries([...STAGES, UNMATCHED, UNSET].map((k) => [k, items.filter((i) => i.stage === k).length])) : null
   // 分了类别的（项目/课程项目、项目/黑客松项目，或开头写了“分组: 客户交付”）：给出各类别有几个，页面上能筛、导航里出子入口；只有一个类别时是 null

@@ -235,7 +235,48 @@ export function checkKb(rootIn) {
   const folderOnly = !kbReady && pages.every((p) => p.status !== '要升级检查' || p.fix) && classes.every((c) => c.ok && !c.derived)
   const kbSays = kbReady || building ? [] : folderOnly ? pages.filter((p) => p.fix).map((p) => ({ say: p.fix, for: '知识库', page: p.id })) : [{ say: NEXT_SAY, for: '知识库' }]
   const says = [...(building ? [{ say: CONTINUE_SAY, for: '知识库' }] : []), ...kbSays, ...(assistantMissing ? [{ say: ASSISTANT_SAY, for: '助理' }] : [])]
-  return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, warnings: found?.warnings ?? resolveRegistration(root).warnings, positions, pages, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
+  const unclaimed = unclaimedFolders(root, [...Object.values(positions), ...classes.filter((c) => c.ok && c.folder && c.folder !== '.').map((c) => c.folder)])
+  return { root, kb: knowledgeBaseIdentity(root).kb, exists: true, profile: { path: found?.path ?? null, kind: found?.kind ?? null }, warnings: found?.warnings ?? resolveRegistration(root).warnings, positions, pages, unclaimed, building, ready: kbReady && !assistantMissing && !building, kbReady, says, next: says[0]?.say ?? NEXT_SAY }
+}
+
+/**
+ * 没认进任何一类、也不是哪个位置的最外层文件夹（0.11.1）：各说一句为什么、想放上工作台怎么办。
+ * 这些在“我关注的”里看不到，在“资料”里照样能翻。口径和老板知识库升级检查清单里的那一段一样（boss-kb 3.5.1）。
+ */
+function unclaimedFolders(root, used) {
+  const taken = used.map((u) => String(u || '').replace(/^\.\//, '').replace(/\/+$/, '')).filter(Boolean)
+  const notesIn = (rel, depth) => {
+    let n = 0
+    let names = []
+    try { names = readdirSync(join(root, rel), { withFileTypes: true }) } catch { return 0 }
+    for (const e of names) {
+      if (e.name.startsWith('.')) continue
+      if (e.isDirectory()) { if (depth > 1) n += notesIn(`${rel}/${e.name}`, depth - 1) }
+      else if (/\.md$/i.test(e.name) && !/^(readme|index|索引|agents|claude)\.md$/i.test(e.name)) n += 1
+    }
+    return n
+  }
+  let tops = []
+  try { tops = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => a.localeCompare(b, 'zh')) } catch { return [] }
+  const out = []
+  for (const name of tops) {
+    if (/^(工作台|助理|node_modules)$/.test(name)) continue
+    if (taken.some((u) => u === name || u.startsWith(`${name}/`))) continue
+    const notes = notesIn(name, 4)
+    let entries = []
+    try { entries = readdirSync(join(root, name)).filter((n) => !n.startsWith('.')) } catch { /* 读不了当空的 */ }
+    const why = /^(?:\d+[-_、 ]*)?(规范|规则)$/.test(name) ? '是给 AI 看的规矩，AI 照样会读，不当成一类放上工作台'
+      : /^(?:\d+[-_、 ]*)?(收件箱|inbox)$/i.test(name) ? '是收件箱，放还没整理的东西，不当成一类'
+      : /^(?:\d+[-_、 ]*)?AI协作$/i.test(name) ? '是知识库工具自己用的（登记、原件清单），不当成一类'
+      : /^(?:\d+[-_、 ]*)?(关于我|生意|方法与判断|方法论)$/.test(name) ? '是给 AI 看的背景（你是谁、生意怎么做、怎么判断），AI 照样会读，不当成一类；“资料”里能翻到'
+      : /归档|存档|备份|旧版|archive/i.test(name) ? '像归档、旧版或备份，里面的不算在办的事；还在办的挪回原来的文件夹就认得到'
+      : /^(?:\d+[-_、 ]*)?(data|模板|附件|assets?|templates?)$/i.test(name) ? '是原件、模板或附件，不当成一类；“资料”里照样能翻到'
+      : !entries.length ? '是空的'
+      : !notes ? '里面没有 .md 笔记，没法当成一类；“资料”里能看到这些文件'
+      : `里面有 ${notes} 份笔记，没认出是哪一类。想放上工作台，对 AI 说“把 ${name} 登记成一类”；只是记下来看看的，再加一句“不用状态”`
+    out.push({ folder: name, notes, why })
+  }
+  return out
 }
 
 /** 只差文件夹时的那句话（boss-kb 3.1.3 起：说“建报告”“建收件箱”，或再说一次“检查一下我的知识库”，都会建好并登记） */
@@ -248,7 +289,8 @@ export function folderLine(says) {
 export function checkText(r) {
   if (!r.exists) return `找不到这个文件夹：${r.root}\n请老板确认知识库放在哪个文件夹，再检测一次。`
   const notes = (r.warnings ?? []).join("\n")
-  if (r.ready) return `知识库：${r.root}\n档案：${r.profile.path}\n结构对得上，个人助理的页面都能用。${notes ? "\n" + notes : ""}`
+  const loose = r.unclaimed?.length ? ['', '没认进任何一类的最外层文件夹：', ...r.unclaimed.map((u) => `- ${u.folder}：${u.why}`), '这些在“我关注的”里看不到，在“资料”里照样能翻。'] : []
+  if (r.ready) return `知识库：${r.root}\n档案：${r.profile.path}\n结构对得上，个人助理的页面都能用。${notes ? "\n" + notes : ""}${loose.length ? "\n" + loose.join("\n") : ""}`
   const ok = r.pages.filter((p) => p.status === '能用')
   const need = r.pages.filter((p) => p.status === '要升级检查')
   const helper = r.pages.filter((p) => p.status === '还没建助理')
@@ -272,6 +314,7 @@ export function checkText(r) {
     ...(helper.length ? ['', ...helper.map((p) => `${p.label}：${p.need}`)] : []),
     '',
     `下一步：可以先搭能用的部分。${folderLine(r.says.filter((x) => x.page))}${r.says.filter((x) => !x.page).map(sayLine).join('')}`,
+    ...loose,
   ].join('\n')
 }
 

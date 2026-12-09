@@ -251,3 +251,14 @@ test('四种导航都把网址参数交给 resolveNav（不然点了类别，亮
     for (const c of calls) assert.match(c, /search/, `${f}：resolveNav(${c})`)
   }
 })
+
+test('模块的菜单项可以另外藏掉核心入口（hides，0.11.1）：装了个人助理，知识库里的类不叫“项目”，驾驶舱下也不再出基础版“项目”；一类都没认出来时原位置是“还没认出项目”', () => {
+  const labels = (nav) => sectionsOf(nav).find((s) => s.key === '今日').pages.map((p) => p.label)
+  assert.ok(labels(NAV).includes('项目'))
+  const custom = withDynamicNav(NAV, [{ key: 'focus-课程项目', to: '/focus/课程项目', label: '课程项目', section: '我关注的', module: 'pa', hides: ['projects'] }], () => NAV[0].icon)
+  assert.ok(!labels(custom).includes('项目'), '基础版“项目”不出')
+  assert.ok(custom.some((n) => n.key === 'focus-课程项目'))
+  const none = withDynamicNav(NAV, [{ key: 'focus-none', to: '/kb-check', label: '还没认出项目', section: '今日', module: 'pa', replaces: 'projects' }], () => NAV[0].icon)
+  assert.ok(!none.some((n) => n.key === 'projects'))
+  assert.ok(labels(none).includes('还没认出项目'), '原位置所在的分区里换成检查知识库的入口')
+})

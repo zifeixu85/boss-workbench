@@ -16,7 +16,9 @@ export type FocusClass = { name: string; folder: string; statuses: string[]; fie
   /** 类型库里没有、老板自己登记的一类（约定 11.8）：通用列表和详情 */
   custom?: boolean
   /** 自定义的一类还没写状态对照（只认得三个阶段名）：有对象写了别的状态时，这一类的页面提示去补 */
-  needsStatusMap?: boolean }
+  needsStatusMap?: boolean
+  /** 只记录和展示、不看状态的类：登记里“状态字段”写“不用”（0.11.1） */
+  statusOff?: boolean }
 
 export type KbObject = {
   type: string; name: string

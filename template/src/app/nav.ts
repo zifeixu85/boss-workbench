@@ -104,6 +104,8 @@ export const navWithModules = (on: (id: string) => boolean, nav: NavItem[] = NAV
 export type DynamicNav = { key: string; to: string; label: string; icon?: string; section: NavSectionKey; sub?: string; module: string; badge?: number; tone?: 'warn' | 'quiet'
   /** 接管哪个核心入口（菜单项 key）：这一页出现时那一项就不显示（2026-11-24：装了个人助理，项目、客户只从“我关注的”进，A梦 定） */
   replaces?: string
+  /** 另外让哪些核心入口不显示（0.11.1）：装了个人助理，驾驶舱下不再出基础版“项目”，哪怕知识库里的类不叫“项目”。只藏，不接管地址 */
+  hides?: string[]
   /** 子入口（项目的类别）：有了这一项就变成一组，下面每个子入口一行 */
   children?: NavChildLink[] }
 
@@ -119,7 +121,7 @@ export function withChildren(nav: NavItem[], children: Record<string, NavChildLi
 
 /** 把运行时的菜单项并进菜单：同一个模块的排在它固定菜单项后面；模块没有固定菜单项的排在知识库前面。key 重复的不加 */
 export function withDynamicNav(nav: NavItem[], extra: DynamicNav[], icon: (name?: string) => LucideIcon): NavItem[] {
-  const taken = new Set(extra.map((d) => d.replaces).filter(Boolean))
+  const taken = new Set(extra.flatMap((d) => [d.replaces, ...(d.hides ?? [])]).filter(Boolean))
   let out = nav.filter((n) => !taken.has(n.key))
   for (const d of extra) {
     if (out.some((n) => n.key === d.key) || !SECTION_META.some((m) => m.key === d.section)) continue

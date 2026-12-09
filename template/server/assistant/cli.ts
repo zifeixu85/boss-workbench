@@ -49,7 +49,7 @@ export async function currentInput(): Promise<CapabilityInput & { owner: string;
   const dynamic = moduleHooks().filter((h) => on.has(h.module) && h.hooks.nav).flatMap((h) => {
     try { return h.hooks.nav!().map((n) => ({ ...n, module: h.module })) } catch { return [] }
   })
-  const taken = new Set(dynamic.map((n) => n.replaces).filter(Boolean))
+  const taken = new Set(dynamic.flatMap((n) => [n.replaces, ...(n.hides ?? [])]).filter(Boolean))
   const nav = (await loadNav()).filter((n) => !taken.has(n.key)).map((n) => (n.key === 'kb' ? { ...n, label: s.kb } : n))
   for (const n of dynamic) if (!nav.some((p) => p.key === n.key)) nav.push(n)
   return {

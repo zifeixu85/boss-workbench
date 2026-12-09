@@ -80,6 +80,8 @@ export type ModuleSeed = { tables: string[]; seed: () => void }
 export type ModuleNavItem = { key: string; to: string; label: string; icon?: string; section: string; sub?: string; badge?: number; tone?: 'warn' | 'quiet'
   /** 接管哪个核心入口（src/app/nav.ts 的菜单项 key）：这一页出现时那一项不显示，给 Codex 的页面清单和能打开的对象也不列 */
   replaces?: string
+  /** 另外让哪些核心入口不显示（0.11.1）：只藏，不接管地址；给 Codex 的页面清单也不列 */
+  hides?: string[]
   /** 子入口（2026-12-09）：这一项变成一组，下面每个子入口一行；地址可以带参数（/focus/项目?g=客户），当前在哪一个由网址参数定 */
   children?: { to: string; label: string; end?: boolean; count?: number }[] }
 

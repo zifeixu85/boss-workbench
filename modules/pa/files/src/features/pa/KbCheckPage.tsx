@@ -9,7 +9,7 @@ import { Failed } from '@/components/chart-kit'
 import { Skeleton } from '@/components/ui/skeleton'
 
 type CheckPage = { id: string; label: string; status: '能用' | '要升级检查' | '还没建助理'; does: string; where?: string; need?: string; fix?: string; classes?: { name: string; folder: string; ok: boolean; why?: string; custom?: boolean }[] }
-type Check = { warnings?: string[]; root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理'; page?: 'reports' | 'confirm' }[]; next: string }
+type Check = { unclaimed?: { folder: string; notes: number; why: string }[]; warnings?: string[]; root: string; exists: boolean; profile: { path: string | null; kind: string | null }; pages: CheckPage[]; building?: string | null; ready: boolean; kbReady: boolean; says: { say: string; for: '知识库' | '助理'; page?: 'reports' | 'confirm' }[]; next: string }
 
 const LINK: Record<string, string> = { progress: '/progress', outputs: '/outputs', roles: '/roles', reports: '/reports', confirm: '/' }
 
@@ -56,6 +56,18 @@ export default function KbCheckPage() {
         {helper.length > 0 && (
           <Panel title="还没建助理" desc="助理和知识库是分开的：没有助理不是知识库的问题" className="lg:col-span-2">
             <ul className="grid gap-2.5">{helper.map((p) => <Row key={p.id} p={p} />)}</ul>
+          </Panel>
+        )}
+        {(d.unclaimed?.length ?? 0) > 0 && (
+          <Panel title="没认进任何一类的文件夹" desc="这些在“我关注的”里看不到，在“资料”里照样能翻" className="lg:col-span-2" action={<StatusBadge value={`${d.unclaimed!.length} 个`} tone="neutral" />}>
+            <ul className="grid gap-2 text-sm">
+              {d.unclaimed!.map((u) => (
+                <li key={u.folder} className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                  <span className="font-medium break-all">{u.folder}/</span>
+                  <span className="text-muted-foreground">{u.why}</span>
+                </li>
+              ))}
+            </ul>
           </Panel>
         )}
         <Panel title="下一步" className="lg:col-span-2">

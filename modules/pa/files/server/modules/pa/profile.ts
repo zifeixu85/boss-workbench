@@ -85,10 +85,12 @@ export function parseProfile(raw: string, profilePath = 'AGENTS.md'): { classes:
       for (const k of Object.keys(rename)) if (!def.statuses.includes(k)) problems.push(`“叫法”里给${name}的“${k}”换了叫法，但类型库里${name}没有这个状态`)
       // 状态字段、状态对照（约定 9.3、10.2）：按表头找这两列，没有就是默认
       const col = (h: string) => { const i = t.head.indexOf(h); return i >= 0 ? (row[i] ?? '').trim() : '' }
-      const { statuses, stageOf } = classStates(def, rename, col('状态对照'), problems, statusMapLocation(md, name, profilePath))
+      // 只记录和展示的类（0.11.1）：“状态字段”写“不用”（“无”“没有”也认）——不读状态、没有阶段、不催状态对照，页面上不出状态列和阶段页签
+      const statusOff = /^(不用|无|没有)$/.test(col('状态字段'))
+      const { statuses, stageOf } = statusOff ? { statuses: [] as string[], stageOf: {} as Record<string, Stage> } : classStates(def, rename, col('状态对照'), problems, statusMapLocation(md, name, profilePath))
       // 自定义的一类没写状态对照：不当成登记有问题（资料导航、岗位说明这种本来就没有状态）；记在类上，真有对象写了对不上的状态，这一类的页面才提示
-      const needsStatusMap = custom && !col('状态对照')
-      classes.push({ name, folder, statuses, stageOf, statusField: col('状态字段') || '状态', statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(col('名称取自') ? { nameFrom: col('名称取自') } : {}), ...(custom ? { custom: true } : {}), ...(needsStatusMap ? { needsStatusMap: true } : {}) })
+      const needsStatusMap = custom && !statusOff && !col('状态对照')
+      classes.push({ name, folder, statuses, stageOf, statusField: statusOff ? '状态' : col('状态字段') || '状态', ...(statusOff ? { statusOff: true } : {}), statusLocation: statusMapLocation(md, name, profilePath), fields: def.fields, links: def.links, icon: def.icon, rename, confirmed: (confirm ?? '').trim() === '已确认', ...(match.length ? { match } : {}), ...(col('名称取自') ? { nameFrom: col('名称取自') } : {}), ...(custom ? { custom: true } : {}), ...(needsStatusMap ? { needsStatusMap: true } : {}) })
     }
   }
   const cand = section(md, '候选类型')
