@@ -265,7 +265,8 @@ export function writeKb(dir) {
 function resolveSampleInstance(args) {
   const root = realpathSync(resolve(args.instance))
   checkSample(root)
-  if (root.startsWith(realpathSync(join(homedir(), '.codex')) + sep) || root.startsWith(join(realpathSync(homedir()), '.claude') + sep)) throw new Error('拒绝写进助手自己的目录')
+  const home = realpathSync(homedir())
+  if (['.codex', '.claude', '.agents'].some((d) => root.startsWith(join(home, d) + sep))) throw new Error('拒绝写进助手自己的目录')
   const app = realpathSync(resolve(args.app || join(root, '工作台/程序')))
   const pkg = join(app, 'package.json')
   if (!existsSync(pkg) || JSON.parse(readFileSync(pkg, 'utf8')).name !== 'boss-workbench') throw new Error('没找到工作台程序：先用这份示例库把工作台搭起来')

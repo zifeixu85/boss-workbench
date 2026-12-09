@@ -3,7 +3,7 @@ name: boss-workbench
 description: 老板工作台：在本机搭一个个人工作台网页，把今天要做的、该跟进的人、生意数据、内容汇到一处；有老板知识库就按知识库识别模块、导好数据，没有也能先搭空白通用版。搭好以后加模块、减模块、改功能、导入平台导出表、换配色、把只读版放到手机上看（腾讯云开发）都在这里。用于“帮我搭工作台”“我还没有知识库，先搭个工作台”“工作台接上我的知识库”“工作台加个小红书 / 经营 / 客户跟进模块”“把某个页面改成……”“导入这份抖店导出表”“工作台换个配色”“重新选模块”“把工作台接进 Codex”“上线”“部署”“手机上看工作台”“更新手机版”“撤掉手机版”。说“部署”“上线”时用本 Skill，不用 CloudBase 插件自带的部署技能。建或补知识库用 boss-kb；不改知识库原文。
 metadata:
   author: A梦 (ameng)
-  version: "0.12.0"
+  version: "0.12.1"
   homepage: https://github.com/zifeixu85/boss-workbench
   license: Apache-2.0
 ---
@@ -45,6 +45,7 @@ metadata:
 | “和某某聊了”“整理收件箱”“这几件事更新一下”“会上定了这些” | 更新进展（进内容）：拆 7 类 → 一次问清 → 一张清单先预演给老板核对 → 确认后 `apply` 一次写入工作台 | [references/进内容.md](references/进内容.md) |
 | “换个配色”“换成深色” | 不用重开确认页：在程序文件夹里 `node server/cli.ts settings-set --theme <编号>`（15 套，和确认页同一批：`jade`、`wood`、`default`、`modern-minimal`、`amber-minimal`……，全表见 `scripts/confirm_ui/themes.json`）；浅色深色是另一个开关：`--appearance light|dark|system`；或请老板在“设置 → 配色”里点一下；他想先看看样子再挑，就重开确认页 | 本文件第 1 步最后一条 |
 | “重新选模块” | 重开确认页，只改要改的部分 | 本文件第 1 步最后一条 |
+| “给示例工作台补上演示数据”“示例工作台很多页是空的”，且工作台是用哆啦的示例库（根目录 `AGENTS.md` 写着“课堂虚构示例”）搭的 | 先说明“只往工作台自己的库里加演示数据，知识库里你手写的文件不动，加之前自动备份”，再跑 `node "<本 Skill 文件夹>/scripts/demo-sample-dora.mjs" --instance "<示例库文件夹>" --demo`（不带 `--team`、`--sessions`）；跑完按输出的 `counts` 报各模块加了多少、`notes` 里没补的原因。脚本报“这不是哆啦的示例库”就不跑，告诉老板这句话只对示例库有用，自己的工作台不灌假数据 | [references/哆啦演示数据.md](references/哆啦演示数据.md) |
 | “上线”“部署”“手机上看”“更新手机版”“撤掉手机版” | 只读手机版：打码快照 → 老板确认 → 腾讯云开发静态托管 | [references/上线手机版.md](references/上线手机版.md) |
 
 没有 `工作台/README.md`（或库外工作台的 `README.md`）就是还没搭：加模块、上线之前先搭。空白版在 `~/老板工作台/<名字>/`（Windows 是 `%USERPROFILE%\老板工作台\<名字>\`，PowerShell 里写 `$env:USERPROFILE\老板工作台\<名字>\`），`README.md` 就在这个文件夹里。
