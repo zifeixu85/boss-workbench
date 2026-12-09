@@ -121,7 +121,8 @@ export const accounts = [
   },
 ]
 
-const kbPath = (a) => `04-客户/大客户/${a.name}.md`
+const defaultKbPath = (a) => `04-客户/大客户/${a.name}.md`
+const kbPath = defaultKbPath
 
 /** 知识库里的大客户档案：比联系人多“决策链、喜好与忌讳、重要日子、商机与回款、关怀” */
 export function accountMd(a) {
@@ -204,7 +205,8 @@ ${accounts.map((a) => `| ${a.name} | 客户 | 大客户 | ${a.label}；${a.oneLi
   }
 }
 
-function writeDb(file) {
+/** 把几位大客户写进工作台的库。档案在知识库里的位置默认是旧编号结构的 04-客户/大客户/，哆啦示例库（新结构）传自己的 */
+export function writeDb(file, kbPath = defaultKbPath) {
   const db = new DatabaseSync(file)
   const cols = new Set(db.prepare("SELECT name FROM pragma_table_info('clients')").all().map((r) => r.name))
   if (!cols.has('owner') || !cols.has('waiting_on')) { db.close(); throw new Error('这个工作台还没装大客户管理：先在程序文件夹里 node scripts/module.mjs add accounts') }
