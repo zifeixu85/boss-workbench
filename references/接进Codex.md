@@ -53,7 +53,7 @@ CLI 如需隔离插件，可以单独指定 `CODEX_HOME`。接入、以后启动
 
 - 老板说“工作台回到只改内容”：Codex 调 `workbench_edit_mode`（`mode="content"`，带他的原话），或在程序文件夹里运行 `node server/cli.ts settings-set --edit content`。这时只更新工作台里的内容（进展、待办、日程、项目、收件箱、资讯）；命令行 `modules --on/--off`、`settings-set --modules`、`node scripts/module.mjs add/update/remove` 会停下并说怎么放开。
 - 老板说“工作台放开改页面”：`mode="open"`（`--edit open`）。
-- 以前搭的工作台（2026-11-17 到 12-09 之间搭建时写的是只改内容）升级到带这项改动的新版时自动放开一次。老板自己在网页“设置 → 模块”里开关模块不受它管。
+- 以前搭的工作台（2026-11-17 到 12-09 之间搭建时写的是只改内容）升级到 0.12.0 及以后的版本时自动放开一次。老板自己在网页“设置 → 模块”里开关模块不受它管。
 - 删数据、盖文件这类动作各自的确认（`--yes`、`--force`、`workbench_apply` 先预演再带原话）不归这个开关管，照旧。
 
 ## 更新进展：先拆给老板核对，确认后再写
