@@ -18,12 +18,13 @@
 // 老板让 Codex 改过核心文件的：新版会盖掉，原样在 ② 的备份里，升级完让 Codex 对着备份把改动合回来。
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync } from 'node:fs'
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from './is-main.mjs'
 import { catalog, findNewestPack, findPack, ModuleError, editLocked } from './module.mjs'
 import { findMacAgents, makeContext } from './autostart.mjs'
+import { offlineBundle, restoreOffline } from './offline.mjs'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.vite'])
@@ -143,6 +144,31 @@ function moduleUpdates(app, lock, packs) {
   return out
 }
 
+/** 依赖清单（锁文件里除了本身版本号的部分）：升级前后一样、node_modules 也在，就不重装（2026-12-09：离线时不再卡在 npm install） */
+export function depsKey(dir) {
+  const lock = readJson(join(dir, 'package-lock.json'), null)
+  if (!lock?.packages) return null
+  const root = { ...lock.packages[''] }
+  delete root.version
+  return JSON.stringify({ ...lock.packages, '': root })
+}
+/** 上次依赖没装成留下的记号：有它就照常重装，不按“清单没变”跳过 */
+const DEPS_PENDING = '.依赖没装完'
+/** 依赖要不要重装：清单变了、node_modules 不在、上次没装完 */
+export function needInstall(app, before) {
+  return !existsSync(join(app, 'node_modules')) || existsSync(join(app, DEPS_PENDING)) || !before || before !== depsKey(app)
+}
+/** 装依赖：随包带了离线依赖（同平台、同一份锁文件）先用它，不联网；没带或对不上再 npm install。返回没装成的原因，装成了返回 null */
+function installDeps(app) {
+  try {
+    const bundle = offlineBundle(app)
+    if (bundle) { restoreOffline(app, bundle); return null }
+  } catch { /* 离线依赖用不上（平台、版本不对）就联网装 */ }
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const r = spawnSync(npm, ['install', '--no-audit', '--no-fund'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32' })
+  return r.status === 0 ? null : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n')
+}
+
 function sh(app, args, what) {
   const r = spawnSync(process.execPath, args, { cwd: app, encoding: 'utf8', env: process.env })
   if (r.status !== 0) fail(`${what}没成功：\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-12).join('\n')}`)
@@ -186,6 +212,7 @@ export function upgrade(app, o = {}) {
     if (r.status !== 0) fail(`改动开关没放开，先不升级（现在什么都没改，数据库备份在 ${dbBackup}）：${`${r.stderr ?? ''}`.trim().split('\n').pop()}`)
   }
   const appBackup = join(p.backup, `程序-${t}`)
+  const depsBefore = depsKey(app)
   const old = walk(app)
   for (const f of old) { mkdirSync(dirname(join(appBackup, f)), { recursive: true }); cpSync(join(app, f), join(appBackup, f)) }
   // ③ 模板不再带的文件拿掉（备份里有），空了的文件夹跟着拿掉；再盖上新版
@@ -204,10 +231,13 @@ export function upgrade(app, o = {}) {
   }
   for (const f of KEEP) if (!existsSync(join(app, f)) && existsSync(join(SRC, f))) cpSync(join(SRC, f), join(app, f)) // 很老的程序还没有模块清单
   // ④ 清单按现在装着的模块重新生成；要的模块包装上
-  if (!o.noInstall) {
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-    const r = spawnSync(npm, ['install', '--no-audit', '--no-fund'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32' })
-    if (r.status !== 0) fail(`依赖没装成（程序已经换成新版，备份在 ${appBackup}）：\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-8).join('\n')}\n网络好了以后在程序文件夹里运行 node scripts/install.mjs`)
+  // 依赖清单没变（0.9.5 以来都没变）就不重装；装不成也先把模块、数据库升完，最后再说（2026-12-09：以前停在这里，模块还是旧的）
+  let depsFailed = null
+  const depsInstalled = !o.noInstall && needInstall(app, depsBefore)
+  if (depsInstalled) {
+    writeFileSync(join(app, DEPS_PENDING), '依赖没装完：再说一次“把工作台升级到新版”会接着装\n')
+    depsFailed = installDeps(app)
+    if (!depsFailed) rmSync(join(app, DEPS_PENDING), { force: true })
   }
   sh(app, ['scripts/module.mjs', 'gen'], '重新生成模块清单')
   const added = []
@@ -225,12 +255,13 @@ export function upgrade(app, o = {}) {
   if (existsSync(join(app, 'Codex插件'))) sh(app, ['scripts/codex-plugin.mjs', 'build'], '更新本实例插件说明')
   // ⑤ 数据库迁移（打开一次数据库就会跑）、构建
   if (existsSync(p.db)) sh(app, ['server/cli.ts', 'modules'], '数据库升级')
+  if (depsFailed) fail(`程序和模块都换成新版了（数据没动，备份在 ${appBackup}），只差依赖没装成，网页还是旧的：\n${depsFailed}\n网络好了以后再说一次“把工作台升级到新版”，会接着把依赖装上、重新构建，别的不会重复改。`)
   if (!o.noBuild) {
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
     const r = spawnSync(npm, ['run', 'build'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32' })
     if (r.status !== 0) fail(`网页没构建成功（程序已经换成新版，数据没动，备份在 ${appBackup}）：\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-12).join('\n')}\n多半是装着的模块或者自己改过的代码和新版对不上：让 Codex 对着报错看`)
   }
-  return { ...p, unlock, done: true, changed, removed: p.retired.length, added, updated, skipped: p.need.filter((n) => n.skip).map((n) => n.name), dbBackup, appBackup, kept: relative(app, appBackup) }
+  return { ...p, unlock, done: true, depsInstalled, changed, removed: p.retired.length, added, updated, skipped: p.need.filter((n) => n.skip).map((n) => n.name), dbBackup, appBackup, kept: relative(app, appBackup) }
 }
 
 /**

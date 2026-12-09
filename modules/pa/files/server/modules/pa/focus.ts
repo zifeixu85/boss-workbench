@@ -1,5 +1,6 @@
 // “我关注的”：知识库登记里有几类就出几页；每页一个列表，点开是这个对象的详情——现在、下一步、时间线（人做的和 AI 做的放一起）、相关文件、相关对话。
 // 都从知识库文件现读，不存进数据库；工作台不改这些文件。
+import { shownName } from './shown.ts'
 import { scopedUsage } from './scoped-usage.ts'
 import { NotFound } from '../../services/common.ts'
 import { allObjects, findObject, focusClasses, objectsOf } from './kb.ts'
@@ -57,7 +58,7 @@ export function focusList(name: string) {
   const categories = categoryCounts(items.map((i) => i.category))
   // 提示只出本类的；自定义的一类没写状态对照，真有对不上阶段的状态才说
   const hints = cls.needsStatusMap && items.some((i) => i.stage === UNMATCHED) ? [statusMapHint(cls.name)] : []
-  return { class: cls, items, counts: status_free ? {} : counts, stages, categories, category_order: categories ? categoryOrder(categories) : [], status_free, problems: [...ownProblems(problems, cls.name, classes.map((c) => c.name)), ...hints, ...more] }
+  return { class: cls, shown: shownName(cls.name, classes.map((c) => c.name)), items, counts: status_free ? {} : counts, stages, categories, category_order: categories ? categoryOrder(categories) : [], status_free, problems: [...ownProblems(problems, cls.name, classes.map((c) => c.name)), ...hints, ...more] }
 }
 
 /** 一个对象的详情 */

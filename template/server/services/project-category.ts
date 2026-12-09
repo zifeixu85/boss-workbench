@@ -6,7 +6,7 @@ import { ROOT } from '../db.ts'
 import { canReadKbPath, readKbTextFile } from './kb.ts'
 import { objectMapping } from './kb-objects.ts'
 import { splitFrontmatter } from '../../shared/frontmatter.ts'
-import { UNCATEGORIZED, categoryCounts, categoryNav, categoryOf, type Category, type CategoryLink } from '../../shared/category.ts'
+import { NAV_SECTION_NAMES, UNCATEGORIZED, categoryCounts, categoryNav, categoryOf, clashLabel, type Category, type CategoryLink } from '../../shared/category.ts'
 
 type ClassFolder = { folder: string; patterns: string[] }
 
@@ -63,5 +63,5 @@ export function withCategory<T extends { kb_path: string | null; name: string }>
 
 /** 导航“项目”下面的子入口：只算项目页上列的（没完成的）；只有一个类别或都没类别时是空的，导航保持原样 */
 export function projectNavChildren(rows: { category: string; stage: string }[]): CategoryLink[] {
-  return categoryNav('/projects', categoryCounts(rows.filter((p) => p.stage !== '已完成').map((p) => p.category)), '全部项目')
+  return categoryNav('/projects', categoryCounts(rows.filter((p) => p.stage !== '已完成').map((p) => p.category)), '全部项目', undefined, clashLabel('项目', [...NAV_SECTION_NAMES, '联系人']))
 }

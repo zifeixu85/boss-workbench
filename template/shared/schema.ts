@@ -14,6 +14,8 @@ const optText = z.string().trim().max(2000).optional().nullable()
 const money = z.number().min(0).max(100000)
 
 // 客户阶段用词（示例是茶社）：企业茶礼按“线索 → 方案报价 → 交付售后 → 待复购”走；渠道伙伴是“合作中”，门店老茶客是“维护中”
+/** 客户阶段的别的叫法 → 工作台的阶段 */
+export const CLIENT_STAGE_ALIAS: Record<string, string> = { 在谈: '需求确认', 洽谈中: '需求确认', 跟进中: '需求确认', 已签约: '合作中', 已成交: '合作中', 合作过: '待复购', 已流失: '流失' }
 export const CLIENT_STAGES = ['新线索', '需求确认', '方案中', '报价中', '待签约', '交付中', '售后', '待复购', '合作中', '维护中', '暂停', '流失'] as const
 export const DEAL_STAGES = ['需求确认', '方案中', '报价中', '待签约', '已签约', '没成'] as const
 export const PROJECT_STAGES = ['筹备', '进行中', '收尾', '已完成', '暂停'] as const
@@ -34,7 +36,8 @@ export const clientInput = z.object({
   name: z.string().trim().min(1, '请填写称呼').max(40),
   label: optText,
   kind: z.enum(['客户', '伙伴']).default('客户'),
-  stage: z.enum(CLIENT_STAGES).default('新线索'),
+  // 知识库里常见的别的叫法先换成工作台的阶段（2026-12-09：示例库写的“在谈”“已签约”原样传会报错）
+  stage: z.preprocess((v) => (typeof v === 'string' ? CLIENT_STAGE_ALIAS[v.trim()] ?? v.trim() : v), z.enum(CLIENT_STAGES).default('新线索')),
   source: optText, city: optText, phone: optText, wechat: optText,
   budget: money.optional().nullable(),
   next_follow: date.optional().nullable(),

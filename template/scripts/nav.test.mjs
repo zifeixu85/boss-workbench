@@ -199,7 +199,7 @@ test('项目类别：有子入口时“项目”变成一组，下面是全部�
   assert.deepEqual(plain.groups[0].pages.map((p) => p.label), ['驾驶舱', '项目', '收件箱'])
   assert.deepEqual(sectionsOf(withChildren(NAV, { projects: [] })).find((s) => s.key === '今日').groups[0].pages.map((p) => p.label), ['驾驶舱', '项目', '收件箱'], '空的不算')
   const today = sectionsOf(withChildren(NAV, { projects: KIDS, 'no-such': KIDS })).find((s) => s.key === '今日')
-  assert.deepEqual(today.groups.map((g) => g.label), [null, '项目', null, '任务与日程'])
+  assert.deepEqual(today.groups.map((g) => g.label), [null, '项目', '其他', '任务与日程'])
   assert.deepEqual(today.groups[1].pages.map((p) => p.label), ['全部项目', '客户', '内容'])
   assert.deepEqual(today.groups[1].pages.map((p) => p.to), KIDS.map((k) => k.to))
   // 搜索、提示里带上“项目”，不然“驾驶舱 › 客户”看不出是项目的类别
@@ -261,4 +261,20 @@ test('模块的菜单项可以另外藏掉核心入口（hides，0.11.1）：装
   const none = withDynamicNav(NAV, [{ key: 'focus-none', to: '/kb-check', label: '还没认出项目', section: '今日', module: 'pa', replaces: 'projects' }], () => NAV[0].icon)
   assert.ok(!none.some((n) => n.key === 'projects'))
   assert.ok(labels(none).includes('还没认出项目'), '原位置所在的分区里换成检查知识库的入口')
+})
+
+test('带子入口的类自成一组，后面的类另起“其他”一组（0.12.2）：联系人、产品不再像项目的子类别；前面的、没有子入口时的照旧不分组', () => {
+  const icon = () => NAV[0].icon
+  const kids = [{ to: '/focus/项目', label: '全部项目', end: true }, { to: '/focus/项目?g=课程', label: '课程' }, { to: '/focus/项目?g=内容', label: '内容项目' }]
+  const dyn = (withKids) => [
+    { key: 'focus-项目', to: '/focus/项目', label: '项目', section: '我关注的', module: 'pa', replaces: 'projects', ...(withKids ? { children: kids } : {}) },
+    { key: 'focus-客户', to: '/focus/客户', label: '联系人', section: '我关注的', module: 'pa', replaces: 'clients' },
+    { key: 'focus-产品', to: '/focus/产品', label: '产品', section: '我关注的', module: 'pa' },
+  ]
+  const groups = (d) => sectionsOf(withDynamicNav(NAV, d, icon)).find((s) => s.key === '我关注的').groups.map((g) => [g.label, g.pages.map((p) => p.label)])
+  assert.deepEqual(groups(dyn(true)), [['项目', ['全部项目', '课程', '内容项目']], ['其他', ['联系人', '产品']]])
+  assert.deepEqual(groups(dyn(false)), [[null, ['项目', '联系人', '产品']]])
+  // 没有子入口的类排在前面：不另起组
+  const [p, ...rest] = dyn(true)
+  assert.deepEqual(groups([...rest, p]), [[null, ['联系人', '产品']], ['项目', ['全部项目', '课程', '内容项目']]])
 })

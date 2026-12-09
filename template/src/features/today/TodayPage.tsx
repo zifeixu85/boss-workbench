@@ -62,7 +62,7 @@ export default function TodayPage() {
   const moduleCard = (id: string) => { const C = MODULE_HOME_CARDS[id]; return C ? <C key={id} data={o.cards?.[id] ?? null} /> : null }
   const card = (id: string) => ({
     sales: <div key="sales" className="flex min-h-0 min-w-0 lg:col-span-2 xl:col-span-1 [&>section]:flex-1"><SalesBrief sales={o.sales} alerts={o.alerts} /></div>,
-    clients: <KeyClients key="clients" items={o.key_clients} total={o.key_clients_count} />,
+    clients: has('accounts') ? <KeyClients key="clients" items={o.key_clients} total={o.key_clients_count} /> : null,
     projects: <ProjectsBrief key="projects" o={o} />,
     inbox: <InboxBrief key="inbox" o={o} />,
   } as Record<string, React.ReactNode>)[id] ?? moduleCard(id)

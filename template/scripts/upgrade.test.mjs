@@ -176,3 +176,26 @@ test('升完让工作台用上新版：本来没开着的不开；在后台开�
   for (let i = 0; i < 50 && !existsSync(join(app, 'started.txt')); i++) await new Promise((d) => setTimeout(d, 100))
   assert.equal(readFileSync(join(app, 'started.txt'), 'utf8'), '4999')
 })
+
+test('依赖清单没变就不重装（离线也能一次升完）；清单变了、node_modules 不在、上次没装完才装', () => {
+  const dir = mkdtempSync(join(os.tmpdir(), 'wb-deps-'))
+  const lock = (v, extra = {}) => JSON.stringify({ name: 'boss-workbench', version: v, lockfileVersion: 3, packages: { '': { name: 'boss-workbench', version: v, dependencies: { hono: '^4' } }, 'node_modules/hono': { version: '4.0.0' }, ...extra } })
+  writeFileSync(join(dir, 'package-lock.json'), lock('0.9.5'))
+  const before = U.depsKey(dir)
+  writeFileSync(join(dir, 'package-lock.json'), lock('0.12.2'))
+  assert.equal(U.needInstall(dir, before), true, '没有 node_modules 要装')
+  mkdirSync(join(dir, 'node_modules'))
+  assert.equal(U.needInstall(dir, before), false, '只改了版本号不装')
+  writeFileSync(join(dir, '.依赖没装完'), 'x')
+  assert.equal(U.needInstall(dir, before), true, '上次没装完要装')
+  rmSync(join(dir, '.依赖没装完'))
+  writeFileSync(join(dir, 'package-lock.json'), lock('0.12.2', { 'node_modules/cn': { version: '0.4.0' } }))
+  assert.equal(U.needInstall(dir, before), true, '多了依赖要装')
+  assert.equal(U.needInstall(dir, null), true, '读不到旧锁文件要装')
+})
+
+test('锁文件里每个包的版本和下载地址对得上（cn 写成 0.4.1、地址却是 0.4.0，离线升级会卡住）', () => {
+  const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'))
+  const bad = Object.entries(lock.packages).filter(([k, v]) => k && v.resolved && !v.resolved.endsWith(`-${v.version}.tgz`)).map(([k]) => k)
+  assert.deepEqual(bad, [])
+})

@@ -360,3 +360,10 @@ test('只记录的类（0.11.1）：登记里“状态字段”写“不用”�
   const bare = parseObject('---\n类型: 项目\n名称: 视频号试水\n更新: 2026-12-01\n确认: 已确认\n隐私: 内部\n来源:\n  - 口述\n---\n', '工作/内容创作/视频号试水/README.md', undefined, false, proj)
   assert.deepEqual(bare.missing, [], '不催这一类写状态')
 })
+
+test('“客户”在界面上叫“联系人”；知识库里另有一类就叫“联系人”时不改，免得导航里出两个“联系人”（0.12.2）', async () => {
+  const { shownName } = await import('../files/server/modules/pa/shown.ts')
+  assert.equal(shownName('客户', ['项目', '客户']), '联系人')
+  assert.equal(shownName('客户', ['项目', '客户', '联系人']), '客户')
+  assert.equal(shownName('项目', ['项目', '客户']), '项目')
+})

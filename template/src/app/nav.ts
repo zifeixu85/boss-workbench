@@ -169,8 +169,12 @@ function groupsOf(items: NavItem[]): NavGroup[] {
     if (last && last.label === label) { last.items.push(n); last.pages.push(...pagesOf(n)) }
     else out.push({ label, items: [n], pages: pagesOf(n) })
   }
-  return out
+  // 带子入口的模块自成一组（模块名是组名）；紧跟在它后面、没有组名的页面另起一组叫“其他”，
+  // 不然它们直接排在子入口下面，看着像那个模块的子页面（“我关注的”里联系人、产品排在项目的类别后面，A梦 2026-12-09 指出）
+  return out.map((g, i) => (g.label === null && i > 0 && groupModule(out[i - 1]) ? { ...g, label: OTHER_GROUP } : g))
 }
+/** 排在一组子入口后面、自己没有组名的页面归这一组 */
+export const OTHER_GROUP = '其他'
 
 /** 由菜单表算出分区：没有模块的分区不出现 */
 export function sectionsOf(nav: NavItem[]): NavSection[] {

@@ -72,7 +72,14 @@ export function categoryOrder(counts: Record<string, number>): string[] {
 }
 
 /** 导航“项目”下面的子入口：全部 + 各类别；类别多于上限时只列前几个，其余收进“更多”（去项目页，页面上的页签列全）。不分类时返回空 */
-export function categoryNav(base: string, counts: Record<string, number> | null, allLabel: string, max = NAV_CATEGORY_MAX): CategoryLink[] {
+/** 导航分区的名字（src/app/nav.ts 的 SECTION_META，“今日”显示成“驾驶舱”）：类别叫这些名字时在导航上容易被当成分区 */
+export const NAV_SECTION_NAMES = ['驾驶舱', '今日', '我关注的', '客户', '经营', '内容', '我的助理', '数据', '资料', '系统']
+/** 类别和分区、别的类撞名时导航上怎么写（0.12.2，A梦 2026-12-09 指出“内容、产品看着不像项目的类别”）：后面带上所属的类名，
+ *  “内容”写成“内容项目”；已经以类名结尾的（客户项目）和没撞名的不动。只改导航上的字，地址和页面里的类别名不变 */
+export const clashLabel = (owner: string, taken: string[]) => (name: string): string =>
+  (taken.includes(name) && name !== owner && !name.endsWith(owner) ? `${name}${owner}` : name)
+
+export function categoryNav(base: string, counts: Record<string, number> | null, allLabel: string, max = NAV_CATEGORY_MAX, label: (name: string) => string = (n) => n): CategoryLink[] {
   if (!counts) return []
   const order = categoryOrder(counts)
   const total = order.reduce((sum, k) => sum + counts[k], 0)
@@ -81,7 +88,7 @@ export function categoryNav(base: string, counts: Record<string, number> | null,
   const rest = order.slice(shown.length)
   return [
     { to: base, label: allLabel, end: true, count: total },
-    ...shown.map((name) => ({ to: `${base}?${CATEGORY_PARAM}=${encodeURIComponent(name)}`, label: name, count: counts[name] })),
+    ...shown.map((name) => ({ to: `${base}?${CATEGORY_PARAM}=${encodeURIComponent(name)}`, label: label(name), count: counts[name] })),
     ...(rest.length ? [{ to: `${base}?more=1`, label: `更多（${rest.length} 类）`, count: rest.reduce((sum, k) => sum + counts[k], 0) }] : []),
   ]
 }

@@ -321,8 +321,8 @@ export function findDoc(expected: string | null | undefined, name: string): { pa
 /** 设置页“我的资料”（2026-10-15）：知识库里讲“你是谁、怎么跟你说话”的几份，只读。
  *  先按标准位置找，就地建图的库按文件名找（findDoc）；没有的标出来，提示用 boss-kb 补 */
 const PROFILE_DOCS = [
-  { title: '基本情况', path: '02-关于我/基本情况.md', name: '基本情况' },
-  { title: '生意总览', path: '03-生意/生意总览.md', name: '生意总览' },
+  { title: '基本情况', path: '02-关于我/基本情况.md', name: '基本情况', alt: ['全局/关于我.md', '关于我'] },
+  { title: '生意总览', path: '03-生意/生意总览.md', name: '生意总览', alt: ['全局/目标和责任.md', '目标和责任'] },
   { title: '和 AI 协作的习惯', path: '01-AI协作/协作偏好.md', name: '协作偏好' },
   { title: '说话方式', path: '02-关于我/说话方式.md', name: '说话方式' },
   { title: '边界：哪些不放、哪些先问', path: '02-关于我/边界.md', name: '边界' },
@@ -337,7 +337,11 @@ function excerptOf(body: string, max = 140): string {
 export function profileDocs() {
   return PROFILE_DOCS.map((d) => {
     let path: string | null = null
-    try { path = findDoc(d.path, d.name).path } catch { path = null }
+    // 照航海手册搭的库（全局/关于我.md、目标和责任.md）按备选的位置和名字再找一次（2026-12-09）
+    for (const [where, name] of [[d.path, d.name], ...('alt' in d && d.alt ? [[d.alt[0], d.alt[1]]] : [])] as [string, string][]) {
+      if (path) break
+      try { path = findDoc(where, name).path } catch { path = null }
+    }
     if (!path) return { title: d.title, path: null, excerpt: '', updated: null }
     const f = readKb(path)
     return { title: d.title, path, excerpt: excerptOf(f.body), updated: f.updated }

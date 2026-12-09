@@ -55,7 +55,7 @@ export default function FocusPage() {
 
   const cls = data.class
   // 页面上怎么叫（2026-12-09 A梦 定）：知识库的“客户”这一类在界面上叫“联系人”，类名、文件夹、地址不变；和 server/modules/pa/home.ts 的 SHOWN 一致
-  const shown = cls.name === '客户' ? '联系人' : cls.name
+  const shown = data.shown ?? (cls.name === '客户' ? '联系人' : cls.name)
   // 分阶段的类（约定 10.2）：页签按阶段（未开始、进行中、已结束，再加未归类、没标），格子里显示自己的叫法
   const stages = data.stages
   // 不分阶段的类（案例）：页签按知识库登记里写的可选值排；对象上写了别的状态也列出来，最多 6 个

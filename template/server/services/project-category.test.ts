@@ -30,7 +30,7 @@ test('接口给每个项目类别；没挂知识库文件的归未分类；一�
   add('只在工作台里的项目')
   assert.deepEqual(cat('星河-客服助手'), ['客户', '文件夹'])
   assert.deepEqual(cat('只在工作台里的项目'), ['未分类', ''], '没挂知识库文件的归未分类，不丢')
-  assert.deepEqual(overview().nav_children.projects.map((c: { label: string }) => c.label), ['全部项目', '客户', '未分类'])
+  assert.deepEqual(overview().nav_children.projects.map((c: { label: string }) => c.label), ['全部项目', '客户项目', '未分类'])
 })
 
 test('按文件夹：单文件和文件夹式（README.md）都认类文件夹下面那一层', () => {

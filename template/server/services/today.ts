@@ -80,7 +80,8 @@ export function overview() {
   moduleErrors.length = 0
   const sales = on.has('biz') ? safe('经营', () => biz.summary(), null) : null
   const alerts = [...(on.has('biz') ? safe('经营', () => biz.anomalies(), []) : []), ...(on.has('data') ? safe('数据源', () => dataSources.issues(), []) : [])]
-  const allKeyClients = on.has('clients') ? safe('大客户', () => crm.focus(t, Infinity), []) : []
+  // “今天该跟进的大客户”只在装了大客户管理时出（2026-12-09：没装也出了一张空卡）
+  const allKeyClients = on.has('clients') && on.has('accounts') ? safe('大客户', () => crm.focus(t, Infinity), []) : []
   const keyClients = allKeyClients.slice(0, 6)
   const shownKeyIds = new Set(keyClients.slice(0, 5).map((c) => c.id))
   // 装进来的模块：重点卡的数（键是卡片 id）、今日概况里的一段。模块收着的不调；出错只影响它自己那一块

@@ -6,6 +6,8 @@ import type { FocusClass } from './types.ts'
 import { allObjects, focusClasses, inboxFiles } from './kb.ts'
 import { categoryCounts, categoryNav } from './focus-view.ts'
 import { categoryOfObject, pendingItems } from './focus.ts'
+import { shownName } from './shown.ts'
+import { NAV_SECTION_NAMES, clashLabel } from './category.ts'
 import { latestNote } from './reports.ts'
 import { listSessions, type SessionView } from './store.ts'
 import { scan, scannedAt } from './scan.ts'
@@ -60,16 +62,14 @@ export function homeStats() {
  *  老页面的地址和数据库里的数据都留着，只是菜单里不显示、不再给 Codex 列 */
 const TAKES_OVER: Record<string, string> = { 项目: 'projects', 客户: 'clients' }
 
-/** 页面上怎么叫（2026-12-09 A梦 定）：知识库里的“客户”这一类信息比较基础，界面上叫“联系人”；类名、文件夹、地址都不变。和 src/features/pa/FocusPage.tsx 的 SHOWN 一致 */
-const SHOWN: Record<string, string> = { 客户: '联系人' }
 
 /** “我关注的 › 项目”下面的子入口（2026-12-09）：项目有两个以上类别时是“全部项目 + 各类别”，否则不出、导航和原来一样。
  *  只给项目这一类；类别很多时导航只列前几个，其余收进“更多”（category.ts 的 NAV_CATEGORY_MAX）。
  *  每次算今日概况都调：用 allObjects 的缓存（认文件修改时间），不重读文件。读不了就当没有 */
-function projectChildren(cls: FocusClass, to: string) {
+function projectChildren(cls: FocusClass, to: string, others: string[] = [], shown = cls.name) {
   // 项目，和只记录的类（财务与资产、知识与研究：下面一层文件夹就是它的类别）
   if (cls.name !== '项目' && !cls.statusOff) return []
-  try { return categoryNav(to, categoryCounts(allObjects().filter((x) => x.cls.name === cls.name).map((x) => categoryOfObject(cls, x.object).name)), cls.name === '项目' ? '全部项目' : '全部') } catch { return [] }
+  try { return categoryNav(to, categoryCounts(allObjects().filter((x) => x.cls.name === cls.name).map((x) => categoryOfObject(cls, x.object).name)), cls.name === '项目' ? '全部项目' : '全部', undefined, clashLabel(shown, [...NAV_SECTION_NAMES, ...others])) } catch { return [] }
 }
 
 /**
@@ -83,8 +83,10 @@ function focusNavItems() {
   const hasProject = classes.some((c) => c.name === '项目')
   return classes.map((c, i) => {
     const to = `/focus/${encodeURIComponent(c.name)}`
-    const children = projectChildren(c, to)
-    return { key: `focus-${c.name}`, to, label: SHOWN[c.name] ?? c.name, icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}), ...(!hasProject && i === 0 ? { hides: ['projects'] } : {}), ...(children.length ? { children } : {}) }
+    // 类别和分区、别的类撞名（项目下的“内容”“产品”）时导航上带上类名，免得被当成另一类
+    const names = classes.map((x) => x.name)
+    const children = projectChildren(c, to, classes.filter((x) => x !== c).flatMap((x) => [x.name, shownName(x.name, names)]), shownName(c.name, names))
+    return { key: `focus-${c.name}`, to, label: shownName(c.name, names), icon: c.icon, section: '我关注的', ...(TAKES_OVER[c.name] ? { replaces: TAKES_OVER[c.name] } : {}), ...(!hasProject && i === 0 ? { hides: ['projects'] } : {}), ...(children.length ? { children } : {}) }
   })
 }
 

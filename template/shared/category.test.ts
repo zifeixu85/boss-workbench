@@ -2,7 +2,7 @@
 // 运行：npm test（或 node --test shared/category.test.ts）
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CATEGORY_FIELDS, NAV_CATEGORY_MAX, UNCATEGORIZED, categoryCounts, categoryNav, categoryOf, categoryOrder, fieldCategory, folderCategory } from './category.ts'
+import { CATEGORY_FIELDS, NAV_CATEGORY_MAX, UNCATEGORIZED, categoryCounts, categoryNav, categoryOf, categoryOrder, fieldCategory, folderCategory, clashLabel, NAV_SECTION_NAMES } from './category.ts'
 
 test('认哪些字段：沿用老板知识库已有的写法，按这个顺序取第一个写了值的；“类型”是对象类型，不当类别', () => {
   assert.deepEqual([...CATEGORY_FIELDS], ['分组', '业务线', '工作', '领域', '分类', '类别'])
@@ -74,4 +74,12 @@ test('类别很多时导航只列前几个，其余收进“更多”（去项�
   const nine = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`类${i}`, 9 - i]))
   assert.equal(categoryNav('/projects', nine, '全部项目').length, 10)
   assert.equal(categoryNav('/projects', nine, '全部项目').some((l) => l.label.startsWith('更多')), false)
+})
+
+test('类别和分区、别的类撞名（0.12.2）：导航上带上所属的类名，地址里的类别不变；没撞名、已经以类名结尾的不动', () => {
+  const label = clashLabel('项目', [...NAV_SECTION_NAMES, '联系人', '产品'])
+  const nav = categoryNav('/focus/项目', { 客户项目: 3, 课程: 2, 内容: 2, 产品: 1 }, '全部项目', undefined, label)
+  assert.deepEqual(nav.map((n) => n.label), ['全部项目', '客户项目', '课程', '内容项目', '产品项目'])
+  assert.ok(nav[3].to.endsWith(`=${encodeURIComponent('内容')}`))
+  assert.equal(clashLabel('项目', ['项目'])('项目'), '项目')
 })

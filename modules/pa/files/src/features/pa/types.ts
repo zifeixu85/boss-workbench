@@ -12,7 +12,7 @@ export type ObjectRow = {
   status: string; stage: string | null; status_known: boolean; updated: string; confirm: string; privacy: string
   fields: Field[]; now: string; missing: string[]; warnings: string[]; type_mismatch: boolean; sessions: number; unread: number; last_at: string | null
 }
-export type FocusList = { class: FocusClass; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[]
+export type FocusList = { class: FocusClass; shown?: string; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[]
   /** 各类别有几个；不到两个类别是 null（页面不出“按类别看”） */
   categories?: Record<string, number> | null
   /** 类别的顺序：项目多的在前，“未分类”最后 */
