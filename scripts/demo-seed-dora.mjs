@@ -17,7 +17,7 @@ const projectPath = (p) => `06-在办的事/${p.group}/${p.name}.md`
 const link = (path) => `[项目](/focus/-?o=${encodeURIComponent(path)})`
 
 // 稳定的虚构用量：每条对话独立量级和每日波动，重灌可复现；日桶不越过结束日。
-function usage(factor, seed, lastDay) {
+export function usage(factor, seed, lastDay) {
   return Array.from({ length: 21 }, (_, i) => {
     const day = new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0, 10)
     return { day, fresh: Math.round((11000 + ((i + seed) % 4) * 3300) * factor), cached: Math.round((52000 + ((i * seed) % 5) * 12000) * factor), output: Math.round((1600 + ((i + seed) % 3) * 420) * factor) }
@@ -61,7 +61,7 @@ function projectMd(p, sources, workdir) {
   return `---\n类型: 项目\n名称: ${p.name}\n状态: ${p.status}\n负责人: ${p.owner}\n${client}来源:\n${src.map((r) => `  - ${JSON.stringify(`[[${r}]]`)}`).join('\n')}\n截止: ${p.due}\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n工作文件夹:\n  - ${JSON.stringify(workdir)}\n---\n# ${p.name}\n\n## 现在怎样\n${p.current}\n\n## 下一步\n- ${p.next}\n\n## 往来记录\n${p.logs.map(([d, k, t]) => `- ${d}｜${k}｜${t}`).join('\n')}\n\n## 来源\n${src.map((r) => `- [[${r}]]`).join('\n')}\n`
 }
 
-function assistantFiles(a) {
+export function assistantFiles(a) {
   const [folder, name, emoji, role, scope, lead] = a
   const askFirst = '报价、合同、对客户的承诺、对外发布，我只起草，由哆啦拍板；对客户说的话和交付日期先给哆啦过目。'
   const soul = {
@@ -228,7 +228,10 @@ export async function seedDora(args) {
   console.log(JSON.stringify(result, null, 2))
 }
 
-async function seedXhs({ imp, run, get, put, safe }) {
+/** 小红书的账号、选题、稿件和数据。哆啦示例库（新结构）也用这一段：账号文件放哪、稿件的来源写哪条，由 opts 传进来 */
+export async function seedXhs({ imp, run, get, put, safe }, opts = {}) {
+  const accountFile = opts.accountFile ?? ((name) => `02-关于我/小红书账号/${name}.md`)
+  const sources = opts.sources ?? ['06-在办的事/内容/小红书-十二月内容计划']
   const { pillars, topics, topicPillars, drafts, xhsAccount: acc } = D
   for (const [i, [id, name, description]] of pillars.entries()) run('INSERT INTO content_pillars(id,name,description,sort) VALUES (:id,:name,:description,:sort)', { id, name, description, sort: i })
   const { listAccounts } = await imp('server/modules/xhs/accounts.ts')
@@ -236,7 +239,7 @@ async function seedXhs({ imp, run, get, put, safe }) {
     const text = readFileSync(safe(account.path), 'utf8')
     put(account.path, /^状态:/m.test(text) ? text.replace(/^状态:.*$/m, '状态: 停用') : text.replace(/^---\n/, '---\n状态: 停用\n'))
   }
-  put(`02-关于我/小红书账号/${acc.name}.md`, `---\n类型: 账号\n平台: 小红书\n名称: ${acc.name}\n小红书号: ${acc.redId}\n定位: 讲给中小企业老板听的 AI 落地实话\n写给谁看: 想用 AI、但不知道从哪下手的小老板\n人设: 自己接项目、自己踩坑的一人公司创始人\n风格: 第一人称“我”，口语，句子短，先说结论；案例具体到一件事\n不碰: 真实客户名、金额、编造的实测数据；“赋能、抓手、闭环”这类词\n状态: 在用\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n---\n# ${acc.name}（课堂虚构）\n\n## 四个内容支柱\n${pillars.map(([, name, description]) => '- ' + name + '：' + description).join('\n')}\n\n## 写法卡（橙子每次写之前先读）\n- 第一人称“我”，口语，句子短，先说结论。\n- 不用“赋能、抓手、闭环”。\n- 案例要具体到一件事。\n- 客户只写“一家做五金贸易的公司”这类说法，不写客户名。\n- 哆啦改过的稿子和“为什么这么改”记在改稿记录里，写之前先读。\n`)
+  put(accountFile(acc.name), `---\n类型: 账号\n平台: 小红书\n名称: ${acc.name}\n小红书号: ${acc.redId}\n定位: 讲给中小企业老板听的 AI 落地实话\n写给谁看: 想用 AI、但不知道从哪下手的小老板\n人设: 自己接项目、自己踩坑的一人公司创始人\n风格: 第一人称“我”，口语，句子短，先说结论；案例具体到一件事\n不碰: 真实客户名、金额、编造的实测数据；“赋能、抓手、闭环”这类词\n状态: 在用\n更新: ${DAY}\n确认: 已确认\n隐私: 内部\n示例: 是\n---\n# ${acc.name}（课堂虚构）\n\n## 四个内容支柱\n${pillars.map(([, name, description]) => '- ' + name + '：' + description).join('\n')}\n\n## 写法卡（橙子每次写之前先读）\n- 第一人称“我”，口语，句子短，先说结论。\n- 不用“赋能、抓手、闭环”。\n- 案例要具体到一件事。\n- 客户只写“一家做五金贸易的公司”这类说法，不写客户名。\n- 哆啦改过的稿子和“为什么这么改”记在改稿记录里，写之前先读。\n`)
   run(`INSERT INTO xhs_account(id,name,red_id,bio,positioning,followers,likes_saves,owner,updated_at) VALUES ('demo-dora',:name,:red,'课堂虚构账号','中小企业 AI 落地',:followers,:likes,:owner,:day) ON CONFLICT(id) DO NOTHING`, { name: acc.name, red: acc.redId, followers: acc.followers, likes: acc.likesSaves, owner: acc.owner, day: DAY })
   const { addTopics } = await imp('server/modules/xhs/topics.ts'); const { saveWork } = await imp('server/modules/xhs/works.ts')
   const added = addTopics(topics.map((title, i) => ({ title, pillar: pillars[topicPillars[i]][1], source: ['复盘建议', '热点和节气', '知识库客户常问', '评论区问题'][topicPillars[i]], reason: '来自哆啦最近做的事（已脱敏）', angle: '先说结论，再讲一件具体的事' })), { date: DAY, by: acc.owner, actor: 'Codex', scoped: true, account: acc.name })
@@ -248,7 +251,7 @@ async function seedXhs({ imp, run, get, put, safe }) {
     for (let v = 1; v <= 3; v++) {
       if (get('SELECT id FROM xhs_versions WHERE piece_id=:id AND version=:v', { id: p.id, v })) continue
       const body = v === 1 ? `${p.title}。\n\n${story}\n\n${lead}` : `${lead}\n\n${story}${v === 3 ? '\n\n你那边是哪件事每天在重复？' : ''}`
-      saveWork({ title: p.title, summary: '虚构演示稿，保留从初稿到改稿的过程', cover_text: p.title, pages: [{ role: '封面', text: p.title }, { role: '内容', text: lead }, { role: '内容', text: edits[v - 1] }], body: `${body}\n\n（${edits[v - 1]}课堂虚构演示文案，不代表真实发布。）`, tags: ['AI落地', '一人公司', pillars[topicPillars[i]][1]], sources: ['06-在办的事/内容/小红书-十二月内容计划'] }, { id: p.id, by: acc.owner, actor: 'Codex', account: acc.name })
+      saveWork({ title: p.title, summary: '虚构演示稿，保留从初稿到改稿的过程', cover_text: p.title, pages: [{ role: '封面', text: p.title }, { role: '内容', text: lead }, { role: '内容', text: edits[v - 1] }], body: `${body}\n\n（${edits[v - 1]}课堂虚构演示文案，不代表真实发布。）`, tags: ['AI落地', '一人公司', pillars[topicPillars[i]][1]], sources }, { id: p.id, by: acc.owner, actor: 'Codex', account: acc.name })
     }
     if (i >= 3) run("UPDATE xhs_pieces SET status='待发布',scheduled_date=:day,scheduled_time='18:00',memo='橙子负责，课堂虚构排期' WHERE id=:id", { id: p.id, day: dayAgo(-(i - 3) * 2) })
     else {
