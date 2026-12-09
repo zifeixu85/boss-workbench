@@ -378,7 +378,7 @@ function build(app) {
   if (r.status !== 0) fail(`网页没构建成功，模块的代码可能和这个工作台对不上：\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n')}`)
 }
 
-/** “只改内容”（server/services/edit-mode.ts）：数据库里 edit_mode=content 时不装、不换、不拿掉模块。没有数据库、读不了的算放开 */
+/** “只改内容”（server/services/edit-mode.ts；默认放开，老板自己锁了才是 content）：数据库里 edit_mode=content 时不装、不换、不拿掉模块。没有数据库、读不了的算放开 */
 export function editLocked(app = APP) {
   if (!existsSync(DB_OF(app))) return false
   const r = spawnSync(process.execPath, ['-e', "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1],{readOnly:true});try{process.stdout.write(d.prepare(\"SELECT value FROM settings WHERE key='edit_mode'\").get()?.value==='content'?'1':'0')}catch{process.stdout.write('0')}", DB_OF(app)], { encoding: 'utf8' })

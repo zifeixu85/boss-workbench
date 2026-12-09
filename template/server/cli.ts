@@ -88,8 +88,8 @@ const HELP = `用法：node 工作台/程序/server/cli.ts <命令> [参数] [--
                                      --modules 只打开这几个模块（基础版：今日、项目、收件箱、知识库、设置一定开着；待办与日程要写 tasks 才开；打开经营会自动带上数据源与导入）；all = 全部打开
                                      --home 今日页顶上的重点卡，按老板“最想先看到”排，最多 3 张：projects 项目、inbox 收件箱、clients 客户、sales 经营，加上装进来的模块登记的卡
                                      --set 装进来的模块登记的设置项（module.json 的 settings），可以写几次；值写空 = 清掉。有哪些：settings-set --set help
-                                     --edit content 只改内容（搭建时默认写上：只更新内容，不装模块、不开关模块、不改页面和功能）；
-                                            open 放开改（老板说“工作台放开改页面”时）。只改内容时 modules --on/--off、--modules、装模块都会停下
+                                     --edit open 放开改（默认，2026-12-09 起：可以装模块、开关模块、改页面和功能；怎么改见程序文件夹的 AGENTS.md）；
+                                            content 只改内容（老板自己说“工作台回到只改内容”才写）：只更新内容，modules --on/--off、--modules、装模块都会停下
   modules [--on 模块id,…] [--off 模块id,…]
                                      看每个模块开没开；--on 打开、--off 收起（只从导航、今日页、提醒里拿掉，代码和数据都留着）
   snapshot                           导出只读快照到 工作台/快照/

@@ -43,24 +43,35 @@ test('不是工作台的文件夹、指到模板自己：不动，说清楚', ()
   assert.throws(() => U.plan(TEMPLATE), /就是这份新模板自己/)
 })
 
-test('只改内容时升级与 --check 都整体停下：程序、模块登记、知识库和数据库逐字节不变', () => withEnv(makeOld('content-lock'), (app) => {
+test('以前锁成只改内容的工作台（2026-12-09 起默认放开）：--check 不再停下，只说会放开、什么都不改', () => withEnv(makeOld('content-lock'), (app) => {
   const db = join(app, '..', '数据', 'workbench.db')
   mkdirSync(dirname(db), { recursive: true })
   const d = new DatabaseSync(db)
-  d.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); INSERT INTO settings VALUES ('edit_mode', 'content')")
+  d.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); INSERT INTO settings VALUES ('edit_mode', 'content'), ('owner', '林总')")
   d.close()
   const knowledge = join(app, '..', '..', '测试笔记.md')
   put(knowledge, '原始笔记，不改。\n')
   const files = [db, knowledge, join(app, 'package.json'), join(app, 'server/cli.ts'), join(app, 'modules.lock.json')]
   const original = files.map((f) => readFileSync(f))
+  const seen = U.upgrade(app, { check: true, noInstall: true, noBuild: true })
+  assert.equal(seen.done, false)
+  assert.equal(seen.unlock, true, '预演说清会放开')
+  const r = spawnSync(process.execPath, [join(TEMPLATE, 'scripts/upgrade.mjs'), '--app', app, '--check'], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /只改内容[\s\S]*升级时会一起放开/)
+  files.forEach((f, i) => assert.deepEqual(readFileSync(f), original[i], `预演不改 ${f}`))
+  assert.ok(!existsSync(join(dirname(db), '备份')), '预演不备份')
+  // 放开的迁移跑过以后还锁着 = 老板自己锁的：升级和 --check 照旧整次停下，什么都不改
+  const d2 = new DatabaseSync(db)
+  d2.exec("CREATE TABLE _migrations (name TEXT PRIMARY KEY, at TEXT NOT NULL); INSERT INTO _migrations VALUES ('030_改动开关放开.sql', '2026-12-09T00:00:00Z')")
+  d2.close()
+  const own = files.map((f) => readFileSync(f))
   for (const check of [true, false]) {
-    assert.throws(() => U.upgrade(app, { check, noInstall: true, noBuild: true }), /只改内容[\s\S]*整体停下[\s\S]*什么都没改[\s\S]*工作台放开改页面/)
-    const r = spawnSync(process.execPath, [join(TEMPLATE, 'scripts/upgrade.mjs'), '--app', app, ...(check ? ['--check'] : []), '--no-install', '--no-build', '--no-restart'], { encoding: 'utf8' })
-    assert.equal(r.status, 1)
-    assert.match(r.stderr, /整体停下[\s\S]*工作台放开改页面/)
-    files.forEach((f, i) => assert.deepEqual(readFileSync(f), original[i], f))
-    assert.ok(!existsSync(join(dirname(db), '备份')), '检查在备份和程序替换之前')
+    assert.throws(() => U.upgrade(app, { check, noInstall: true, noBuild: true }), /老板自己锁的[\s\S]*整体停下[\s\S]*什么都没改[\s\S]*工作台放开改页面/)
+    files.forEach((f, i) => assert.deepEqual(readFileSync(f), own[i], f))
+    assert.ok(!existsSync(join(dirname(db), '备份')), '停在备份和换程序之前')
   }
+  // 真正升级时放开、备份里还是原样：要一个完整的实例才能跑迁移，在仓库根目录的 tests/object-detail-upgrade.test.mjs 里验
 }))
 
 test('升级：先备份；不再带的旧文件拿掉、新版盖上去；老板自己的文件和模块登记不动', () => withEnv(makeOld('kb1'), (app) => {

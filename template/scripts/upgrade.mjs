@@ -149,16 +149,29 @@ function sh(app, args, what) {
   return `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()
 }
 
+const MIGRATION_OPEN = '030_改动开关放开.sql'
+/** 放开改动开关的迁移跑过没有（没有数据库、没有迁移表 = 没跑过） */
+function unlockedBefore(db) {
+  const r = spawnSync(process.execPath, ['-e', "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1],{readOnly:true,timeout:10000});try{process.stdout.write(d.prepare('SELECT 1 FROM _migrations WHERE name=?').get(process.argv[2])?'1':'0')}catch{process.stdout.write('0')}", db, MIGRATION_OPEN], { encoding: 'utf8' })
+  return r.stdout === '1'
+}
+/** 升级时放开一次，并在“最近改动”里记一条（没有 changes 表的很老的库只放开） */
+const UNLOCK_JS = "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1],{timeout:10000});d.prepare(\"UPDATE settings SET value='open' WHERE key='edit_mode'\").run();try{d.prepare(\"INSERT INTO changes (at, actor, entity, entity_id, action, summary) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ','now'), '升级', 'settings', 'edit_mode', '修改', '设置：放开改页面（升级到新版，改动开关默认放开）')\").run()}catch{}"
+
 export function upgrade(app, o = {}) {
   const p = plan(app, o)
-  // 升级也遵守老板的页面权限。必须在备份、删旧文件、覆盖程序之前检查；
-  // --check 与真正执行同样报阻塞，不能预演说可升级、执行却只升了一半。
-  if (editLocked(app)) fail('现在是“只改内容”：升级会同时更换程序和模块，已整体停下，现在什么都没改。请先说“工作台放开改页面”（在程序文件夹里运行 node server/cli.ts settings-set --edit open），再升级；升级后可说“工作台回到只改内容”。')
+  // 改动开关 2026-12-09 起默认放开：以前锁着（只改内容）的工作台升级不再停下，升级时放开一次（备份数据库之后、换模块之前）。
+  // 预演（--check）只说会放开，不改。
+  // 只放开一次：放开的迁移（030）跑过以后还锁着，是老板自己锁的，照旧整次停下、什么都不改（在备份、换程序之前）。
+  const locked = editLocked(app)
+  const ownLock = locked && unlockedBefore(p.db)
+  if (ownLock) fail('现在是“只改内容”（老板自己锁的）：升级会同时更换程序和模块，已整体停下，现在什么都没改。请先说“工作台放开改页面”（在程序文件夹里运行 node server/cli.ts settings-set --edit open），升完想锁再说“工作台回到只改内容”')
+  const unlock = locked
   const blocked = p.need.filter((x) => !x.pack && !x.skip)
   if (blocked.length) {
     fail(`这个工作台在用${blocked.map((x) => `“${x.name}”`).join('、')}：新版把它从基础模板里拿出来，做成了模块包，这台电脑上还没找到模块包。现在什么都没改。\n${blocked.map((x) => `- ${x.name}（${x.id}）：${x.get || '模块包应该在老板工作台 Skill 的 modules/ 里，先把 Skill 更新到新版'}`).join('\n')}\n拿到以后把文件夹或压缩包放进 ${join(p.root, '工作台', '模块包')}，再升级一次（或用 --modules 指过去）。\n实在要先升级：加 --without ${blocked.map((x) => x.id).join(',')}，它的页面先没有，数据都留着，以后装上模块包接着用。`)
   }
-  if (o.check) return { ...p, done: false }
+  if (o.check) return { ...p, unlock, done: false }
   const t = stamp()
   mkdirSync(p.backup, { recursive: true })
   // ② 备份数据库（VACUUM INTO：-wal 里还没合进去的改动也在）和程序
@@ -167,6 +180,10 @@ export function upgrade(app, o = {}) {
     dbBackup = join(p.backup, `workbench-升级前-${t}.db`)
     const r = spawnSync(process.execPath, ['-e', "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(process.argv[1]);d.prepare('VACUUM INTO ?').run(process.argv[2])", p.db, dbBackup], { encoding: 'utf8' })
     if (r.status !== 0 || !existsSync(dbBackup)) fail(`数据库没备份成，先不升级：${`${r.stderr ?? ''}`.trim().split('\n').pop()}`)
+  }
+  if (unlock) {
+    const r = spawnSync(process.execPath, ['-e', UNLOCK_JS, p.db], { encoding: 'utf8' })
+    if (r.status !== 0) fail(`改动开关没放开，先不升级（现在什么都没改，数据库备份在 ${dbBackup}）：${`${r.stderr ?? ''}`.trim().split('\n').pop()}`)
   }
   const appBackup = join(p.backup, `程序-${t}`)
   const old = walk(app)
@@ -213,7 +230,7 @@ export function upgrade(app, o = {}) {
     const r = spawnSync(npm, ['run', 'build'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32' })
     if (r.status !== 0) fail(`网页没构建成功（程序已经换成新版，数据没动，备份在 ${appBackup}）：\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-12).join('\n')}\n多半是装着的模块或者自己改过的代码和新版对不上：让 Codex 对着报错看`)
   }
-  return { ...p, done: true, changed, removed: p.retired.length, added, updated, skipped: p.need.filter((n) => n.skip).map((n) => n.name), dbBackup, appBackup, kept: relative(app, appBackup) }
+  return { ...p, unlock, done: true, changed, removed: p.retired.length, added, updated, skipped: p.need.filter((n) => n.skip).map((n) => n.name), dbBackup, appBackup, kept: relative(app, appBackup) }
 }
 
 /**
@@ -267,10 +284,12 @@ async function main(argv) {
     for (const x of r.updates) say(`- 模块“${x.name}”换成新版（${x.from || '旧版'} → ${x.to}）${x.modified.length ? `；装好以后改过的 ${x.modified.length} 个文件先挪进备份：${x.modified.join('、')}` : ''}`)
     const same = r.installed.filter((n) => !r.updates.some((x) => n.startsWith(x.name)))
     if (same.length) say(`- 这些模块已经是新的或不在 Skill 里，不动：${same.join('、')}`)
+    if (r.unlock) say('- 这个工作台现在是“只改内容”：新版默认放开，升级时会一起放开（以后想锁，说“工作台回到只改内容”）')
     say('确认要升级，去掉 --check 再跑一次。开着的工作台升完会自己用新版重开，不用先关。')
     return 0
   }
   say(`升级好了：${r.from ?? '旧版'} → ${r.to}，换了 ${r.changed} 个文件${r.removed ? `，拿掉新版不再带的 ${r.removed} 个` : ''}。`)
+  if (r.unlock) say('原来的“只改内容”已经放开：新版默认可以改工作台本身，改之前先读程序文件夹里的 AGENTS.md；想锁回去说“工作台回到只改内容”。')
   for (const n of r.added) say(`“${n}”已经按模块包装上，原来的数据接着用。`)
   for (const x of r.updated) say(`模块“${x.name}”换成了新版（${x.from || '旧版'} → ${x.to}）${x.modified.length ? `；改过的 ${x.modified.join('、')} 挪进了 ${x.backup ?? '备份'}，要留的改动让 Codex 对着备份合回来` : ''}。`)
   for (const n of r.skipped) say(`“${n}”这次没装：它的页面先没有，数据都留着；拿到模块包后说“工作台装上${n}”。`)

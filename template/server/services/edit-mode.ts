@@ -1,8 +1,9 @@
-// “只改内容”（2026-11-17 A梦 定，课上第一天用）：搭建时默认写上 edit_mode=content。
-// 这时 Codex 只更新工作台里的内容（进展、待办、日程、项目、收件箱、资讯……），不动工作台本身：
-// 不装、不换、不拿掉模块，不开关模块，不重选模块（命令行和 scripts/module.mjs 会停下）；改页面、改功能由技能的规矩管。
-// 老板说“工作台放开改页面”就运行 settings-set --edit open；说“工作台回到只改内容”就 --edit content。
-// 没写过这一项的（以前搭的工作台）算放开，升级不会突然锁住。网页“设置”里老板自己开关模块不受它管。
+// 改动开关：默认放开（2026-12-09 A梦 定：工作台是用户自己的，本来就可以任意改，不用再护着这一层）。
+// 放开时可以装、换、拿掉模块，开关模块，改页面、菜单和功能；怎么改才不改坏，写在程序文件夹的 AGENTS.md。
+// 开关还留着，是老板自己想锁才锁的：说“工作台回到只改内容”（settings-set --edit content），
+// 这时 Codex 只更新工作台里的内容，装模块、开关模块、重选模块会停下（命令行和 scripts/module.mjs）；说“工作台放开改页面”就放开。
+// 2026-11-17 到 12-09 之间搭建时默认写的是 content：迁移 030_改动开关放开.sql 在升级时放开一次，升级脚本 upgrade.mjs 也会先放开。
+// 网页“设置”里老板自己开关模块不受它管。删数据、盖文件这类动作各自的确认（--yes、--force、先预演）不归这个开关管，照旧。
 import { get } from '../db.ts'
 import { BadRequest } from './common.ts'
 
@@ -30,5 +31,5 @@ export function assertCanChangeWorkbench(what: string): void {
 export function editModeText(mode: EditMode = editMode()): string {
   return mode === 'content'
     ? `只改内容：只更新工作台里的内容；装模块、开关模块、改页面和功能先不做，老板说“${OPEN_SAY}”才放开`
-    : `放开改：可以装模块、开关模块、改页面和功能（照样先跟老板说清楚）；老板说“${LOCK_SAY}”就收回`
+    : `放开改（默认）：可以装模块、开关模块、改页面和功能（照样先跟老板说清楚改什么）；改程序前先读程序文件夹里的 AGENTS.md；老板说“${LOCK_SAY}”就只更新内容`
 }
