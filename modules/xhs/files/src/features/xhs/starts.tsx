@@ -1,12 +1,13 @@
-// 开写的起点：一句话、今天的选题、旧笔记翻新、一款产品（以前叫“一款茶”）、对标笔记。今天页和创作开始页共用。归属：小红书内容模块。
+// 开写的起点：一句话、今天的选题、旧笔记翻新。今天页和创作开始页共用。归属：小红书内容模块。
+// 2026-12-10：“从一款产品开始”（真实库里候选是写死的示例商品）、“从对标笔记开始”（没有录对标笔记的入口，永远是空的）先拿掉；
+// 以前从这两处建的稿子照常显示（source、start.kind 的叫法都还认）。旧笔记：后台导入的只有标题、发布时间、类型和数据，没有正文，候选上照实说。
 // 一句话入口只是入口：建好一篇、把这句话作为第一条消息发给 Codex，然后进创作页（对话只在创作页）。
 import { useCallback, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { ArrowRight, BookMarked, CornerDownLeft, Leaf, Lightbulb, Loader2, Lock, NotebookPen, Search } from 'lucide-react'
+import { ArrowRight, CornerDownLeft, Lightbulb, Loader2, NotebookPen, Search } from 'lucide-react'
 import { api, useApi, useWrite } from '@/lib/api'
 import { md, thousands } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -16,19 +17,21 @@ import { CoverArt } from './phone/Cover'
 import { SOURCE_SHORT } from './lib'
 import type { Piece, Starts } from './types'
 
-type StartKind = 'topic' | 'note' | 'tea' | 'bench'
+type StartKind = 'topic' | 'note'
 export const START_ITEMS: { kind: StartKind; label: string; desc: string; icon: typeof Lightbulb }[] = [
   { kind: 'topic', label: '从今天的选题', desc: '早上 Codex 出的 10 个', icon: Lightbulb },
-  { kind: 'note', label: '从我的旧笔记翻新', desc: '收藏高的再写一版', icon: NotebookPen },
-  { kind: 'tea', label: '从一款产品开始', desc: '商品清单里挑一款', icon: Leaf },
-  { kind: 'bench', label: '从对标笔记开始', desc: '借结构，换成自己的东西', icon: BookMarked },
+  { kind: 'note', label: '从我的旧笔记翻新', desc: '收藏高的再写一版（正文要你补）', icon: NotebookPen },
 ]
+/** 旧笔记只有标题和数据时，候选上和给 Codex 的话都照实说 */
+export const NOTE_NO_BODY = '只有标题和数据，正文要你补一段或贴原文'
 
 export function useStartParam() {
   const [sp, setSp] = useSearchParams()
   const open = useCallback((k: StartKind) => setSp((p) => { const n = new URLSearchParams(p); n.set('start', k); return n }), [setSp])
   const close = useCallback(() => setSp((p) => { const n = new URLSearchParams(p); n.delete('start'); return n }), [setSp])
-  return { kind: sp.get('start') as StartKind | null, open, close }
+  // 旧链接里的 ?start=tea / bench 这两个入口已经拿掉：当没写，不弹空窗
+  const raw = sp.get('start')
+  return { kind: START_ITEMS.some((s) => s.kind === raw) ? raw as StartKind : null, open, close }
 }
 
 /** 建一篇（或把选题推进到写稿中），可选地先发第一句话，然后进创作页 */
@@ -80,7 +83,7 @@ function Pick({ onClick, children, disabled }: { onClick: () => void; children: 
   return <button type="button" disabled={disabled} onClick={onClick} className="flex w-full min-w-0 items-center gap-3 rounded-lg border bg-card p-2.5 text-left transition-colors hover:border-primary hover:bg-accent/30 disabled:opacity-60">{children}</button>
 }
 
-/** 选起点的弹窗（?start=topic|note|tea|bench） */
+/** 选起点的弹窗（?start=topic|note） */
 export function StartPicker() {
   const st = useStartParam()
   const { data } = useApi<Starts>(st.kind ? '/m/xhs/starts' : null)
@@ -109,26 +112,17 @@ export function StartPicker() {
               </Pick>
             ))}
             {st.kind === 'note' && data.notes.filter((n) => has(n.title)).map((n) => (
-              <Pick key={n.id} disabled={pending} onClick={() => begin({ create: { title: `${n.title}（翻新）`.slice(0, 40), source: '旧笔记翻新', reason: `翻新 ${md(n.date)} 发的「${n.title}」：自然收藏 ${n.saves}`, start: { kind: '旧笔记', ref: n.piece_id, label: n.title, text: `原来那篇《${n.title}》${md(n.date)} 发，自然阅读 ${n.reads}、收藏 ${n.saves}。换个角度再写一版，别和原文重复。` } } })}>
+              <Pick key={n.id} disabled={pending} onClick={() => begin({ create: { title: `${n.title}（翻新）`.slice(0, 40), source: '旧笔记翻新', reason: `翻新 ${md(n.date)} 发的「${n.title}」：自然收藏 ${n.saves}`, start: { kind: '旧笔记', ref: n.piece_id, label: n.title, text: `原来那篇《${n.title}》${md(n.date)} 发，自然阅读 ${n.reads}、收藏 ${n.saves}。${n.has_body ? '' : '工作台里只有这篇的标题和数据，没有原文正文：要先补一段要点或贴原文，不照标题猜原文写了什么。'}换个角度再写一版，别和原文重复。` } } })}>
                 <div className="w-12 shrink-0 overflow-hidden rounded-md">{n.cover && <CoverArt text={n.cover_text ?? n.title} cover={n.cover} pages={n.pages} seed={n.title} />}</div>
-                <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{n.title}</div><div className="num text-xs text-muted-foreground">{md(n.date)} · {n.pillar_name} · 自然阅读 {thousands(n.reads)} · 收藏 {thousands(n.saves)}</div></div>
-              </Pick>
-            ))}
-            {st.kind === 'tea' && data.teas.filter((t) => has(t.name)).map((t) => (
-              <Pick key={t.name} disabled={pending} onClick={() => begin({ create: { title: t.secret ? '秋冬新品试喝（先不说名字）' : `从「${t.name}」写一篇`, source: '从一款茶开始', reason: `${t.kind} · ${t.spec} · ${t.price} 元`, start: { kind: '一款茶', label: t.secret ? '秋冬新品（上线前不说名字）' : t.name, text: `${t.secret ? '一款还没上线的秋冬新品白茶（上线前保密，不能写名字和上线日）' : t.name}：${t.kind}，${t.spec}，标价 ${t.price} 元，${t.status}。${t.note && !t.secret ? `备注：${t.note}` : ''}` } } })}>
-                <span className={cn('grid size-9 shrink-0 place-items-center rounded-md', t.secret ? 'bg-warn-soft text-warn' : 'bg-accent text-accent-foreground')}>{t.secret ? <Lock className="size-4" /> : <Leaf className="size-4" />}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{t.secret ? '秋冬新品（上线前不说名字）' : t.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{t.kind} · {t.spec} · {t.price} 元{t.secret ? ' · 11/5 起四平台' : t.note ? ` · ${t.note}` : ''}</div>
+                  <div className="truncate text-sm font-medium">{n.title}</div>
+                  <div className="num text-xs text-muted-foreground">{md(n.date)}{n.pillar_name ? ` · ${n.pillar_name}` : ''} · 自然阅读 {thousands(n.reads)} · 收藏 {thousands(n.saves)}</div>
+                  {!n.has_body && <div className="text-xs text-warn">{NOTE_NO_BODY}</div>}
                 </div>
               </Pick>
             ))}
-            {st.kind === 'bench' && data.benchmarks.filter((b) => has(b.title)).map((b) => (
-              <Pick key={b.id} disabled={pending} onClick={() => begin({ create: { title: `借《${b.title}》的结构`.slice(0, 40), source: '对标笔记', reason: b.borrow, start: { kind: '对标笔记', ref: b.id, label: `${b.account}《${b.title}》`, text: `结构：${b.structure}\n我们可以怎么借：${b.borrow}` } } })}>
-                <div className="w-12 shrink-0 overflow-hidden rounded-md"><CoverArt text={b.cover_text ?? b.title} cover={null} peer={b.account} /></div>
-                <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{b.title}</div><div className="num truncate text-xs text-muted-foreground">{b.account} · 赞 {thousands(b.likes)} · 藏 {thousands(b.saves)} · {b.borrow}</div></div>
-              </Pick>
-            ))}
+            {st.kind === 'topic' && !data.topics.length && <p className="py-6 text-center text-sm text-muted-foreground">这两天还没有选题。可以直接在上面说一句开写。</p>}
+            {st.kind === 'note' && !data.notes.length && <p className="py-6 text-center text-sm text-muted-foreground">还没有带数据的已发笔记。到“导入数据”导一份笔记数据表就有了。</p>}
             {st.kind === 'note' && <p className="text-center text-[12px] text-muted-foreground">按自然收藏排，前 12 篇</p>}
           </div>
         )}

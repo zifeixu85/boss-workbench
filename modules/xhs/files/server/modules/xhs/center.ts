@@ -1,5 +1,5 @@
 // 开始页列出全部在写的，并带最近作者。
-import { readKbTextFile as readFileSync, canReadKbPath } from '../../services/kb.ts'
+import { readKbTextFile as readFileSync } from '../../services/kb.ts'
 // 内容中心的“今天”页和创作页要的汇总：今天发哪篇、本周排期、今日选题、数据提醒、开写的起点、AI 手上有什么。归属：小红书内容模块。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -65,34 +65,18 @@ function todayTopics(pieces: ReturnType<typeof listPieces>, t: string) {
   return { date, items, groups, warns: items.filter((p) => p.warn && p.status === '灵感池').length, running: all.find((j) => j.status === 'running') ?? null }
 }
 
-/** 创作开始页：最近在写的、四个起点各自的候选（今天的选题、旧笔记、一款茶、对标笔记） */
+/** 创作开始页：最近在写的、两个起点各自的候选（今天的选题、旧笔记）。2026-12-10 拿掉“一款产品”“对标笔记”两个没做完的起点 */
 export function starts() {
   const t = today()
   const pieces = listPieces()
   const recent = all<{ piece_id: string; author: string | null }>(`SELECT piece_id, author FROM xhs_versions v
     WHERE version = (SELECT MAX(version) FROM xhs_versions WHERE piece_id = v.piece_id)`)
   const notes = noteRows().filter((n) => n.organic).sort((a, b) => b.organic!.saves - a.organic!.saves).slice(0, 12)
-  const teas = productList()
-  const bench = all('SELECT * FROM xhs_benchmarks ORDER BY saved_at DESC')
   return {
     recent: pieces.filter(p => ['写稿中', '待发布'].includes(p.status)).map(p => ({ ...p, last_at: p.updated_at, writer: recent.find(v => v.piece_id === p.id)?.author || p.created_by })).sort((a, b) => b.last_at.localeCompare(a.last_at)),
     topics: pieces.filter((p) => p.status === '灵感池' && p.topic_date && p.topic_date >= addDays(t, -2)).sort((a, b) => (b.topic_date ?? '').localeCompare(a.topic_date ?? '') || a.sort - b.sort).slice(0, 12),
-    notes: notes.map((n) => ({ id: n.id, piece_id: n.piece_id, title: n.title, date: n.date, pillar_name: n.pillar_name, saves: n.organic!.saves, reads: n.organic!.reads, cover_text: n.cover_text, cover: n.cover, pages: n.pages })),
-    teas, benchmarks: bench,
+    notes: notes.map((n) => ({ id: n.id, piece_id: n.piece_id, title: n.title, date: n.date, pillar_name: n.pillar_name, saves: n.organic!.saves, reads: n.organic!.reads, cover_text: n.cover_text, cover: n.cover, pages: n.pages, has_body: n.has_body })),
   }
-}
-
-/** 零售商品清单里的 12 款（一款茶开始写时选）；还没上线的标出来 */
-export function productList() {
-  const rel = '03-生意/产品与服务/零售商品清单.md'
-  const md = existsSync(join(ROOT, rel)) && canReadKbPath(join(ROOT, rel)) ? readFileSync(join(ROOT, rel), 'utf8') : ''
-  const out: { name: string; kind: string; spec: string; price: string; status: string; note: string; secret: boolean }[] = []
-  for (const line of md.split('\n')) {
-    const c = line.split('|').map((s) => s.trim())
-    if (c.length < 9 || !/\d/.test(c[4] ?? '') || c[1] === '商品') continue
-    out.push({ name: c[1].replace(/\*/g, ''), kind: c[2], spec: c[3], price: c[4], status: c[6], note: c[7].replace(/\*/g, ''), secret: /待上线|保密/.test(line) })
-  }
-  return out
 }
 
 /** “AI 手上有什么”：这次 Codex 会读的资料，按用途分组（都能点开读原文）；account 是这一篇挂的账号 */

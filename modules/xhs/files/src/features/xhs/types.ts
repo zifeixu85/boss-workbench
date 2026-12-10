@@ -106,9 +106,7 @@ export type Kit = {
 }
 export type Starts = {
   recent: (Piece & { last_at: string; writer: string })[]; topics: Piece[]
-  notes: { id: string; piece_id: string | null; title: string; date: string; pillar_name: string | null; saves: number; reads: number; cover_text: string | null; cover: Cover | null; pages?: PageLite[] }[]
-  teas: { name: string; kind: string; spec: string; price: string; status: string; note: string; secret: boolean }[]
-  benchmarks: { id: string; account: string; title: string; cover_text: string | null; pad: string | null; likes: number | null; saves: number | null; comments: number | null; structure: string | null; borrow: string | null; saved_at: string }[]
+  notes: { id: string; piece_id: string | null; title: string; date: string; pillar_name: string | null; saves: number; reads: number; cover_text: string | null; cover: Cover | null; pages?: PageLite[]; has_body?: boolean }[]
 }
 export type CodexStatus = { available: boolean; detail: string; version: string | null; timeout_s: number; slow_s: number }
 /** store_closed：门店停业的日子（服务端按项目里程碑、日程算的；没有就是 null） */

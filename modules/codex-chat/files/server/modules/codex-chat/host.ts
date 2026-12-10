@@ -2,12 +2,9 @@
 // 起一个 codex app-server（一行一条 JSON-RPC），用他自己的 ~/.codex 和登录，工作目录是知识库根目录，
 // 所以他的插件、技能、全局规矩、知识库的 AGENTS.md、助理的角色文件都照常生效；不加沙箱、不关功能，权限照他自己 Codex 的设置。
 // 他的 Codex 要问“是否允许”（跑命令、改文件……）时，这里把请求挂起来，网页上弹出“允许 / 不允许”，他点了再答给 Codex。
-// 版本兜底：没测过的版本（协议可能对不上）不用这个引擎，由 service.ts 降级成一次性模式并说明。
+// 兜底（2026-12-10 改）：不按版本号白名单拦（Codex 升得快，0.166、0.171 之后又有 0.174、0.175），先照常起 app-server、握手；
+// 起不来、握手不通、协议对不上就抛 HostError，由 service.ts 降级成一问一答，并把原因记下来给“设置 → AI 助手”和对话里看。
 import { spawn, type ChildProcess } from 'node:child_process'
-
-/** 实测过的命令行版本（前两段）：0.166（命令行版）、0.171（ChatGPT 应用自带的 alpha）。环境变量 WORKBENCH_CODEX_ANY_VERSION=1 放行别的版本 */
-export const TESTED_VERSIONS = ['0.166', '0.171']
-export const versionTested = (v: string, env: NodeJS.ProcessEnv = process.env) => env.WORKBENCH_CODEX_ANY_VERSION === '1' || TESTED_VERSIONS.some((t) => v === t || v.startsWith(`${t}.`))
 
 export type Approval = { key: string; kind: '跑命令' | '改文件' | '要权限'; text: string; reason: string }
 export type Step = { tool: string; label: string; state: 'running' | 'ok' | 'failed'; detail?: string; image?: string }
@@ -81,7 +78,7 @@ export class CodexHost {
     })
   }
 
-  /** 起进程、握手、看版本；起过就不再起。没测过的版本抛 HostError（service 降级） */
+  /** 起进程、握手、记下版本；起过就不再起。起不来或握手不通抛 HostError（service 降级） */
   ensure(): Promise<void> {
     if (this.child) return this.booting ?? Promise.resolve()
     const child = spawn(this.o.bin, [...(this.o.args ?? []), 'app-server'], { cwd: this.o.cwd, env: this.o.env ?? process.env, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -93,9 +90,11 @@ export class CodexHost {
     child.on('exit', () => this.down('Codex 的常驻对话退出了'))
     child.on('error', (e) => this.down(`Codex 起不来：${e.message}`))
     this.booting = (async () => {
-      const init = await this.request('initialize', { clientInfo: { name: 'boss-workbench', title: '老板工作台', version: '1.0.0' }, capabilities: { experimentalApi: true } }, 30000)
+      let init: any
+      try {
+        init = await this.request('initialize', { clientInfo: { name: 'boss-workbench', title: '老板工作台', version: '1.0.0' }, capabilities: { experimentalApi: true } }, 30000)
+      } catch (e) { this.close(); throw new HostError(`这版 Codex 的常驻对话（app-server）没起来或握手不通：${(e as Error).message}`) }
       this.version = /\/(\d+\.\d+\.\d+(?:-[\w.]+)?)/.exec(String(init?.userAgent ?? ''))?.[1] ?? ''
-      if (!versionTested(this.version)) { this.close(); throw new HostError(`这版 Codex（${this.version || '读不到版本'}）还没测过常驻对话`) }
       this.send({ method: 'initialized' })
     })()
     this.booting.catch(() => this.close())

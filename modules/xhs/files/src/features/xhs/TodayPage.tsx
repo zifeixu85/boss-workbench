@@ -1,4 +1,4 @@
-// 小红书 · 今天：今天发这篇、一句话开写 + 四个起点、本周排期、今日选题、数据提醒。没有对话窗口（对话只在创作页）。归属：小红书内容模块。
+// 小红书 · 今天：今天发这篇、一句话开写 + 两个起点（今天的选题、旧笔记翻新）、本周排期、今日选题、数据提醒。没有对话窗口（对话只在创作页）。归属：小红书内容模块。
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CalendarClock, CheckCheck, ChevronRight, CircleCheck, Clock3, Eye, PenLine, Plus, Send } from 'lucide-react'
@@ -39,7 +39,7 @@ export default function TodayPage() {
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1.32fr)_minmax(360px,1fr)]">
               <MainCard d={data} />
               <div className="grid content-start gap-5">
-                <Panel title="想写一篇什么？" desc="一句话，或者从下面四个地方开始">
+                <Panel title="想写一篇什么？" desc="一句话，或者从下面两个地方开始">
                   <OneLine />
                 </Panel>
                 <RemindersPanel items={data.reminders} />

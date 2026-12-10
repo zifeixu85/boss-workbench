@@ -51,6 +51,8 @@ export function noteRows() {
       id: r.id, piece_id: r.piece_id, title: r.title, kind: r.kind, published_at: r.published_at, date: r.published_at.slice(0, 10),
       pillar_id: r.pillar_id, pillar_name: r.pillar_name, cover_text: d?.cover_text ?? r.cover_text, cover: d?.cover ?? null,
       pages: d ? d.pages.map((p) => ({ role: p.role, text: p.text.slice(0, 60), pad: p.pad ?? null })) : [],
+      // 后台导入的笔记只有标题、发布时间、类型和数据，没有正文；在工作台里写过的才有
+      has_body: !!d?.body?.trim(),
       stats_date: r.stats_date, organic, paid, total: add(organic, paid), boosted: (paid?.spend ?? 0) > 0,
     }
   })

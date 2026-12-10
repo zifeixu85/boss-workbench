@@ -1,5 +1,5 @@
 // 常驻对话引擎（host.ts）：拿一个假的 codex app-server（一行一条 JSON-RPC）测：握手、开对话（工作目录是知识库根目录、用他自己的设置）、
-// 逐字收回答、Codex 问“是否允许”时挂起来等网页答、答了接着跑、一轮结束；没测过的版本不用（service 降级）。运行（仓库根目录）：node --test modules/codex-chat/tests/*.test.ts
+// 逐字收回答、Codex 问“是否允许”时挂起来等网页答、答了接着跑、一轮结束；不按版本号拦，起不来或握手不通才抛错（service 降级）。运行（仓库根目录）：node --test modules/codex-chat/tests/*.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -55,9 +55,23 @@ test('常驻对话：开对话、逐字收回答；Codex 问“是否允许”�
   assert.ok(seen.some((p) => p.steps?.some((s) => s.label === '跑命令：ls 02-项目' && s.state === 'ok')))
 })
 
-test('没测过的 Codex 版本：不用常驻对话（抛 HostError，service 降级成一问一答）', async () => {
-  const host = new CodexHost({ bin: fake('0.120.0'), cwd: dir, instructions: '测试' })
-  await assert.rejects(host.startTurn(null, '你好', () => {}), (e) => e instanceof HostError && /0\.120\.0.*还没测过/.test(e.message))
+test('不按版本号拦：0.175 这类新版本照常用常驻对话，记下版本', async (t) => {
+  const host = new CodexHost({ bin: fake('0.175.0'), cwd: dir, instructions: '测试' })
+  t.after(() => host.close())
+  const turn = await host.startTurn(null, '你好', () => {})
+  assert.equal(turn.threadId, 'th1')
+  assert.equal(host.version, '0.175.0')
+  turn.cancel()
+})
+
+test('常驻对话起不来（没有 app-server、一启动就退出）或握手不通：抛 HostError 说明原因，service 降级成一问一答', async () => {
+  const quit = join(dir, 'codex-no-app-server')
+  writeFileSync(quit, '#!/usr/bin/env node\nprocess.stderr.write("unknown subcommand app-server\\n"); process.exit(2)\n')
+  chmodSync(quit, 0o755)
+  const host = new CodexHost({ bin: quit, cwd: dir, instructions: '测试' })
+  await assert.rejects(host.startTurn(null, '你好', () => {}), (e) => e instanceof HostError && /没起来或握手不通/.test(e.message))
+  const missing = new CodexHost({ bin: join(dir, '没有这个命令'), cwd: dir, instructions: '测试' })
+  await assert.rejects(missing.startTurn(null, '你好', () => {}), (e) => e instanceof HostError && /没起来或握手不通/.test(e.message))
 })
 
 test('审批的几种写法：新旧两种审批、改文件、要权限；条目变成网页上的小步骤', () => {

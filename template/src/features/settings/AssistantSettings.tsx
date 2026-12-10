@@ -5,7 +5,7 @@ import { api, useApi, useWrite } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 
-type Status = { ready: boolean; version: string | null; detail: string; fix: string | null; on: boolean; engine?: 'simple' | 'codex'; persistent?: boolean }
+type Status = { ready: boolean; version: string | null; detail: string; fix: string | null; on: boolean; engine?: 'simple' | 'codex'; persistent?: boolean; host_note?: { at: string; why: string } | null }
 
 export function AssistantSettings() {
   const { data, refetch } = useApi<Status>('/assistant/status')
@@ -38,6 +38,13 @@ export function AssistantSettings() {
           </div>
           <Switch checked={data.engine === 'codex'} disabled={engine.isPending} aria-label="常驻对话" onCheckedChange={(c) => engine.mutate(c)} />
         </label>
+      )}
+      {/* 常驻对话上一次没起来：照实说原因（不按 Codex 版本号拦，先试，起不来才退回一问一答） */}
+      {data.on && data.persistent && data.engine === 'codex' && data.host_note && (
+        <div className="flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0">上一次常驻对话没起来，这一轮先用了一问一答：{data.host_note.why}。下一句会再试一次；一直不行，先把 Codex 升到最新版，或把上面的开关关掉用一问一答。</div>
+        </div>
       )}
       <ul className="grid gap-1.5 border-t pt-4 text-[13px] text-muted-foreground">
         <li>· 使用本机 Codex 和你的账号。文件保存在本机，AI 处理时会把用到的内容发给模型服务商。</li>

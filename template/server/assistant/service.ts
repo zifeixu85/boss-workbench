@@ -1,6 +1,6 @@
 // 页面里的 AI 助手（默认关，设置里能打开）的对话和调度：一次只跑一轮；网页每 1.5 秒取一次进度（跑完以后，Codex 写的东西由实时刷新带到各页面）
 // 两种方式（设置 assistant_engine）：simple 一问一答（每问一次跑一次 codex exec，隔离）；codex 常驻对话（内嵌 Codex 模块的引擎：和他在 Codex 里开对话一样，
-// 用他自己的插件、技能、规矩，权限照他 Codex 的设置，要问“是否允许”时网页上弹出来）。常驻对话起不来、版本没测过，降级成一问一答并说明。
+// 用他自己的插件、技能、规矩，权限照他 Codex 的设置，要问“是否允许”时网页上弹出来）。常驻对话起不来、握手不通，降级成一问一答并说明（不按版本号拦）。
 // 2026-11-26 照 A梦 自用工作台的对话框改：能开好几个对话（assistant_threads），在历史里切换、改名；常驻对话的每个对话对应他 Codex 里的一个对话。
 import { all, get, run, uid, nowIso } from '../db.ts'
 import { BadRequest, NotFound } from '../services/common.ts'
@@ -36,6 +36,8 @@ let host: AssistantHost | null = null
 const hostMaker = () => moduleHooks().find((x) => x.hooks.assistantHost)?.hooks.assistantHost ?? null
 /** 常驻对话这一轮在等他点的审批（只在内存里：工作台重启了，Codex 那边这一轮也就断了） */
 let waiting: Approval[] = []
+/** 常驻对话上一次没起来的原因（只在内存里）：设置页照实说，下一次起来了就清掉。2026-12-10 起不按版本号拦，先试再退回一问一答 */
+let hostNote: { at: string; why: string } | null = null
 // 装了内嵌 Codex 就默认常驻对话（设置里能换回一问一答）；没装一律一问一答
 const engineOf = () => (hostMaker() && get<{ value: string }>("SELECT value FROM settings WHERE key = 'assistant_engine'")?.value !== 'simple' ? 'codex' : 'simple')
 /** 给常驻对话的话：它在哪个工作台里（一台电脑上可能有好几个工作台，Codex 里也可能接着别的工作台的工具），用哪条命令读写这一个 */
@@ -52,7 +54,7 @@ export async function status(force = false) {
   const { info } = await codexInfo(force)
   const s = get<{ value: string }>("SELECT value FROM settings WHERE key = 'assistant_on'")?.value
   // 默认关（2026-11-12）：日常用法是在 Codex 里说、工作台开在右侧面板（Codex 插件）；页面里的对话栏要用再到设置里打开
-  return { ready: info.ready, version: info.version, detail: info.detail, fix: info.fix, on: s === '1', running: current?.id ?? null, running_thread: current?.thread ?? null, engine: engineOf(), persistent: !!hostMaker() }
+  return { ready: info.ready, version: info.version, detail: info.detail, fix: info.fix, on: s === '1', running: current?.id ?? null, running_thread: current?.thread ?? null, engine: engineOf(), persistent: !!hostMaker(), host_note: hostNote }
 }
 
 // ───────────────────────────── 模型（2026-12-08）
@@ -238,8 +240,9 @@ export async function ask(input: { text?: unknown; page?: PageContext; thread?: 
   }
   if (engineOf() === 'codex') {
     const viaHost = await startOnHost(thread, uidBot, said, page, save, att.images, model).catch((e: Error) => e)
-    if (!(viaHost instanceof Error)) return { id: uidBot, thread }
-    // 常驻对话起不来（版本没测过、协议对不上、进程退了）：降级成一问一答，说一句原因，不报错
+    if (!(viaHost instanceof Error)) { hostNote = null; return { id: uidBot, thread } }
+    // 常驻对话起不来（app-server 起不来、握手不通、协议对不上、进程退了）：降级成一问一答，说一句原因，不报错；设置页也照实说
+    hostNote = { at: nowIso(), why: viaHost.message }
     save({ steps: [{ tool: 'fallback', label: `常驻对话没起来，先用一问一答：${viaHost.message}`, state: 'failed' }] })
   }
   const handle = runAssistant(prompt, save, { images: att.images, model })
