@@ -98,7 +98,9 @@ git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/
 
 ## 许可与署名
 
-[Apache License 2.0](LICENSE)。转发、修改或二次分发时请保留 [NOTICE.md](NOTICE.md)，注明出处：A梦 · <https://ameng.blog>。腾讯云开发是第三方服务，以它的官方说明和收费规则为准。
+[Apache License 2.0](LICENSE)，欢迎商用和二次开发：可以拿去改、做成服务或产品收费，不用另外申请。只需随附 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)，注明原作者 A梦 (ameng)，改过的文件标明改过；不要以本项目名称或 A梦 的名义当作官方版本销售。想用名称做联名、拿官方合作或技术支持，联系 A梦（<https://ameng.blog>）。
+
+腾讯云开发是第三方服务，以它的官方说明和收费规则为准。
 
 ## 搭好后的联动与配工具
 
