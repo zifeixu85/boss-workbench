@@ -1,3 +1,4 @@
+import type { HealthKey } from '@shared/project-health'
 import type { TokenUsage } from '@shared/token-usage'
 // 接口返回的数据形状（服务端在 server/modules/pa/）
 export type FocusClass = { name: string; folder: string; statuses: string[]; fields: string[]; links: string[]; icon: string; rename: Record<string, string>; confirmed: boolean
@@ -11,6 +12,8 @@ export type ObjectRow = {
   category?: string; category_from?: '字段' | '文件夹' | ''
   status: string; stage: string | null; status_known: boolean; updated: string; confirm: string; privacy: string
   fields: Field[]; now: string; missing: string[]; warnings: string[]; type_mismatch: boolean; sessions: number; unread: number; last_at: string | null
+  /** 态势：只有项目这一类给；已结束的是 null */
+  health?: HealthKey | null; risks?: { text: string; kind?: 'idle' }[]; waiting_on?: string | null; idle_days?: number | null
 }
 export type FocusList = { class: FocusClass; shown?: string; items: ObjectRow[]; counts: Record<string, number>; stages: Record<string, number> | null; problems: string[]
   /** 各类别有几个；不到两个类别是 null（页面不出“按类别看”） */

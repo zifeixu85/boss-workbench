@@ -4,10 +4,13 @@
 //   时间线：原来的大卡，想达到什么、整条里程碑、下一步、在等谁、风险都在。点开都在抽屉里改。视图记在地址栏 ?view=
 // 类别（2026-12-09）：项目有两个以上类别时多一排“按类别看”，筛选记在地址栏 ?g=<类别名>；左侧导航“项目”下面的子入口点的也是这个地址。
 // 左侧导航已经把类别都列出来时（复杂 / 双层 / 顶部导航，类别没多到收进“更多”），电脑上这一排不重复出，只在手机上出（规范：导航有子页面时页内不再放 Tab）。
+// 态势（2026-12-14）：最上面一排四格——有风险 / 在等人 / 久未更新 / 推进正常，各几个；点一格只看这一类，再点一次回到全部，记在地址栏 ?health=。
 // 类别从知识库的项目文件来（开头字段优先、所在的分组文件夹兜底，都没有是“未分类”），名字照知识库里的用。只有一个类别时这一排不出现。
 import { TokenUsageSummary } from '@/components/token-usage'
 import { sumTokenUsage } from '@shared/token-usage'
 import { CATEGORY_PARAM, UNCATEGORIZED, categoryCounts, categoryOrder } from '@shared/category'
+import { STALE_DAYS, HEALTH_PARAM, healthSummary, parseHealth } from '@shared/project-health'
+import { HealthStrip } from '@/components/health-strip'
 import { useSearchParams } from 'react-router'
 import { FolderPlus, LayoutGrid, List, Route, TriangleAlert } from 'lucide-react'
 import { useApi } from '@/lib/api'
@@ -27,7 +30,7 @@ import { StickyTable } from '@/components/data-view'
 import { ViewTabs } from '@/components/view-tabs'
 import { cn } from '@/lib/utils'
 
-const RULES = ['里程碑过了日子还没完成', '3 天内到期的里程碑', '超过 7 天没更新', '手动标记的风险']
+const RULES = ['截止或里程碑过了日子还没完成', '3 天内到期的里程碑', '手动标记的风险']
 
 /** 里程碑：一排节点，完成的实心、进行中的描边、没开始的灰；手机上竖着排 */
 export function MilestoneTrack({ items }: { items: Milestone[] }) {
@@ -66,12 +69,15 @@ function ProjectTile({ p }: { p: Project }) {
   const ov = useOverlay()
   const miles = p.milestones ?? []
   const done = p.milestones_done ?? 0
+  // 只是好几天没更新的不标红：那是“久未更新”，不是出了事
+  const hard = p.risks.filter((r) => r.kind !== 'idle').length
   return (
-    <button onClick={() => ov.openDetail('project', p.id)} className={cn('flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-xl border bg-card px-4 py-3.5 text-left shadow-paper transition-colors hover:border-primary/40', p.risks.length > 0 && 'border-danger/30')}>
+    <button onClick={() => ov.openDetail('project', p.id)} className={cn('flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-xl border bg-card px-4 py-3.5 text-left shadow-paper transition-colors hover:border-primary/40', hard > 0 && 'border-danger/30')}>
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 truncate font-heading text-[16px] font-semibold">{p.name}</span>
         <StatusBadge value={p.stage} />
-        {p.risks.length > 0 && <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-danger"><TriangleAlert className="size-3.5" />{p.risks.length} 处风险</span>}
+        {hard > 0 && <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-danger"><TriangleAlert className="size-3.5" />{hard} 处风险</span>}
+        {hard === 0 && p.health === 'stale' && <span className="num ml-auto shrink-0 text-xs text-muted-foreground">{p.idle_days} 天没更新</span>}
       </div>
       <NextMilestone p={p} className="line-clamp-2 text-[13px]" />
       <div className="line-clamp-2 text-[13px] text-muted-foreground">{p.waiting_on ? `在等${p.waiting_on}` : `下一步：${p.next_step ?? '—'}`}</div>
@@ -123,7 +129,7 @@ function ProjectCard({ p }: { p: Project }) {
   const ov = useOverlay()
   const miles = p.milestones ?? []
   return (
-    <section className={cn('min-w-0 rounded-xl border bg-card shadow-paper', p.risks.length > 0 && 'border-danger/25')}>
+    <section className={cn('min-w-0 rounded-xl border bg-card shadow-paper', p.risks.some((r) => r.kind !== 'idle') && 'border-danger/25')}>
       <button onClick={() => ov.openDetail('project', p.id)} className="block w-full rounded-t-xl px-5 pt-4 pb-3 text-left hover:bg-muted/40">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-heading text-[18px] font-semibold">{p.name}</h2>
@@ -165,18 +171,24 @@ export default function ProjectsPage() {
   const counts = categoryCounts(allGoing.map((p) => p.category ?? UNCATEGORIZED))
   const asked = sp.get(CATEGORY_PARAM)
   const category = counts && asked && counts[asked] ? asked : null
-  const going = category ? allGoing.filter((p) => (p.category ?? UNCATEGORIZED) === category) : allGoing
-  const risky = going.filter((p) => p.risks.length)
+  const inCategory = category ? allGoing.filter((p) => (p.category ?? UNCATEGORIZED) === category) : allGoing
+  // 态势按当前类别算；地址里的态势现在一个都没有了（比如风险都处理完了）就按全部看，不留一张空页
+  const summary = healthSummary(inCategory.map((p) => ({ stage: p.stage, risks: p.risks, waiting_on: p.waiting_on, idle_days: p.idle_days ?? null })))
+  const askedHealth = parseHealth(sp.get(HEALTH_PARAM))
+  const health = askedHealth && summary.counts[askedHealth] > 0 ? askedHealth : null
+  const going = health ? inCategory.filter((p) => p.health === health) : inCategory
+  const risky = inCategory.filter((p) => p.health === 'risk')
   // 换视图、换类别都只改自己的参数，别的（embed=1、project=…、从导航“更多”进来的 more=1）照带
   const setParam = (key: string, value: string | null) => setSp((prev) => { const next = new URLSearchParams(prev); if (value === null) next.delete(key); else next.set(key, value); return next }, { replace: true })
   return (
     <>
-      <PageHeader eyebrow="驾驶舱" title={category ? `项目 · ${category}` : '项目'} desc={`${category ? `“${category}”这一类` : ''}进行中 ${going.length} 个，其中 ${risky.length} 个有风险。风险由规则自动算：${RULES.join('、')}。`}
+      <PageHeader eyebrow="驾驶舱" title={category ? `项目 · ${category}` : '项目'} desc={`${category ? `“${category}”这一类` : ''}进行中 ${inCategory.length} 个，其中 ${risky.length} 个有风险${summary.counts.stale ? `，${summary.counts.stale} 个超过 ${STALE_DAYS} 天没更新` : ''}。风险由规则自动算：${RULES.join('、')}。`}
         actions={<Button onClick={() => ov.openNew('project')}><FolderPlus />新建项目</Button>} />
       <PageBody className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <Panel title="全部项目 AI 消耗" desc="含已完成项目；按知识库项目归属汇总，不含未归类对话。"><TokenUsageSummary usage={totalUsage} inline /></Panel>
         {counts && <ViewTabs label="按类别看" className={cn(listedInNav && 'md:hidden')} value={category ?? ''} onChange={(v) => setParam(CATEGORY_PARAM, v === '' ? null : v)}
           items={[{ value: '', label: '全部项目', count: allGoing.length }, ...categoryOrder(counts).map((c) => ({ value: c, label: c, count: counts[c] }))]} />}
+        {inCategory.length > 0 && <HealthStrip summary={summary} value={health} onChange={(v) => setParam(HEALTH_PARAM, v)} />}
         <div className="flex flex-wrap items-center gap-2">
           {risky.length > 0 && <p className="flex min-w-0 items-center gap-2 text-sm"><TriangleAlert className="size-4 shrink-0 text-danger" /><span className="min-w-0">要留意的坎：{risky.map((p) => p.next_milestone ? `${p.name}（${shortDate(p.next_milestone.date)} ${p.next_milestone.title}）` : p.name).join('；')}</span></p>}
           <ViewTabs className="ml-auto" value={view} onChange={(v) => setParam('view', v)} items={VIEWS} />

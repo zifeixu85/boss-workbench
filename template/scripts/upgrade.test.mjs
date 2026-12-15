@@ -57,6 +57,7 @@ test('以前锁成只改内容的工作台（2026-12-09 起默认放开）：--c
   assert.equal(seen.done, false)
   assert.equal(seen.unlock, true, '预演说清会放开')
   const r = spawnSync(process.execPath, [join(TEMPLATE, 'scripts/upgrade.mjs'), '--app', app, '--check'], { encoding: 'utf8' })
+  assert.match(r.stdout, /缺必选模块“我的助理”[\s\S]*升级不会替老板装[\s\S]*module\.mjs add pa/)
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /只改内容[\s\S]*升级时会一起放开/)
   files.forEach((f, i) => assert.deepEqual(readFileSync(f), original[i], `预演不改 ${f}`))

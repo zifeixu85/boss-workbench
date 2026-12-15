@@ -12,6 +12,7 @@ import { TopShell } from './TopShell'
 import { Overlays } from './Overlays'
 import { PanelShell } from './PanelShell'
 import { EmbedContext } from '@/lib/embed'
+import { bootView, showAsPanel } from '@/lib/embed-wide'
 import { legacyAppearance, normalizeAppearance, normalizeTheme } from '@shared/theme-presets'
 
 function DemoBadge({ demo }: { demo?: boolean }) { return demo ? <div role="note" className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md border border-warn/30 bg-card/95 px-2 py-1 text-[11px] text-warn shadow-sm">演示数据 · 全部虚构</div> : null }
@@ -42,6 +43,8 @@ function useSettingsEffects() {
 }
 
 const EMBED_KEY = 'wb.embed'
+// 面板地址被拿到普通浏览器的宽窗口里打开时，按完整工作台显示（lib/embed-wide.ts）；打开页面时看一次
+const BOOT_VIEW = bootView()
 /** 地址带 ?embed=1：不显示导航，只显示内容（Codex 右边的浏览器里打开工作台用）。这个标签页里之后换页也保持 */
 function useEmbed() {
   const [sp] = useSearchParams()
@@ -49,8 +52,8 @@ function useEmbed() {
   try {
     if (flag === '1') sessionStorage.setItem(EMBED_KEY, '1')
     if (flag === '0') sessionStorage.removeItem(EMBED_KEY)
-    return sessionStorage.getItem(EMBED_KEY) === '1'
-  } catch { return flag === '1' }
+    return showAsPanel(sessionStorage.getItem(EMBED_KEY) === '1', BOOT_VIEW)
+  } catch { return showAsPanel(flag === '1', BOOT_VIEW) }
 }
 
 export function AppShell() {

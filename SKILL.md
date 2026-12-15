@@ -3,7 +3,7 @@ name: boss-workbench
 description: 老板工作台：在本机搭一个个人工作台网页，把今天要做的、该跟进的人、生意数据、内容汇到一处；有老板知识库就按知识库识别模块、导好数据，没有也能先搭空白通用版。搭好以后加模块、减模块、改功能、导入平台导出表、换配色、把只读版放到手机上看（腾讯云开发）都在这里。用于“帮我搭工作台”“我还没有知识库，先搭个工作台”“工作台接上我的知识库”“工作台加个小红书 / 经营 / 客户跟进模块”“把某个页面改成……”“导入这份抖店导出表”“工作台换个配色”“重新选模块”“把工作台接进 Codex”“上线”“部署”“手机上看工作台”“更新手机版”“撤掉手机版”。说“部署”“上线”时用本 Skill，不用 CloudBase 插件自带的部署技能。建或补知识库用 boss-kb；不改知识库原文。
 metadata:
   author: A梦 (ameng)
-  version: "0.12.3"
+  version: "0.12.4"
   homepage: https://github.com/zifeixu85/boss-workbench
   license: Apache-2.0
 ---
@@ -115,7 +115,7 @@ node "<本 Skill 文件夹>/scripts/confirm_ui/server.mjs" "<工作目录>" --da
 步骤见 [references/搭建步骤.md](references/搭建步骤.md)：检查环境和模板 → 复制模板 → 装依赖（自动选快的下载源）→ 建数据库 → 从知识库导入客户、项目、待办 → 装上“我的助理”（`node scripts/module.mjs add pa`）→ 按选择打开模块、套配色、定导航 → 接日历（Mac 默认前台跑 `calendar-connect mac`，老板点一次“允许”；不行换飞书或订阅链接；Windows 没有 Mac 日历，直接问老板用飞书日历还是订阅链接）→ 老板改过的复述写进 `工作台/README.md` 的“老板的补充” → 按第四步的选择设提醒和自启（默认都不开，做法见 [references/提醒与定时.md](references/提醒与定时.md)）→ 接进 Codex（`node scripts/codex-plugin.mjs install`，先跟老板说一声“我把工作台接进你的 Codex”，做法见 [references/接进Codex.md](references/接进Codex.md)；上面的 `module.mjs`、`codex-plugin.mjs` 都在工作台程序文件夹里运行）→ 启动并打开。装依赖、写库外文件夹、接 Mac 日历（运行 `open`）、接进 Codex（选了自启还有设自启）时 Codex 会再问几次“是否允许”，提前跟老板说一声。
 
 ### 5. 验收再交给老板
-- 在工作台程序文件夹里运行 `npm run doctor`：外壳完整（基础版页面、导航、设置页都在）才算过；每个打开的模块页都打开看一遍，不报错，有数据或有空状态。
+- 在工作台程序文件夹里运行 `npm run doctor`：外壳完整（基础版页面、导航、设置页都在）、必选的“我的助理”（`pa`）装上了才算过（报“缺必选模块”就照它给的做法补装，别跳过）；有项目资料的，打开后确认项目在“我关注的”下面，不在驾驶舱下面；每个打开的模块页都打开看一遍，不报错，有数据或有空状态。
 - 接进 Codex（在程序文件夹里）：`node scripts/codex-plugin.mjs status` 三项都是 ✓；`node server/cli.ts open today` 给得出带 `?embed=1` 的地址（今日页一直在；装了“我的助理”后项目页由 `focus-项目` 接管，`open projects` 也会打开它）。请老板重开 Codex、新开一个对话，问一句“今天我先做哪件事？”，看它用工作台答得上来、页面开在右边。本机没有 Codex 的，按 `接进Codex.md` 跟老板说清怎么办。
 - 用浏览器打开首页给老板看，说三句话：首页放了什么、以后怎么用（平时在 Codex 里说，工作台开在右边；也可以双击“启动工作台”自己看；选了提醒的说几点提醒）、哪里不满意直接在 Codex 里说。
 - 选了提醒的：请老板第一次打开时点今日页的“开启提醒”、浏览器问时点“允许”；Mac 上系统通知显示为“脚本编辑器”发的，第一次要在“系统设置 → 通知 → 脚本编辑器”里允许（Windows 不用这一步，系统通知的做法见 [references/提醒与定时.md](references/提醒与定时.md)）。没选的不提这件事。

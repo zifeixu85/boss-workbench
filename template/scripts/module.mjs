@@ -508,6 +508,13 @@ export function moduleStatus(app = APP) {
   })
 }
 
+/** 每个工作台都要装的模块包（搭建确认页上锁定的“必选”）。少了它，项目退回驾驶舱下面的基础版，“我关注的”和助理、进展、产出、报告几页都没有 */
+export const REQUIRED_PACKS = [{ id: 'pa', name: '我的助理' }]
+export const missingRequired = (app = APP) => { const have = lockOf(app).modules; return REQUIRED_PACKS.filter((x) => !have[x.id]) }
+/** 缺必选模块时说给搭建的 AI 和老板的话：装之前要先说清本机读什么 */
+export const missingText = (x) => `缺必选模块“${x.name}”（${x.id}）：没有它，导航里没有“我关注的”，项目会退回驾驶舱下面`
+export const missingFix = (x) => `先跟老板说一句：它会在本机读 Codex、Claude Code、WorkBuddy 的对话记录，只记标题、文件夹、时间和用量，不存正文、不上传。他同意后在程序文件夹里运行 node scripts/module.mjs add ${x.id}`
+
 /** 体检：返回 { problems, notes }。problems 要修；notes 只是告诉一声（比如老板让 Codex 改过模块的文件） */
 export function checkModules(app = APP) {
   const problems = []
@@ -614,6 +621,7 @@ async function main(argv) {
       const r = checkModules()
       for (const p of r.problems) say(`✗ ${p}`)
       for (const n of r.notes) say(`· ${n}`)
+      for (const x of missingRequired()) say(`! ${missingText(x)}。${missingFix(x)}`)
       if (!r.problems.length) say(r.installed.length ? `✓ 装进来的模块：${r.installed.join('、')}` : '✓ 没有装进来的模块')
       return r.problems.length ? 1 : 0
     }

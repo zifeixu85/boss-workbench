@@ -11,12 +11,14 @@ export type Client = {
 }
 export type Interaction = { id: string; client_id: string; date: string; channel: string; summary: string; next_step: string | null; actor: string; created_at: string }
 export type Deal = { id: string; client_id: string; title: string; stage: string; amount: number | null; expected_close: string | null; updated_at: string; client_name?: string; client_label?: string | null; client_source?: string | null }
-export type Risk = { level: '高' | '中'; text: string }
+export type Risk = { level: '高' | '中'; text: string; kind?: 'idle' }
 export type Milestone = { id: string; project_id: string; date: string; title: string; status: '未开始' | '进行中' | '完成' | '延期'; note: string | null; sort: number }
 export type Project = {
   token_usage?: import('@shared/token-usage').TokenUsage
   id: string; name: string; client_id: string | null; client_name: string | null; stage: string; contract: number | null
   next_step: string | null; waiting_on: string | null; due: string | null; risk: string | null; updated_at: string; outstanding: number; risks: Risk[]
+  /** 几天没更新；态势：风险 / 等人 / 久未更新 / 正常，已完成和暂停的是 null（shared/project-health.ts）。只有项目列表带 */
+  idle_days?: number | null; health?: import('@shared/project-health').HealthKey | null
   owner: string | null; goal: string | null; budget: number | null; kb_path: string | null
   /** 类别：知识库项目文件开头的字段优先，所在的分组文件夹兜底，都没有是“未分类” */
   category?: string; category_from?: '字段' | '文件夹' | ''

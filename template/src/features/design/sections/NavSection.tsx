@@ -180,7 +180,7 @@ export function NavSection() {
       <Sub title="电脑：4 种布局">
         <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
           <Frame title="复杂（默认）" desc="侧栏三级：分区小标题 › 可收起的分组 › 页面。顶上一条窄顶栏，左边位置，右上角搜索、新建、设置、头像。左下角收起侧栏，收起后只留一级菜单，鼠标移到分组上弹出子页面。" fit="模块多、每天来回切换。"><ComplexLayout /></Frame>
-          <Frame title="双层" desc="顶栏是分区页签，带这个分区要处理的数；左栏只列当前分区的分组和页面，可收成图标栏（每页一个图标）。分区只有一页时不显示左栏，正文居中。" fit="分区多、喜欢顶上切分区。"><DualLayout /></Frame>
+          <Frame title="双层" desc="顶栏是分区页签，带这个分区要处理的数；左栏只列当前分区的分组和页面，可收成图标栏（每页一个图标）。分区只有一页时也有左栏，切分区时页面不跳。" fit="分区多、喜欢顶上切分区。"><DualLayout /></Frame>
           <Frame title="简单" desc="一列菜单，按分区分段，只列模块；中等宽度只剩图标。子页面用页内的下划线 Tab（SubTabs）切换。" fit="模块不多（8 个以内）、刚开始用。"><SimpleLayout /></Frame>
           <Frame title="顶部" desc="分区放在页面上方，鼠标移上去就展开下拉（下拉里按分组排）；内容区居中，左右留白。" fit="喜欢宽屏看内容、模块不多。"><TopLayout /></Frame>
         </div>

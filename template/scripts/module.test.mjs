@@ -74,6 +74,15 @@ test('装：文件按原位置拷进程序、登记指纹、生成清单；说�
   await assert.rejects(M.addModule('memo', { app, from: makePack(), noBuild: true }), /已经装了/)
 })
 
+test('必选的“我的助理”没装：说得出来、给得出做法（先说清本机读什么）；装上就不报', async () => {
+  const app = makeApp('required')
+  assert.deepEqual(M.missingRequired(app).map((x) => x.id), ['pa'])
+  assert.match(M.missingText(M.missingRequired(app)[0]), /缺必选模块“我的助理”/)
+  assert.match(M.missingFix(M.missingRequired(app)[0]), /只记标题[\s\S]*不存正文[\s\S]*module\.mjs add pa/)
+  await M.addModule('pa', { app, from: makePack('pa'), noBuild: true })
+  assert.deepEqual(M.missingRequired(app), [])
+})
+
 test('module.json 登记写入命令和能打开的对象：进服务端清单，Codex 的 capabilities / open / write 自动带上', () => {
   const server = { api: 'server/modules/memo/routes.ts#memoRoutes', cli: { file: 'server/modules/memo/cli.ts#memoCli', commands: ['memo'] } }
   const dir = makePack('memo', {

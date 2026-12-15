@@ -1,7 +1,7 @@
 import { RecentChangesButton } from '@/components/recent-changes'
 // 双层导航（2026-10-17 起叫“双层”；原来叫“复杂”，复杂改成侧栏三级，见 ComplexShell.tsx）：
 // 顶栏放分区页签（今日 / 客户 / 经营 / 内容 / 资料，带这个分区要处理的数），左栏只列当前分区的分组和页面；
-// 左栏可收起成图标栏：每个页面一个图标（分组之间一条细线），悬停或聚焦出名字，触屏点一下直接进那一页，不靠悬停弹子菜单。分区只有一页（资料）时不显示左栏。
+// 左栏可收起成图标栏：每个页面一个图标（分组之间一条细线），悬停或聚焦出名字，触屏点一下直接进那一页，不靠悬停弹子菜单。分区只有一页（比如只有知识库的“资料”）也照样有左栏，切分区时页面不左右跳（2026-12-15，A梦 定；以前只有一页时不显示）。
 // 位置只画一层：顶栏不画面包屑（页签和左栏的高亮已经说明在哪），页头上方的小字就是那一层。
 // 手机上页签和左栏都收起来，用底栏和“更多”（或汉堡菜单）。分区、分组、高亮都来自 nav.ts（经 useNav：关掉的模块不出现）。
 // 顶栏的铃铛是普通链接，不算“当前页”（全站只亮一项，由 resolveNav 算）。
@@ -154,7 +154,7 @@ export function DualShell({ live }: { live: LiveState }) {
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem(KEY, c ? '0' : '1') } catch { /* 隐私模式 */ } return !c })
   const { sections, top } = useNav()
   const { section, page } = resolveNav(pathname, sections, search)
-  const hasSide = !!section && section.pages.length > 1
+  const hasSide = !!section && (section.pages.length > 1 || !section.hidden)
   const business = settings?.business ?? '工作台'
   const todayCount = overview?.todos.today.length ?? 0
   return (
@@ -181,7 +181,7 @@ export function DualShell({ live }: { live: LiveState }) {
       </header>
       <div className="flex flex-1">
         {hasSide && <SideBar key={section.key} section={section} activeId={page?.id} overview={overview} collapsed={collapsed} onToggle={toggle} />}
-        {/* 分区只有一页、没有左栏时正文居中（2026-10-17） */}
+        {/* 不在任何分区里、没有左栏的页面正文居中（2026-10-17） */}
         <main className="min-w-0 flex-1 [--sticky-top:56px]"><PageCenterContext.Provider value={!hasSide}><div className={cn(!hasSide && 'mx-auto max-w-[1400px]')}><Outlet /></div></PageCenterContext.Provider></main>
       </div>
       {settings?.mobile_nav !== 'drawer' && <MobileTabs overview={overview} />}

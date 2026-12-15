@@ -7,8 +7,10 @@ import { isOn } from './modules.ts'
 import type { TokenUsage } from '../../shared/token-usage.ts'
 import { findDoc } from './kb.ts'
 import { projectCategory, withCategory } from './project-category.ts'
+import { STALE_DAYS, healthOf } from '../../shared/project-health.ts'
 
-export type Risk = { level: '高' | '中'; text: string }
+/** kind='idle'：只是好几天没更新；项目态势把它单列成“久未更新”（shared/project-health.ts） */
+export type Risk = { level: '高' | '中'; text: string; kind?: 'idle' }
 export type Milestone = { id: string; project_id: string; date: string; title: string; status: string; note: string | null; sort: number }
 
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
@@ -28,13 +30,16 @@ export function projectRisks(p: ProjectRow, miles: Milestone[] = [], t = today()
     if (left < 0) risks.push({ level: '高', text: `里程碑“${m.title}”（${md(m.date)}）已过 ${-left} 天还没完成` })
     else if (left <= 3) risks.push({ level: '中', text: `${left === 0 ? '今天' : `${md(m.date)}（${left} 天后）`}到期：${m.title}${m.title.includes('定') && p.waiting_on ? `，还在等${String(p.waiting_on).replace(/^等/, '')}` : ''}` })
   }
-  const updated = dayOf(p.updated_at) // UTC 时间戳按本地日期取（审查 #6）
-  if (updated) {
-    const idle = daysBetween(updated, t)
-    if (idle > 7) risks.push({ level: '中', text: `${idle} 天没有更新` })
-  }
+  const idle = idleDays(p, t)
+  if (idle !== null && idle > STALE_DAYS) risks.push({ level: '中', text: `${idle} 天没有更新`, kind: 'idle' })
   if (p.risk) risks.push({ level: '高', text: String(p.risk) })
   return risks
+}
+
+/** 几天没更新了；没有更新时间返回 null。UTC 时间戳按本地日期取（审查 #6） */
+export function idleDays(p: Pick<ProjectRow, 'updated_at'>, t = today()): number | null {
+  const updated = dayOf(p.updated_at)
+  return updated ? daysBetween(updated, t) : null
 }
 
 export type ProjectRow = {
@@ -61,7 +66,11 @@ export function listProjects() {
   return withCategory(rows).map((p) => {
     const miles = milestonesOf(p.id)
     const next = miles.find((m) => m.status !== '完成') ?? null
-    return { ...p, token_usage: p.kb_path ? usage[p.kb_path] : undefined, risks: projectRisks(p, miles, t), milestones: miles, next_milestone: next, milestones_done: miles.filter((m) => m.status === '完成').length }
+    const risks = projectRisks(p, miles, t)
+    const idle_days = idleDays(p, t)
+    // 态势（2026-12-14）：风险 / 等人 / 久未更新 / 正常，已完成和暂停的是 null
+    const health = healthOf({ stage: p.stage, risks, waiting_on: p.waiting_on, idle_days })
+    return { ...p, token_usage: p.kb_path ? usage[p.kb_path] : undefined, risks, idle_days, health, milestones: miles, next_milestone: next, milestones_done: miles.filter((m) => m.status === '完成').length }
   })
 }
 

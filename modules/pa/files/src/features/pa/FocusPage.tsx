@@ -1,11 +1,14 @@
 import { TokenUsageSummary } from '@/components/token-usage'
 import { sumTokenUsage, usageTotal } from '@shared/token-usage'
+import { HEALTH_PARAM, healthSummary, parseHealth } from '@shared/project-health'
+import { HealthStrip } from '@/components/health-strip'
 import { KbInline } from '@/components/kb-inline'
 // “我关注的”里的一页：知识库登记里有几类就出几页，都用这一个页面（/focus/<类名>）。
 // 列表：状态标签 + 知识库登记里“列表上显示”点到的两个字段；点一行在右侧抽屉看详情（地址栏 ?o=<路径>）。只读，不改知识库。
 // 类别（2026-12-09）：对象有两个以上类别时多一排“按类别看”，筛选记在地址栏 ?g=<类别名>；导航“项目”下面的子入口点的也是这个地址。
 // 左侧导航已经把类别都列出来时（项目这一类，复杂 / 双层 / 顶部导航，类别没多到收进“更多”），电脑上这一排不重复出，只在手机上出。
 // 类别 = 开头字段（分组 / 业务线 / 工作 / 领域 / 分类 / 类别）优先，所在的分组文件夹兜底，都没有是“未分类”；名字照知识库里的用。
+// 项目这一类最上面有一排态势（2026-12-15）：有风险 / 在等人 / 久未更新 / 推进正常，点一格只看这一类，记在地址栏 ?health=；整类没写状态时分不清做完没有，不出。
 // /focus/-?o=<路径>：只知道对象、不知道它是哪一类（对话里 workbench_open 打开对象用的），先查出类名再换成 /focus/<类名>?o=<路径>，别的参数（embed=1）照带。
 // 对象文件一改（对话里 pa-update、或在 Obsidian 里改），工作台盯着知识库文件，打开着的列表和详情自己刷新。
 import { useEffect } from 'react'
@@ -48,6 +51,8 @@ export default function FocusPage() {
   const navKids = useNav().nav.find((n) => n.key === `focus-${name}`)?.children ?? []
   const listedInNav = useNavMode() !== 'simple' && navKids.some((c) => c.to.includes('?g=')) && !navKids.some((c) => c.to.includes('more=1'))
   const set = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v === null) n.delete(k); else n.set(k, v); return n }, { replace: k === 'status' || k === 'g' })
+  // 态势和阶段页签一次只用一个：都筛上容易是一张空表（有风险 + 已结束）
+  const pick = (k: 'status' | typeof HEALTH_PARAM, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); n.delete('status'); n.delete(HEALTH_PARAM); if (v !== null) n.set(k, v); return n }, { replace: true })
 
   if (pending) return <><PageHeader eyebrow="我关注的" title="正在找这个对象" /><PageBody>{hitError || !open ? <Failed message={hitError?.message ?? '没写要打开哪个对象'} onRetry={() => nav('/', { replace: true })} /> : <Skeleton className="h-72" />}</PageBody></>
   if (error && !data) return <><PageHeader eyebrow="我关注的" title={name} /><PageBody><Failed message={error.message} onRetry={() => refetch()} /></PageBody></>
@@ -68,7 +73,10 @@ export default function FocusPage() {
   const inGroup = category ? data.items.filter((i) => (i.category ?? UNCATEGORIZED) === category) : data.items
   const noStatus = !!data.status_free
   // 整类没写状态时不出状态页签，旧链接里带的 status 也不筛（不然列表空了又点不回来）
-  const items = status === 'all' || noStatus ? [...inGroup] : inGroup.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
+  const summary = cls.name === '项目' && !noStatus ? healthSummary(inGroup.filter((i) => i.health).map((i) => ({ stage: '进行中', risks: i.risks ?? [], waiting_on: i.waiting_on ?? null, idle_days: i.idle_days ?? null }))) : null
+  const askedHealth = parseHealth(sp.get(HEALTH_PARAM))
+  const health = summary && askedHealth && summary.counts[askedHealth] > 0 ? askedHealth : null
+  const items = health ? inGroup.filter((i) => i.health === health) : status === 'all' || noStatus ? [...inGroup] : inGroup.filter((i) => (stages ? i.stage : i.status || '没写状态') === status)
   const usageSort = sp.get('sort')
   if (usageSort === 'usage-desc' || usageSort === 'usage-asc') items.sort((a, b) => {
     const av = usageTotal(a.token_usage), bv = usageTotal(b.token_usage)
@@ -79,6 +87,7 @@ export default function FocusPage() {
     <>
       <PageHeader eyebrow="我关注的" title={category ? `${shown} · ${category}` : shown} desc={noStatus ? `知识库 ${cls.folder}/ 里的每一份文件是一个${shown}。这一页只读；要改，在对话里让助理改知识库。` : `知识库 ${cls.folder}/ 里的每一份文件是一个${shown}（${byStage ? `状态分三个阶段：${Object.entries(byStage).map(([st, ls]) => `${st}${ls.some((l) => l !== st) ? `（${ls.filter((l) => l !== st).join('、')}）` : ''}`).join('，')}` : `状态有${cls.statuses.join('、')}`}）。这一页只读；要改，在对话里让助理改知识库。`} />
       <PageBody className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+        {summary && summary.total > 0 && <HealthStrip summary={summary} value={health} onChange={(v) => pick(HEALTH_PARAM, v)} />}
         {cls.name === '项目' && <Panel title="全部项目 AI 消耗"><TokenUsageSummary usage={sumTokenUsage(data.items.map((o) => o.token_usage))} inline /></Panel>}
         {!cls.confirmed && (
           <Alert><AlertTitle>这一类还没确认</AlertTitle><AlertDescription>“{cls.name}”是 AI 按你的资料提的分类，知识库登记里还标着待确认。看着对就在对话里说一声“{cls.name}这一类确认”。</AlertDescription></Alert>
@@ -95,7 +104,7 @@ export default function FocusPage() {
         )}
         {groups && <ViewTabs label="按类别看" className={cn(listedInNav && 'md:hidden')} value={category ?? ''} onChange={(v) => set('g', v === '' ? null : v)}
           items={[{ value: '', label: `全部${shown}`, count: data.items.length }, ...(data.category_order ?? Object.keys(groups)).map((g) => ({ value: g, label: g, count: groups[g] }))]} />}
-        {!noStatus && <ViewTabs label={stages ? '按阶段看' : '按状态看'} value={status} onChange={(v) => set('status', v === 'all' ? null : v)}
+        {!noStatus && <ViewTabs label={stages ? '按阶段看' : '按状态看'} value={health ? 'all' : status} onChange={(v) => pick('status', v === 'all' ? null : v)}
           items={[{ value: 'all', label: '全部', count: inGroup.length }, ...order.map((s) => ({ value: s, label: s, count: category ? inGroup.filter((i) => (stages ? i.stage : i.status || '没写状态') === s).length : stages ? stages[s] : data.counts[s] }))]} />}
         {items.length ? (
             <StickyTable>
@@ -115,6 +124,7 @@ export default function FocusPage() {
                           {o.privacy === '私密' && <StatusBadge value="私密" tone="neutral" />}
                           {(o.missing.length > 0 || o.warnings.length > 0) && <span title={[...o.missing.map((m) => `缺 ${m}`), ...o.warnings].join('；')}><StatusBadge value="写法要改" tone="warn" /></span>}
                         </span>
+                        {o.risks?.[0] && <span className={cn('mt-0.5 block text-xs font-normal', o.health === 'risk' ? 'text-danger' : 'text-muted-foreground')}>{o.risks[0].text}{o.risks.length > 1 && ` 等 ${o.risks.length} 处`}</span>}
                       </TableCell>
                       {!noStatus && <TableCell><ObjectStatus value={o.status} known={o.status_known} />{o.stage && o.stage !== o.status && <span className="ml-1.5 text-xs text-muted-foreground">{o.stage}</span>}</TableCell>}
                       {cls.name === '项目' && <TableCell className="num text-right"><TokenUsageSummary usage={o.token_usage} /></TableCell>}

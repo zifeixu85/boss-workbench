@@ -2,7 +2,8 @@
 // 都从知识库文件现读，不存进数据库；工作台不改这些文件。
 import { shownName } from './shown.ts'
 import { scopedUsage } from './scoped-usage.ts'
-import { NotFound } from '../../services/common.ts'
+import { NotFound, today } from '../../services/common.ts'
+import { projectState } from './project-state.ts'
 import { allObjects, findObject, focusClasses, objectsOf } from './kb.ts'
 import { listSessions, type SessionView } from './store.ts'
 import { listOutputs } from './outputs.ts'
@@ -46,7 +47,9 @@ export function focusList(name: string) {
   const { objects, problems: more } = objectsOf(cls)
   const sessions = listSessions({ days: 90 })
   const usage = cls.name === '项目' ? new Map(scopedUsage().projects.map((p) => [p.key, p.usage])) : null
-  const items = objects.map((o) => ({ ...summary(cls, o, sessions), ...(usage ? { token_usage: usage.get(o.path) } : {}) }))
+  // 项目带上态势（2026-12-15）：有风险 / 在等人 / 久未更新 / 正常，从文件里的状态、截止、下一步、更新算
+  const t = today()
+  const items = objects.map((o) => ({ ...summary(cls, o, sessions), ...(cls.name === '项目' ? projectState({ ...o, status: shown(cls, o.status), stage: stageOf(cls, o.status) }, t) : {}), ...(usage ? { token_usage: usage.get(o.path) } : {}) }))
   const counts: Record<string, number> = {}
   for (const o of items) counts[o.status || '没写状态'] = (counts[o.status || '没写状态'] ?? 0) + 1
   // 按阶段数（不分阶段的类没有这一项）：三个阶段、未归类、没标

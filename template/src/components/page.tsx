@@ -4,7 +4,7 @@ import { Link, NavLink, useSearchParams } from 'react-router'
 import { cn } from '@/lib/utils'
 import { useNavMode } from '@/app/nav-mode'
 
-/** 没有左栏时（顶部导航、双层里只有一页的分区）正文居中：外壳提供 true，页头和正文加 mx-auto（2026-10-17） */
+/** 没有左栏时（顶部导航、双层里不在任何分区的页面）正文居中：外壳提供 true，页头和正文加 mx-auto（2026-10-17） */
 export const PageCenterContext = createContext(false)
 /** 分区名：复杂导航的顶栏已经写了位置（分区 › 分组 › 页面），页头上方的小字是分区名时，电脑上不再重复 */
 const SECTION_NAMES = new Set(['今日', '驾驶舱', '我关注的', '我的助理', '客户', '经营', '内容', '数据', '资料', '系统'])
@@ -46,7 +46,8 @@ export function SubTabs({ items }: { items: { to: string; label: string; end?: b
 
 export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
   const centered = useContext(PageCenterContext)
-  return <div className={cn('px-4 pb-24 md:px-7 md:pb-10', centered && 'mx-auto w-full', className)}>{children}</div>
+  // 页面多用单列 grid 排版：默认列宽 minmax(0,1fr)，免得里面不肯缩的内容把列撑宽、Codex 右边面板或对话栏占掉一半时出现横向滚动。页面自己写了 grid-cols 的照旧用自己的。
+  return <div className={cn('grid-cols-[minmax(0,1fr)] px-4 pb-24 md:px-7 md:pb-10', centered && 'mx-auto w-full', className)}>{children}</div>
 }
 
 /** 首页内所有 Panel（包括模块登记的）自动限高，不要求模块各自补布局类名。 */

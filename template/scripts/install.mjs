@@ -18,7 +18,7 @@ import { offlineBundle, restoreOffline } from './offline.mjs'
 import { autostart } from './autostart.mjs'
 import { checkShell } from './shell-check.mjs'
 import { findCodex, findCodexBin } from './codex-check.mjs'
-import { checkModules } from './module.mjs'
+import { checkModules, missingFix, missingRequired, missingText, REQUIRED_PACKS } from './module.mjs'
 import { installCalendarHelper, installedHelper } from './mac-calendar.mjs'
 import { buildPlugin, pluginStatus } from './codex-plugin.mjs'
 import { writeLauncher } from './launcher.mjs'
@@ -187,6 +187,13 @@ async function checkInstalled() {
   mods.problems.forEach((p) => bad(p))
   mods.notes.forEach((n) => say(`  ${C.dim('·')} ${n}`))
   if (!mods.problems.length) ok(mods.installed.length ? `装进来的模块：${mods.installed.join('、')}` : '没有装进来的模块')
+  // 必选的没装 = 搭建漏了一步，验收不能过；装了但开关关着，可能是老板自己关的，只提醒
+  const missing = missingRequired(APP)
+  missing.forEach((x) => bad(missingText(x), missingFix(x)))
+  const sw = run(process.execPath, ['server/cli.ts', 'modules', '--json'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let on = null
+  try { on = JSON.parse(sw.stdout).modules.filter((m) => m.on).map((m) => m.id) } catch { warn('没读出模块开关', `详细原因在 ${LOG}`) }
+  if (on) REQUIRED_PACKS.filter((x) => !missing.includes(x) && !on.includes(x.id)).forEach((x) => warn(`“${x.name}”装了，但开关关着，导航里看不到`, `不是老板自己关的，就运行 node server/cli.ts modules --on ${x.id}`))
   say(C.b('\n⑤ 接进 Codex（只报告，不算问题）'))
   const codex = await findCodex()
   codex.ready ? ok(`本机 Codex 能用：${codex.version}`) : warn(codex.detail, codex.fix)

@@ -22,7 +22,7 @@ import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readd
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from './is-main.mjs'
-import { catalog, findNewestPack, findPack, ModuleError, editLocked } from './module.mjs'
+import { missingFix, missingRequired, missingText, catalog, findNewestPack, findPack, ModuleError, editLocked } from './module.mjs'
 import { findMacAgents, makeContext } from './autostart.mjs'
 import { offlineBundle, restoreOffline } from './offline.mjs'
 
@@ -316,6 +316,7 @@ async function main(argv) {
     const same = r.installed.filter((n) => !r.updates.some((x) => n.startsWith(x.name)))
     if (same.length) say(`- 这些模块已经是新的或不在 Skill 里，不动：${same.join('、')}`)
     if (r.unlock) say('- 这个工作台现在是“只改内容”：新版默认放开，升级时会一起放开（以后想锁，说“工作台回到只改内容”）')
+    for (const x of missingRequired(r.app)) say(`- ${missingText(x)}。升级不会替老板装。${missingFix(x)}`)
     say('确认要升级，去掉 --check 再跑一次。开着的工作台升完会自己用新版重开，不用先关。')
     return 0
   }
@@ -324,6 +325,7 @@ async function main(argv) {
   for (const n of r.added) say(`“${n}”已经按模块包装上，原来的数据接着用。`)
   for (const x of r.updated) say(`模块“${x.name}”换成了新版（${x.from || '旧版'} → ${x.to}）${x.modified.length ? `；改过的 ${x.modified.join('、')} 挪进了 ${x.backup ?? '备份'}，要留的改动让 Codex 对着备份合回来` : ''}。`)
   for (const n of r.skipped) say(`“${n}”这次没装：它的页面先没有，数据都留着；拿到模块包后说“工作台装上${n}”。`)
+  for (const x of missingRequired(r.app)) say(`${missingText(x)}。${missingFix(x)}`)
   say(`备份：${r.dbBackup ? `数据库 ${r.dbBackup}；` : ''}升级前的程序 ${r.appBackup}（让 Codex 改过的地方，对着它合回来）。`)
   say(flag('--no-restart') ? '工作台要关掉再打开一次（关掉启动窗口，再双击“启动工作台”）。' : `${restartService(r.app, r).how}。`)
   say('Codex 里新开一个对话，新加的工作台命令就能用（插件本身不用重装）。Codex 插件列表里显示的名字、作者（0.5.15 起作者写“A梦”）是装插件时记下的，想让它也换成新的，在程序文件夹里运行一次 node scripts/codex-plugin.mjs install 再重开 Codex；不换也不影响使用。')
