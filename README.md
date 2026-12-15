@@ -40,26 +40,33 @@
 先准备好：
 
 - **Node.js 22.18 以上**：搭工作台要用（只跑 Skill 里的脚本，18 以上也行）。还没装或版本不够，到 Node.js 官网下载 22 版的安装包装上，装完在终端里运行 `node -v` 看一眼版本号。
-- **git**：用课程压缩包装不需要；只有用下面的 `git clone` 装才要先装 git。
+- **git**：有没有都行。没有 git，AI 会下载主分支的压缩包来装；只有自己敲下面的 `git clone` 才要先装。
 
-**用课程压缩包装（课堂用这个）**：拿到 zip 拖进 Codex 对话，发送这一句：
+**从 GitHub 装（推荐）**：把下面这段话发给 Codex 或 Claude Code：
+
+> 帮我从 GitHub 装这个 Skill（用 main 主分支），所有项目都能用：https://github.com/zifeixu85/boss-workbench
+> （电脑上没有 git 的话，就下载主分支的压缩包来装）
+
+这样装的不带依赖，搭工作台时会联网下载依赖、构建网页。以后要更新，先把同一段话再发一次更新 Skill，再到知识库里说“把工作台升级到新版”。
+
+**用课程压缩包装**：手上有课程发的 zip，拖进 Codex 对话，发送这一句：
 
 > 这个压缩包是课程工具「老板工作台」，帮我装好，所有项目都能用。
 
 Apple 芯片（M 系列）的 Mac 用离线包（文件名带 `darwin-arm64`）：依赖和网页已经打好，安装时不用再联网下载依赖。离线包只管工作台程序和网页，Node、Codex 登录和要联网的数据源还得另外准备。其他电脑用普通压缩包，安装时会联网下载依赖、构建网页。
 
-**用 git 装**：
+**自己用 git 装**：装 `main` 主分支，这是给大家用的稳定版；其他分支是开发中的，不要装。
 
 Codex：
 
 ```bash
-git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.agents/skills/boss-workbench"
+git clone -b main https://github.com/zifeixu85/boss-workbench.git "$HOME/.agents/skills/boss-workbench"
 ```
 
 Claude Code：
 
 ```bash
-git clone https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/boss-workbench"
+git clone -b main https://github.com/zifeixu85/boss-workbench.git "$HOME/.claude/skills/boss-workbench"
 ```
 
 装好 Skill 不用重启 Codex，**新开一个对话**就能用。建议同时装上[老板知识库](https://github.com/zifeixu85/boss-kb)。在知识库文件夹里新开对话，输入 `$boss-workbench`（Claude Code 里是 `/boss-workbench`），说“帮我搭工作台”。
